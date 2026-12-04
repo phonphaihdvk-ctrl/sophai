@@ -1,0 +1,206 @@
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
+import fs from 'fs';
+import path from 'path';
+import {defineConfig, Plugin} from 'vite';
+
+// LINT.IfChange(aistudio_media_plugin)
+function aistudioMediaPlugin(): Plugin {
+  return {
+    name: 'vite-plugin-aistudio-media',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (req.url && req.url.startsWith('/assets/aistudio/')) {
+          const rawPath = req.url.split('?')[0].split('#')[0];
+          try {
+            const decodedPath = decodeURIComponent(rawPath);
+            const relativePath = decodedPath.replace(/^\//, '');
+            const aistudioDir = path.resolve(
+              __dirname,
+              'public',
+              'assets',
+              'aistudio',
+            );
+            const filePath = path.resolve(__dirname, 'public', relativePath);
+            if (
+              filePath.startsWith(aistudioDir + path.sep) &&
+              fs.existsSync(filePath) &&
+              fs.statSync(filePath).isFile()
+            ) {
+              const ext = path.extname(filePath).toLowerCase();
+              const mimeMap: Record<string, string> = {
+                '.jpg': 'image/jpeg',
+                '.jpeg': 'image/jpeg',
+                '.png': 'image/png',
+                '.gif': 'image/gif',
+                '.webp': 'image/webp',
+                '.svg': 'image/svg+xml',
+                '.bmp': 'image/bmp',
+                '.ico': 'image/x-icon',
+                '.mp4': 'video/mp4',
+                '.webm': 'video/webm',
+                '.ogv': 'video/ogg',
+                '.mp3': 'audio/mpeg',
+                '.wav': 'audio/wav',
+                '.ogg': 'audio/ogg',
+                '.pdf': 'application/pdf',
+              };
+              res.setHeader(
+                'Content-Type',
+                mimeMap[ext] || 'application/octet-stream',
+              );
+              res.setHeader('Cache-Control', 'no-cache');
+              fs.createReadStream(filePath).pipe(res);
+              return;
+            }
+          } catch {
+            // Fall through if URI decoding or file access fails
+          }
+        }
+        next();
+      });
+    },
+  };
+}
+// LINT.ThenChange(//depot/google3/java/com/google/alkali/boq/makersuite/applet_dev_service/templates/initializers/react_theme/vite.config.ts:aistudio_media_plugin)
+
+// Prevent vite-plugin-pwa dev entry from calling import.meta.hot.send before WebSocket connects (or when HMR is disabled)
+function pwaSafeDevHmrPlugin(): Plugin {
+  return {
+    name: 'vite-plugin-pwa-safe-dev-hmr',
+    apply: 'serve',
+    transform(code, id) {
+      if (id.includes('pwa-entry-point-loaded') && code.includes('registerDevSW')) {
+        return code.replace(
+          /import\.meta\.hot\.send\(([^)]+)\);?/g,
+          `if (import.meta.hot) {
+      import.meta.hot.on('vite:ws:connect', () => {
+        setTimeout(() => {
+          try {
+            import.meta.hot?.send($1);
+          } catch {}
+        }, 0);
+      });
+    }`
+        );
+      }
+    },
+  };
+}
+
+export default defineConfig(() => {
+  return {
+    plugins: [
+      react(),
+      tailwindcss(),
+      aistudioMediaPlugin(),
+      pwaSafeDevHmrPlugin(),
+      VitePWA({
+        registerType: 'autoUpdate',
+        includeAssets: ['favicon.ico', 'favicon.png', 'apple-touch-icon.png', 'icon.svg', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
+        manifest: {
+          id: '/',
+          name: 'π Angkor English',
+          short_name: 'π Angkor',
+          description: 'Learn & Grow Together — Learn English with Khmer translations, progressive levels, interactive quizzes, and certificates.',
+          theme_color: '#6d28d9',
+          background_color: '#1e1b4b',
+          display: 'standalone',
+          start_url: '/',
+          scope: '/',
+          icons: [
+            {
+              src: '/pwa-192x192.png',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/pwa-512x512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/pwa-maskable-512x512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+          ],
+        },
+        workbox: {
+          cleanupOutdatedCaches: true,
+          skipWaiting: true,
+          clientsClaim: true,
+          navigateFallbackDenylist: [/^\/api\//],
+          maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          runtimeCaching: [
+            {
+              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'google-fonts-cache',
+                expiration: {
+                  maxEntries: 10,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'gstatic-fonts-cache',
+                expiration: {
+                  maxEntries: 20,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+          ],
+        },
+        devOptions: {
+          enabled: true,
+        },
+      }),
+    ],
+    resolve: {
+      alias: {
+        '@': path.resolve(__dirname, '.'),
+      },
+    },
+    build: {
+      outDir: 'dist',
+      emptyOutDir: true,
+      sourcemap: false,
+      chunkSizeWarningLimit: 2000,
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            'vendor-react': ['react', 'react-dom'],
+            'vendor-motion': ['motion'],
+            'vendor-icons': ['lucide-react'],
+            'vendor-pdf': ['jspdf', 'html-to-image'],
+            'vendor-utils': ['canvas-confetti', 'qrcode', 'jsqr'],
+          },
+        },
+      },
+    },
+    server: {
+      // HMR is disabled in AI Studio via DISABLE_HMR env var.
+      // Do not modifyâfile watching is disabled to prevent flickering during agent edits.
+      hmr: process.env.DISABLE_HMR !== 'true',
+      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
+      watch: process.env.DISABLE_HMR === 'true' ? null : {},
+    },
+  };
+});

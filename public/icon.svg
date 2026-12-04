@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff3b30" />
+      <stop offset="25%" stop-color="#ffcc00" />
+      <stop offset="50%" stop-color="#34c759" />
+      <stop offset="75%" stop-color="#007aff" />
+      <stop offset="100%" stop-color="#af52de" />
+    </linearGradient>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="100%" stop-color="#c026d3" />
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#ring)" />
+  <rect x="23" y="23" width="466" height="466" rx="92" fill="url(#bg)" />
+  <text
+    x="256"
+    y="272"
+    font-family="Georgia, serif"
+    font-size="266"
+    font-weight="700"
+    fill="#ffffff"
+    text-anchor="middle"
+    dominant-baseline="middle"
+  >π</text>
+</svg>
