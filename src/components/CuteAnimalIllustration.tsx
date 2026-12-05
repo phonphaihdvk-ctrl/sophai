@@ -1,6 +1,10 @@
 import React from 'react';
 import { GhibliRiverDolphinSvg } from './GhibliRiverDolphinSvg';
 import { GhibliElephantSvg } from './GhibliElephantSvg';
+import {
+  VERIFIED_ANIMAL_IMAGE_MAP,
+  resolveStrictAnimalSubject,
+} from '../utils/verifiedLessonVisuals';
 
 export type AnimalKey = 
   | 'dog' 
@@ -10,6 +14,7 @@ export type AnimalKey =
   | 'fish' 
   | 'dolphin' 
   | 'crab' 
+  | 'squid'
   | 'octopus' 
   | 'snake' 
   | 'crocodile' 
@@ -17,19 +22,8 @@ export type AnimalKey =
 
 export function normalizeAnimalKey(name?: string): AnimalKey | null {
   if (!name) return null;
-  const s = name.toLowerCase().trim();
-  if (s.includes('dog') || s.includes('ឆ្កែ')) return 'dog';
-  if (s.includes('cat') || s.includes('ឆ្មា')) return 'cat';
-  if (s.includes('cow') || s.includes('គោ')) return 'cow';
-  if (s.includes('elephant') || s.includes('ដំរី')) return 'elephant';
-  if (s.includes('dolphin') || s.includes('ផ្សោត')) return 'dolphin';
-  if (s.includes('fish') || s.includes('ត្រី')) return 'fish';
-  if (s.includes('crab') || s.includes('ក្តាម')) return 'crab';
-  if (s.includes('octopus') || s.includes('មឹក')) return 'octopus';
-  if (s.includes('snake') || s.includes('ពស់')) return 'snake';
-  if (s.includes('crocodile') || s.includes('ក្រពើ')) return 'crocodile';
-  if (s.includes('turtle') || s.includes('អណ្តើក')) return 'turtle';
-  return null;
+  const matched = resolveStrictAnimalSubject(name);
+  return (matched as AnimalKey | null) || null;
 }
 
 export interface CuteAnimalProps {
@@ -40,22 +34,23 @@ export interface CuteAnimalProps {
 }
 
 export const CUTE_ANIMAL_IMAGES: Record<AnimalKey, string> = {
-  dog: 'https://images.unsplash.com/photo-1561037404-61cd46aa615b?w=600&auto=format&fit=crop&q=80',
-  cat: 'https://images.unsplash.com/photo-1533738363-b7f9aef128ce?w=600&auto=format&fit=crop&q=80',
-  cow: 'https://images.unsplash.com/photo-1546445317-29f4545e9d53?w=600&auto=format&fit=crop&q=80',
-  fish: 'https://images.unsplash.com/photo-1520333789090-1afc82db536a?w=600&auto=format&fit=crop&q=80',
-  dolphin: 'https://images.unsplash.com/photo-1570481662006-a3a1374699e8?w=600&auto=format&fit=crop&q=80',
-  elephant: 'https://images.unsplash.com/photo-1557050543-4d5f4e07ef46?w=600&auto=format&fit=crop&q=80',
-  turtle: 'https://images.unsplash.com/photo-1437622368342-7a3d73a34c8f?w=600&auto=format&fit=crop&q=80',
-  crab: 'https://images.unsplash.com/photo-1550974052-19e4823869ee?w=600&auto=format&fit=crop&q=80',
-  crocodile: 'https://images.unsplash.com/photo-1520637736862-4d197d159b3a?w=600&auto=format&fit=crop&q=80',
-  snake: 'https://images.unsplash.com/photo-1531386151447-fd76ad50012f?w=600&auto=format&fit=crop&q=80',
-  octopus: 'https://images.unsplash.com/photo-1545671913-b89ac1b4ac10?w=600&auto=format&fit=crop&q=80',
+  dog: VERIFIED_ANIMAL_IMAGE_MAP.dog,
+  cat: VERIFIED_ANIMAL_IMAGE_MAP.cat,
+  cow: VERIFIED_ANIMAL_IMAGE_MAP.cow,
+  fish: VERIFIED_ANIMAL_IMAGE_MAP.fish,
+  dolphin: VERIFIED_ANIMAL_IMAGE_MAP.dolphin,
+  elephant: VERIFIED_ANIMAL_IMAGE_MAP.elephant,
+  turtle: VERIFIED_ANIMAL_IMAGE_MAP.turtle,
+  crab: VERIFIED_ANIMAL_IMAGE_MAP.crab,
+  crocodile: VERIFIED_ANIMAL_IMAGE_MAP.crocodile,
+  snake: VERIFIED_ANIMAL_IMAGE_MAP.snake,
+  squid: VERIFIED_ANIMAL_IMAGE_MAP.squid,
+  octopus: VERIFIED_ANIMAL_IMAGE_MAP.squid,
 };
 
 /**
- * Kid-friendly Disney/Pixar and authentic Studio Ghibli 2D storybook style cartoon animation illustrations.
- * Always strictly 1:1 aspect ratio, centered, vivid, and cleanly cropped as aspect-square object-cover rounded-2xl.
+ * Balanced semi-realistic Studio Ghibli-inspired 2D storybook animal illustrations.
+ * Warm, clear, and kid-safe (never scary photorealistic stock photos).
  */
 export const CuteAnimalIllustration: React.FC<CuteAnimalProps> = ({
   animal,
@@ -66,17 +61,15 @@ export const CuteAnimalIllustration: React.FC<CuteAnimalProps> = ({
   const key = normalizeAnimalKey(animal) || 'dog';
   const imageUrl = CUTE_ANIMAL_IMAGES[key];
 
-  // For dolphin, prioritize the authentic 2D Studio Ghibli River Dolphin illustration
-  if (key === 'dolphin') {
-    return <GhibliRiverDolphinSvg className={className} showFrame={showCardFrame} />;
-  }
-
-  // For elephant, prioritize the authentic 2D Studio Ghibli Elephant illustration
-  if (key === 'elephant') {
-    return <GhibliElephantSvg className={className} showFrame={showCardFrame} />;
-  }
-
+  // If image loads normally, always use the verified Ghibli 2D illustration raster asset
+  // (fall back to SVG helpers only when hasError is true).
   const renderSvgContent = () => {
+    if (key === 'dolphin') {
+      return <GhibliRiverDolphinSvg className={className} showFrame={showCardFrame} />;
+    }
+    if (key === 'elephant') {
+      return <GhibliElephantSvg className={className} showFrame={showCardFrame} />;
+    }
     switch (key) {
       case 'dog':
         // Friendly golden puppy on warm soft cream background
@@ -694,6 +687,7 @@ const RAW_SVGS: Record<AnimalKey, string> = {
   fish: `<svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="fbg" x1="0" y1="0" x2="200" y2="200" gradientUnits="userSpaceOnUse"><stop stop-color="#F0FDFA"/><stop offset="1" stop-color="#CCFBF1"/></linearGradient><linearGradient id="fb" x1="50" y1="60" x2="160" y2="140" gradientUnits="userSpaceOnUse"><stop stop-color="#FB923C"/><stop offset="1" stop-color="#EA580C"/></linearGradient><linearGradient id="ff" x1="30" y1="80" x2="70" y2="120" gradientUnits="userSpaceOnUse"><stop stop-color="#FBBF24"/><stop offset="1" stop-color="#F59E0B"/></linearGradient></defs><rect width="200" height="200" rx="28" fill="url(#fbg)"/><ellipse cx="100" cy="172" rx="65" ry="10" fill="#99F6E4" opacity="0.45"/><circle cx="155" cy="55" r="7" fill="#38BDF8" opacity="0.4"/><circle cx="168" cy="40" r="4.5" fill="#38BDF8" opacity="0.4"/><path d="M55 100 C30 75 25 60 40 55 C52 50 65 80 65 95 C65 110 52 140 40 135 C25 130 30 115 55 100 Z" fill="url(#ff)"/><path d="M85 68 C100 48 125 52 135 68 Z" fill="url(#ff)"/><path d="M95 130 C108 145 125 142 130 130 Z" fill="url(#ff)"/><ellipse cx="112" cy="100" rx="52" ry="38" fill="url(#fb)"/><path d="M95 65 C102 85 102 115 95 135 C90 135 90 65 95 65 Z" fill="#FFFFFF" opacity="0.95"/><path d="M125 68 C130 85 130 115 125 132 C122 132 122 68 125 68 Z" fill="#FFFFFF" opacity="0.95"/><ellipse cx="108" cy="108" rx="14" ry="9" transform="rotate(25 108 108)" fill="#FBBF24"/><circle cx="142" cy="90" r="9" fill="#FFFFFF"/><circle cx="144" cy="90" r="6" fill="#1E293B"/><circle cx="142" cy="88" r="2.2" fill="#FFFFFF"/><ellipse cx="138" cy="104" rx="6" ry="4" fill="#FECDD3" opacity="0.8"/><path d="M162 98 C166 96 166 102 162 104" stroke="#7C2D12" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg>`,
   dolphin: `<svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="dlbg" x1="0" y1="0" x2="200" y2="200" gradientUnits="userSpaceOnUse"><stop stop-color="#F0F9FF"/><stop offset="1" stop-color="#E0F2FE"/></linearGradient><linearGradient id="dls" x1="40" y1="50" x2="160" y2="150" gradientUnits="userSpaceOnUse"><stop stop-color="#38BDF8"/><stop offset="1" stop-color="#0284C7"/></linearGradient></defs><rect width="200" height="200" rx="28" fill="url(#dlbg)"/><ellipse cx="100" cy="172" rx="65" ry="10" fill="#BAE6FD" opacity="0.5"/><path d="M30 160 Q50 152 70 160 T110 160 T150 160 T180 160" stroke="#0284C7" stroke-width="3" stroke-linecap="round" fill="none" opacity="0.35"/><path d="M42 128 C30 118 20 122 24 135 C32 135 44 134 52 132" fill="#0284C7"/><path d="M42 128 C30 138 20 134 24 121 C32 121 44 124 52 128" fill="#0284C7"/><path d="M88 64 C94 48 108 50 114 66 Z" fill="#0284C7"/><path d="M46 130 C60 120 75 75 125 72 C150 70 168 85 162 98 C155 106 135 110 112 118 C80 128 60 132 46 130 Z" fill="url(#dls)"/><path d="M125 96 C148 95 160 98 162 98 C155 106 135 110 112 118 C90 125 75 126 62 125 C82 112 105 100 125 96 Z" fill="#F0F9FF"/><path d="M102 104 C100 122 112 124 116 108 Z" fill="#0284C7"/><circle cx="140" cy="85" r="5" fill="#0F172A"/><circle cx="138.5" cy="83.5" r="1.8" fill="#FFFFFF"/><ellipse cx="132" cy="94" rx="5" ry="3.5" fill="#FDA4AF" opacity="0.75"/><path d="M148 93 Q154 96 160 93" stroke="#0F172A" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>`,
   crab: `<svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="crbg" x1="0" y1="0" x2="200" y2="200" gradientUnits="userSpaceOnUse"><stop stop-color="#FFFBEB"/><stop offset="1" stop-color="#FEF3C7"/></linearGradient><linearGradient id="cr" x1="60" y1="70" x2="140" y2="150" gradientUnits="userSpaceOnUse"><stop stop-color="#FF6B6B"/><stop offset="1" stop-color="#EE5253"/></linearGradient></defs><rect width="200" height="200" rx="28" fill="url(#crbg)"/><ellipse cx="100" cy="170" rx="65" ry="11" fill="#FDE68A" opacity="0.5"/><path d="M65 125 Q42 125 38 142" stroke="#EE5253" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M68 135 Q48 142 45 156" stroke="#EE5253" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M135 125 Q158 125 162 142" stroke="#EE5253" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M132 135 Q152 142 155 156" stroke="#EE5253" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M75 105 Q55 85 45 75" stroke="#EE5253" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M42 75 C30 65 34 45 48 52 C52 56 46 68 42 75 Z" fill="#FF6B6B" stroke="#D63031" stroke-width="1.5"/><path d="M48 52 C58 42 72 55 58 68 Z" fill="#FF6B6B" stroke="#D63031" stroke-width="1.5"/><path d="M125 105 Q145 85 155 75" stroke="#EE5253" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M158 75 C170 65 166 45 152 52 C148 56 154 68 158 75 Z" fill="#FF6B6B" stroke="#D63031" stroke-width="1.5"/><path d="M152 52 C142 42 128 55 142 68 Z" fill="#FF6B6B" stroke="#D63031" stroke-width="1.5"/><ellipse cx="100" cy="122" rx="42" ry="28" fill="url(#cr)"/><line x1="86" y1="102" x2="84" y2="82" stroke="#EE5253" stroke-width="4.5" stroke-linecap="round"/><line x1="114" y1="102" x2="116" y2="82" stroke="#EE5253" stroke-width="4.5" stroke-linecap="round"/><circle cx="84" cy="80" r="10" fill="#FFFFFF" stroke="#EE5253" stroke-width="1.5"/><circle cx="85" cy="80" r="5.5" fill="#1E293B"/><circle cx="83" cy="78" r="2" fill="#FFFFFF"/><circle cx="116" cy="80" r="10" fill="#FFFFFF" stroke="#EE5253" stroke-width="1.5"/><circle cx="115" cy="80" r="5.5" fill="#1E293B"/><circle cx="113" cy="78" r="2" fill="#FFFFFF"/><path d="M92 124 Q100 132 108 124" stroke="#871818" stroke-width="2.5" stroke-linecap="round" fill="none"/><ellipse cx="78" cy="124" rx="5" ry="3.5" fill="#FFD1D1"/><ellipse cx="122" cy="124" rx="5" ry="3.5" fill="#FFD1D1"/></svg>`,
+  squid: `<svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="200" height="200" rx="28" fill="#E0F2FE"/><path d="M100 32 L134 94 L66 94 Z" fill="#FDA4AF"/><circle cx="88" cy="108" r="6" fill="#1E293B"/><circle cx="112" cy="108" r="6" fill="#1E293B"/></svg>`,
   octopus: `<svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="ocbg" x1="0" y1="0" x2="200" y2="200" gradientUnits="userSpaceOnUse"><stop stop-color="#F5F3FF"/><stop offset="1" stop-color="#EDE9FE"/></linearGradient><linearGradient id="ocs" x1="60" y1="40" x2="140" y2="140" gradientUnits="userSpaceOnUse"><stop stop-color="#C084FC"/><stop offset="1" stop-color="#9333EA"/></linearGradient></defs><rect width="200" height="200" rx="28" fill="url(#ocbg)"/><ellipse cx="100" cy="172" rx="65" ry="10" fill="#DDD6FE" opacity="0.5"/><path d="M60 120 C40 135 38 160 52 165 C62 168 68 152 64 135" fill="#A855F7"/><path d="M75 130 C65 148 68 168 80 168 C90 168 90 150 84 135" fill="#9333EA"/><path d="M100 134 C98 155 102 172 112 170 C120 168 116 150 110 135" fill="#A855F7"/><path d="M125 130 C135 148 132 168 120 168 C110 168 112 150 118 135" fill="#9333EA"/><path d="M140 120 C160 135 162 160 148 165 C138 168 132 152 136 135" fill="#A855F7"/><circle cx="100" cy="85" r="42" fill="url(#ocs)"/><circle cx="82" cy="88" r="9" fill="#1E1B4B"/><circle cx="79" cy="85" r="3.5" fill="#FFFFFF"/><circle cx="118" cy="88" r="9" fill="#1E1B4B"/><circle cx="115" cy="85" r="3.5" fill="#FFFFFF"/><ellipse cx="68" cy="98" rx="6.5" ry="4" fill="#F472B6" opacity="0.75"/><ellipse cx="132" cy="98" rx="6.5" ry="4" fill="#F472B6" opacity="0.75"/><ellipse cx="100" cy="98" rx="5" ry="6" fill="#581C87"/></svg>`,
   snake: `<svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="skbg" x1="0" y1="0" x2="200" y2="200" gradientUnits="userSpaceOnUse"><stop stop-color="#F2FDF6"/><stop offset="1" stop-color="#DCFCE7"/></linearGradient><linearGradient id="sks" x1="50" y1="40" x2="150" y2="150" gradientUnits="userSpaceOnUse"><stop stop-color="#4ADE80"/><stop offset="1" stop-color="#16A34A"/></linearGradient></defs><rect width="200" height="200" rx="28" fill="url(#skbg)"/><ellipse cx="100" cy="168" rx="60" ry="11" fill="#BBF7D0" opacity="0.5"/><path d="M60 148 C42 148 42 125 65 125 C95 125 105 155 140 155 C165 155 165 130 145 120 C130 112 110 120 95 110" stroke="#16A34A" stroke-width="16" stroke-linecap="round" fill="none"/><path d="M60 148 C42 148 42 125 65 125 C95 125 105 155 140 155 C165 155 165 130 145 120 C130 112 110 120 95 110" stroke="#4ADE80" stroke-width="12" stroke-linecap="round" fill="none"/><path d="M85 115 C85 95 90 85 98 80" stroke="#4ADE80" stroke-width="14" stroke-linecap="round" fill="none"/><ellipse cx="105" cy="74" rx="28" ry="24" fill="url(#sks)"/><ellipse cx="118" cy="78" rx="14" ry="12" fill="#86EFAC"/><circle cx="102" cy="68" r="6.5" fill="#14532D"/><circle cx="100" cy="66" r="2.2" fill="#FFFFFF"/><path d="M112 80 Q122 86 128 78" stroke="#14532D" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M128 80 L138 82 M138 82 L144 78 M138 82 L144 86" stroke="#F43F5E" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="98" cy="82" rx="5" ry="3.5" fill="#FCA5A5" opacity="0.8"/></svg>`,
   crocodile: `<svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="crkbg" x1="0" y1="0" x2="200" y2="200" gradientUnits="userSpaceOnUse"><stop stop-color="#F4FBF7"/><stop offset="1" stop-color="#E2F7EB"/></linearGradient><linearGradient id="crks" x1="50" y1="50" x2="160" y2="150" gradientUnits="userSpaceOnUse"><stop stop-color="#34D399"/><stop offset="1" stop-color="#059669"/></linearGradient></defs><rect width="200" height="200" rx="28" fill="url(#crkbg)"/><ellipse cx="100" cy="170" rx="65" ry="11" fill="#A7F3D0" opacity="0.5"/><polygon points="45,130 50,118 55,130" fill="#047857"/><polygon points="60,126 66,112 72,126" fill="#047857"/><path d="M40 148 C30 144 32 136 48 132 C70 128 85 125 105 125" stroke="#059669" stroke-width="8" stroke-linecap="round" fill="none"/><ellipse cx="100" cy="135" rx="44" ry="26" fill="url(#crks)"/><ellipse cx="100" cy="140" rx="32" ry="16" fill="#D1FAE5"/><ellipse cx="76" cy="158" rx="10" ry="6" fill="#059669"/><ellipse cx="124" cy="158" rx="10" ry="6" fill="#059669"/><path d="M85 95 C85 75 110 75 135 80 C155 84 165 92 165 102 C165 112 150 114 130 114 C100 114 85 110 85 95 Z" fill="url(#crks)"/><circle cx="102" cy="74" r="10" fill="#34D399"/><circle cx="124" cy="77" r="9" fill="#34D399"/><circle cx="102" cy="74" r="7" fill="#064E3B"/><circle cx="100" cy="72" r="2.2" fill="#FFFFFF"/><circle cx="124" cy="77" r="6" fill="#064E3B"/><circle cx="122" cy="75" r="2" fill="#FFFFFF"/><ellipse cx="152" cy="90" rx="2.5" ry="3" fill="#064E3B"/><ellipse cx="158" cy="92" rx="2.5" ry="3" fill="#064E3B"/><path d="M105 104 Q135 112 160 98" stroke="#064E3B" stroke-width="2.5" stroke-linecap="round" fill="none"/><polygon points="126,104 130,109 134,105" fill="#FFFFFF"/><polygon points="142,103 146,108 150,101" fill="#FFFFFF"/><ellipse cx="96" cy="100" rx="5.5" ry="4" fill="#FCA5A5" opacity="0.8"/></svg>`,
@@ -708,7 +702,8 @@ export const CUTE_ANIMAL_SVG_DATA_URLS: Record<AnimalKey, string> = {
   fish: CUTE_ANIMAL_IMAGES.fish,
   dolphin: CUTE_ANIMAL_IMAGES.dolphin,
   crab: CUTE_ANIMAL_IMAGES.crab,
-  octopus: CUTE_ANIMAL_IMAGES.octopus,
+  squid: CUTE_ANIMAL_IMAGES.squid,
+  octopus: CUTE_ANIMAL_IMAGES.squid,
   snake: CUTE_ANIMAL_IMAGES.snake,
   crocodile: CUTE_ANIMAL_IMAGES.crocodile,
   turtle: CUTE_ANIMAL_IMAGES.turtle,

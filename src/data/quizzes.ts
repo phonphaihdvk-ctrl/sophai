@@ -40,6 +40,7 @@ import {
   INTERMEDIATE_PHONETICS_01_QUIZ,
   ADVANCED_PHONETICS_01_QUIZ,
 } from './quiz/phoneticsQuizzes';
+import { BEGINNER_ALPHABET_QUIZ } from './quiz/alphabetFoundationQuiz';
 import { GENERAL_STANDARDIZED_QUESTIONS } from './generalStandardizedQuizzes';
 
 export { GENERAL_STANDARDIZED_QUESTIONS };
@@ -51,6 +52,7 @@ export { GENERAL_STANDARDIZED_QUESTIONS };
 // - Q18 to Q20: Audio listening comprehension, dialogue response, and interactive speaking prompt
 const ALL_RAW_QUESTIONS: QuizQuestion[] = [
   ...GENERAL_STANDARDIZED_QUESTIONS,
+  ...BEGINNER_ALPHABET_QUIZ,
   ...BEGINNER_PHONETICS_01_QUIZ,
   ...BEGINNER_LESSON_1_QUIZ,
   ...BEGINNER_LESSON_2_QUIZ,
@@ -99,6 +101,7 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = deduplicateQuestions(ALL_RAW_QUEST
 
 // Helper to get structured questions by lesson
 export const STRUCTURED_LESSON_QUIZZES: Record<string, QuizQuestion[]> = {
+  'foundation-az-level-1': BEGINNER_ALPHABET_QUIZ,
   'beg-phonetics-01': BEGINNER_PHONETICS_01_QUIZ,
   'beg-1': BEGINNER_LESSON_1_QUIZ,
   'beg-2': BEGINNER_LESSON_2_QUIZ,

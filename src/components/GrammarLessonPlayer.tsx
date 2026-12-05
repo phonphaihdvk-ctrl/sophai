@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, Clock, Sparkles, X } from 'lucide-react';
+import { ChevronLeft, Clock, Sparkles } from 'lucide-react';
 import { formatDigitalTimer } from './LearningHeader';
 import { speakEnglish, stopSpeaking, getSpeechRate, getVoiceType } from '../utils/audio';
 import { AudioControlWithPopover, VoiceType } from './AudioControlWithPopover';
+import { RedCloseCircleButton } from './RedCloseCircleButton';
 
 export type GrammarCefrLevel = 'A1' | 'A2' | 'B1' | 'B2';
 
@@ -527,15 +528,11 @@ export const GrammarLessonPlayer: React.FC<GrammarLessonPlayerProps> = ({
               <span>{formatDigitalTimer(elapsedSeconds)}</span>
             </div>
 
-            <button
-              type="button"
+            <RedCloseCircleButton
               id="btn-grammar-player-close"
               onClick={onClose}
-              aria-label="Close grammar lesson"
-              className="p-2 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
+              label={isEn ? 'Close grammar lesson' : 'បិទមេរៀនវេយ្យាករណ៍'}
+            />
           </div>
         </div>
 

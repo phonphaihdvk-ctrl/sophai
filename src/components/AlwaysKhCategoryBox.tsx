@@ -1,9 +1,10 @@
 import React from 'react';
-import { BookOpen, HelpCircle, X } from 'lucide-react';
+import { BookOpen, HelpCircle, Lock } from 'lucide-react';
+import { RedCloseCircleButton } from './RedCloseCircleButton';
 
 export interface AlwaysKhBadgeData {
   categoryEn: string;
-  ipa: string;
+  ipa?: string;
   khLabel: string; // Always shown even in GB EN mode
 }
 
@@ -17,6 +18,9 @@ export interface SubCategoryCardItem {
   studyLabel: string;
   quizLabel: string;
   quizTargetId?: string;
+  locked?: boolean;
+  lockHintEn?: string;
+  lockHintKh?: string;
 }
 
 export const FRUIT_VEG_SUBCATEGORIES: SubCategoryCardItem[] = [
@@ -100,6 +104,127 @@ export const FOOD_ROUTINE_SUBCATEGORIES: SubCategoryCardItem[] = [
   },
 ];
 
+export function getTimeSubLessonCards(lessonId: string, part1Done: boolean): SubCategoryCardItem[] {
+  if (lessonId === 'int-time-09') {
+    return [
+      {
+        id: 'int-time-part-1',
+        title: 'Quarter Past, Quarter To & Past / To',
+        khTitle: '១៥ នាទីលើស / ខ្វះ និង Past / To',
+        icon: '🕒',
+        theme: 'amber',
+        previewChips: [
+          { icon: '⏰', label: 'Quarter past 2' },
+          { icon: '🕒', label: 'Quarter to 8' },
+          { icon: '⏱️', label: 'Ten past 4' },
+          { icon: '⏳', label: 'Twenty to 4' },
+        ],
+        studyLabel: 'Study Quarter & Past/To',
+        quizLabel: 'Take Part 1 Quiz',
+        quizTargetId: 'int-time-09',
+      },
+      {
+        id: 'int-time-part-2',
+        title: '12h ↔ 24h Airport & Train Schedules',
+        khTitle: 'កាលវិភាគ 12h ↔ 24h អាកាសយានដ្ឋាន',
+        icon: '✈️',
+        theme: 'sky',
+        previewChips: [
+          { icon: '✈️', label: '14:30 → 2:30 PM' },
+          { icon: '🚆', label: '18:45 → 6:45 PM' },
+          { icon: '🌙', label: '00:15 → 12:15 AM' },
+          { icon: '📋', label: 'Timetables' },
+        ],
+        studyLabel: 'Study 24h Schedules',
+        quizLabel: 'Take Part 2 Quiz',
+        quizTargetId: 'int-time-09',
+        locked: !part1Done,
+        lockHintEn: 'Complete Part 1 to unlock',
+        lockHintKh: 'បញ្ចប់ផ្នែកទី ១ ដើម្បីដោះសោ',
+      },
+    ];
+  }
+
+  if (lessonId === 'adv-time-09') {
+    return [
+      {
+        id: 'adv-time-part-1',
+        title: 'Exact Seconds (HH:MM:SS) & Official 24h',
+        khTitle: 'វិនាទីជាក់លាក់ (HH:MM:SS) និងការអានផ្លូវការ',
+        icon: '⏱️',
+        theme: 'amber',
+        previewChips: [
+          { icon: '🕒', label: '07:05:09' },
+          { icon: '⏳', label: '23:59:59' },
+          { icon: '🎙️', label: 'Official 24h' },
+          { icon: '🔢', label: 'HH:MM:SS' },
+        ],
+        studyLabel: 'Study HH:MM:SS',
+        quizLabel: 'Take Part 1 Quiz',
+        quizTargetId: 'adv-time-09',
+      },
+      {
+        id: 'adv-time-part-2',
+        title: 'Time Zones, UTC+7 (ICT) & Durations',
+        khTitle: 'តំបន់ម៉ោង UTC+7 (ICT) និងរយៈពេល',
+        icon: '🌍',
+        theme: 'sky',
+        previewChips: [
+          { icon: '🇰🇭', label: 'UTC+7 (ICT)' },
+          { icon: '🌍', label: 'UTC / GMT' },
+          { icon: '⏱️', label: '02:45:30' },
+          { icon: '✈️', label: 'Global Sync' },
+        ],
+        studyLabel: 'Study Time Zones',
+        quizLabel: 'Take Part 2 Quiz',
+        quizTargetId: 'adv-time-09',
+        locked: !part1Done,
+        lockHintEn: 'Complete Part 1 to unlock',
+        lockHintKh: 'បញ្ចប់ផ្នែកទី ១ ដើម្បីដោះសោ',
+      },
+    ];
+  }
+
+  // Default: Beginner Telling Time (beg-time-09)
+  return [
+    {
+      id: 'beg-time-part-1',
+      title: "Exact Hours (7–11 o'clock & AM/PM)",
+      khTitle: 'ម៉ោងត្រង់ (៧–១១ ព្រឹក/ល្ងាច)',
+      icon: '🕒',
+      theme: 'amber',
+      previewChips: [
+        { icon: '🌅', label: "7 o'clock" },
+        { icon: '☀️', label: '12:00 PM' },
+        { icon: '🌙', label: '12:00 AM' },
+        { icon: '🌇', label: '7:00 PM' },
+      ],
+      studyLabel: 'Study Exact Hours',
+      quizLabel: 'Take Part 1 Quiz',
+      quizTargetId: 'beg-time-09',
+    },
+    {
+      id: 'beg-time-part-2',
+      title: 'Half Past, Oh-Minutes & Minutes',
+      khTitle: 'កន្លះម៉ោង និងនាទីលម្អិត',
+      icon: '⏱️',
+      theme: 'sky',
+      previewChips: [
+        { icon: '⏱️', label: 'Half past seven' },
+        { icon: '🔢', label: 'Seven thirty' },
+        { icon: '🕒', label: '07:05:09' },
+        { icon: '⏳', label: 'HH:MM:SS' },
+      ],
+      studyLabel: 'Study Minutes & Seconds',
+      quizLabel: 'Take Part 2 Quiz',
+      quizTargetId: 'beg-time-09',
+      locked: !part1Done,
+      lockHintEn: 'Complete Part 1 to unlock',
+      lockHintKh: 'បញ្ចប់ផ្នែកទី ១ ដើម្បីដោះសោ',
+    },
+  ];
+}
+
 export const AlwaysKhCategoryBox: React.FC<{ item: AlwaysKhBadgeData; className?: string }> = ({
   item,
   className = '',
@@ -109,9 +234,11 @@ export const AlwaysKhCategoryBox: React.FC<{ item: AlwaysKhBadgeData; className?
   >
     <div className="flex items-center justify-between gap-4">
       <span className="text-xs font-bold text-amber-900 dark:text-amber-200">{item.categoryEn}</span>
-      <span className="font-mono text-xs font-semibold text-slate-600 dark:text-slate-300">
-        {item.ipa}
-      </span>
+      {item.ipa && (
+        <span className="font-mono text-xs font-semibold text-slate-600 dark:text-slate-300">
+          {item.ipa}
+        </span>
+      )}
     </div>
     {/* Always shown in Khmer even when GB EN is selected */}
     <span className="mt-0.5 text-xs font-semibold font-khmer text-amber-800 dark:text-amber-300">
@@ -207,35 +334,33 @@ export const SubCategoryCardsModal: React.FC<SubCategoryCardsModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-200 my-auto max-h-[90vh] overflow-y-auto"
+        className={`w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-200 my-auto max-h-[90vh] overflow-y-auto ${
+          isEn ? 'font-sans' : 'font-khmer'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
           <div>
             <div className="flex flex-wrap items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold border border-emerald-200 dark:border-emerald-800">
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-semibold border border-emerald-200 dark:border-emerald-800">
                 {badgeText}
               </span>
               <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
                 {topicTag}
               </span>
             </div>
-            <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
+            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-snug">
               {isEn ? headingEn : headingKh}
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-khmer">
+            <p className={`text-xs text-slate-500 dark:text-slate-400 mt-0.5 ${isEn ? 'font-sans' : 'font-khmer'}`}>
               {isEn ? subtitleEn : subtitleKh}
             </p>
           </div>
-          <button
-            type="button"
+          <RedCloseCircleButton
             onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-            title={isEn ? 'Close' : 'បិទ'}
-          >
-            <X className="w-5 h-5" />
-          </button>
+            label={isEn ? 'Close' : 'បិទ'}
+          />
         </div>
 
         {/* Category Tabs */}
@@ -248,17 +373,21 @@ export const SubCategoryCardsModal: React.FC<SubCategoryCardsModalProps> = ({
                 key={cat.id}
                 type="button"
                 onClick={() => onSelectCard(cat.id)}
-                className={`py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex flex-col items-center justify-center cursor-pointer ${
+                className={`py-2 px-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex flex-col items-center justify-center cursor-pointer ${
                   active
                     ? styles.tabActive
                     : 'text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60'
                 }`}
               >
-                <span className="flex items-center gap-1 font-bold">
-                  <span>{cat.icon}</span>
-                  <span>{cat.title}</span>
+                <span className="flex items-center gap-1.5 font-semibold text-center leading-snug">
+                  <span>{cat.locked ? '🔒' : cat.icon}</span>
+                  <span className="line-clamp-1">{cat.title}</span>
                 </span>
-                <span className="text-[10px] opacity-85 font-khmer font-normal">{cat.khTitle}</span>
+                {!isEn && (
+                  <span className="text-[11px] opacity-85 font-khmer font-normal line-clamp-1 mt-0.5">
+                    {cat.khTitle}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -269,31 +398,46 @@ export const SubCategoryCardsModal: React.FC<SubCategoryCardsModalProps> = ({
           {items.map((cat) => {
             const active = selectedId === cat.id;
             const styles = THEME_STYLES[cat.theme];
+            const isLocked = Boolean(cat.locked);
+
             return (
               <div
                 key={cat.id}
                 onClick={() => onSelectCard(cat.id)}
                 className={`group rounded-2xl p-4 border transition-all flex flex-col justify-between space-y-3 cursor-pointer ${
-                  active
+                  isLocked
+                    ? 'opacity-75 border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40'
+                    : active
                     ? styles.cardActive
                     : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700'
                 }`}
               >
                 <div
-                  className={`w-full aspect-square max-w-[215px] mx-auto rounded-3xl p-3 flex flex-col items-center justify-between relative overflow-hidden bg-gradient-to-br border shadow-inner group-hover:scale-[1.02] transition-transform ${styles.artworkBg}`}
+                  className={`w-full aspect-square max-w-[220px] mx-auto rounded-3xl p-3 flex flex-col items-center justify-between relative overflow-hidden bg-gradient-to-br border shadow-inner transition-transform ${
+                    isLocked ? '' : 'group-hover:scale-[1.02]'
+                  } ${styles.artworkBg}`}
                 >
+                  {isLocked && (
+                    <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300 shadow-2xs">
+                      <Lock className="w-3 h-3" />
+                      <span>Locked</span>
+                    </span>
+                  )}
+
                   <div
-                    className={`w-16 h-16 rounded-full bg-gradient-to-br text-white flex items-center justify-center text-3xl shadow-md ring-4 shrink-0 ${styles.circleBg}`}
+                    className={`w-14 h-14 sm:w-15 sm:h-15 rounded-full bg-gradient-to-br text-white flex items-center justify-center text-2xl shadow-md ring-4 shrink-0 ${styles.circleBg}`}
                   >
                     {cat.icon}
                   </div>
-                  <div className="text-center">
-                    <div className="text-xs font-extrabold text-slate-900 dark:text-white leading-tight">
+                  <div className="text-center px-1">
+                    <div className="font-sans text-xs sm:text-sm font-semibold text-slate-900 dark:text-white leading-snug line-clamp-2">
                       {cat.title}
                     </div>
-                    <div className="text-[11px] font-khmer text-slate-600 dark:text-slate-300">
-                      {cat.khTitle}
-                    </div>
+                    {!isEn && (
+                      <div className="text-xs font-khmer text-slate-600 dark:text-slate-300 mt-0.5 line-clamp-1">
+                        {cat.khTitle}
+                      </div>
+                    )}
                   </div>
                   <div className="grid grid-cols-2 gap-1.5 w-full">
                     {cat.previewChips.map((chip) => (
@@ -301,8 +445,8 @@ export const SubCategoryCardsModal: React.FC<SubCategoryCardsModalProps> = ({
                         key={chip.label}
                         className={`flex items-center gap-1 px-2 py-1 rounded-xl bg-white/95 dark:bg-slate-800/95 border shadow-2xs ${styles.chipBorder}`}
                       >
-                        <span className="text-sm select-none shrink-0">{chip.icon}</span>
-                        <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate">
+                        <span className="text-xs select-none shrink-0">{chip.icon}</span>
+                        <span className="font-sans text-[11px] font-medium text-slate-800 dark:text-slate-200 truncate">
                           {chip.label}
                         </span>
                       </div>
@@ -312,28 +456,45 @@ export const SubCategoryCardsModal: React.FC<SubCategoryCardsModalProps> = ({
 
                 {/* Action buttons */}
                 <div className="flex flex-col gap-1.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onStudy(cat.id);
-                    }}
-                    className={`w-full py-2 px-2.5 rounded-xl font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer font-khmer ${styles.studyBtn}`}
-                  >
-                    <BookOpen className="w-3.5 h-3.5" />
-                    <span>{cat.studyLabel}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onTakeQuiz(cat.quizTargetId || cat.id);
-                    }}
-                    className={`w-full py-1.5 px-2.5 rounded-xl border font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer font-khmer ${styles.quizBtn}`}
-                  >
-                    <HelpCircle className="w-3.5 h-3.5" />
-                    <span>{cat.quizLabel}</span>
-                  </button>
+                  {isLocked ? (
+                    <div
+                      className={`w-full py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 font-semibold text-xs flex items-center justify-center gap-1.5 ${
+                        isEn ? 'font-sans' : 'font-khmer'
+                      }`}
+                    >
+                      <Lock className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {isEn
+                          ? cat.lockHintEn || 'Complete Part 1 to unlock'
+                          : cat.lockHintKh || 'បញ្ចប់ផ្នែកទី ១ ដើម្បីដោះសោ'}
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onStudy(cat.id);
+                        }}
+                        className={`w-full py-2 px-2.5 rounded-xl font-semibold text-xs shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer font-sans ${styles.studyBtn}`}
+                      >
+                        <BookOpen className="w-3.5 h-3.5" />
+                        <span>{cat.studyLabel}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onTakeQuiz(cat.quizTargetId || cat.id);
+                        }}
+                        className={`w-full py-1.5 px-2.5 rounded-xl border font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer font-sans ${styles.quizBtn}`}
+                      >
+                        <HelpCircle className="w-3.5 h-3.5" />
+                        <span>{cat.quizLabel}</span>
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             );
@@ -343,3 +504,4 @@ export const SubCategoryCardsModal: React.FC<SubCategoryCardsModalProps> = ({
     </div>
   );
 };
+

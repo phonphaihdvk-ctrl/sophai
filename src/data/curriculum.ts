@@ -1,5 +1,6 @@
 import { Lesson, VocabItem, Badge } from '../types';
 import { CUTE_ANIMAL_SVG_DATA_URLS } from '../components/CuteAnimalIllustration';
+import { VERIFIED_ANIMAL_IMAGE_MAP } from '../utils/verifiedLessonVisuals';
 import { BEGINNER_NUMBERS_0_TO_40_VOCAB } from './numbers0to40';
 import { INTERMEDIATE_NUMBERS_41_TO_100_VOCAB } from './numbers41to100';
 import { DAY_KHMER } from '../utils/translationRules';
@@ -14,6 +15,7 @@ import {
   INTERMEDIATE_PHONETICS_LESSON,
   ADVANCED_PHONETICS_LESSON,
 } from './phoneticsLessons';
+import { BEGINNER_ALPHABET_LESSON } from './alphabetFoundationLesson';
 
 import imgFruitCoconut from '../assets/images/green_coconut_fruit_1790667794692.jpg';
 import imgFruitMango from '../assets/images/fruit_mango_isolated_1790525344672.jpg';
@@ -30,12 +32,13 @@ export const LESSONS: Lesson[] = [
   // ==========================================
   // BEGINNER LEVEL (កម្រិតដំបូង)
   // ==========================================
+  BEGINNER_ALPHABET_LESSON,
   BEGINNER_PHONETICS_LESSON,
   {
     id: 'beg-1',
     level: 'beginner',
     levelNumber: 1,
-    order: 2,
+    order: 3,
     titleEn: 'Greetings & Basic Introductions',
     titleKh: 'ការស្វាគមន៍ និងការណែនាំខ្លួន',
     category: 'conversation',
@@ -177,7 +180,7 @@ export const LESSONS: Lesson[] = [
     id: 'beg-3',
     level: 'beginner',
     levelNumber: 1,
-    order: 3,
+    order: 4,
     titleEn: 'Food, Dining & Ordering',
     titleKh: 'ម្ហូបអាហារ និងការកុម្ម៉ង់ (រួមទាំងទម្លាប់ប្រចាំថ្ងៃ)',
     category: 'conversation',
@@ -335,7 +338,7 @@ export const LESSONS: Lesson[] = [
     id: 'beg-4',
     level: 'beginner',
     levelNumber: 1,
-    order: 4,
+    order: 5,
     titleEn: 'Fresh Fruits & Vegetables',
     titleKh: 'បន្លែ និងផ្លែឈើស្រស់ៗ',
     category: 'vocabulary',
@@ -631,7 +634,7 @@ export const LESSONS: Lesson[] = [
     id: 'beg-5',
     level: 'beginner',
     levelNumber: 1,
-    order: 5,
+    order: 6,
     titleEn: 'Animals & Their Habitats',
     titleKh: 'សត្វ និងទីជម្រករបស់ពួកវា',
     category: 'vocabulary',
@@ -652,7 +655,7 @@ export const LESSONS: Lesson[] = [
         partOfSpeechKhmer: 'នាម',
         exampleEn: 'The friendly dog runs and plays in the yard.',
         exampleKh: 'ឆ្កែដ៏រួសរាយរត់លេងនៅលើទីធ្លា។',
-        imageUrl: 'https://images.unsplash.com/photo-1561037404-61cd46aa615b?w=600&auto=format&fit=crop&q=80',
+        imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.dog,
         level: 'beginner',
         topicId: 'animals-habitats',
         notes: 'ឆ្កែជាសត្វចិញ្ចឹមដ៏ស្មោះត្រង់។'
@@ -667,7 +670,7 @@ export const LESSONS: Lesson[] = [
         partOfSpeechKhmer: 'នាម',
         exampleEn: 'The cute cat naps peacefully inside the warm house.',
         exampleKh: 'ឆ្មាដ៏គួរឱ្យស្រឡាញ់គេងយ៉ាងស្ងប់ស្ងាត់នៅក្នុងផ្ទះដ៏កក់ក្តៅ។',
-        imageUrl: 'https://images.unsplash.com/photo-1533738363-b7f9aef128ce?w=600&auto=format&fit=crop&q=80',
+        imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.cat,
         level: 'beginner',
         topicId: 'animals-habitats',
         notes: 'ឆ្មាជាសត្វចិញ្ចឹមដែលចូលចិត្តភាពស្ងប់ស្ងាត់។'
@@ -682,7 +685,7 @@ export const LESSONS: Lesson[] = [
         partOfSpeechKhmer: 'នាម',
         exampleEn: 'The cow grazes on fresh green grass in the field.',
         exampleKh: 'គោស៊ីស្មៅបៃតងស្រស់នៅលើវាលស្មៅ។',
-        imageUrl: 'https://images.unsplash.com/photo-1546445317-29f4545e9d53?w=600&auto=format&fit=crop&q=80',
+        imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.cow,
         level: 'beginner',
         topicId: 'animals-habitats',
         notes: 'គោជាសត្វស្រុកស៊ីស្មៅ។'
@@ -697,7 +700,7 @@ export const LESSONS: Lesson[] = [
         partOfSpeechKhmer: 'នាម',
         exampleEn: 'The elephant is the largest mammal that lives on land.',
         exampleKh: 'ដំរីគឺជាថនិកសត្វធំជាងគេបំផុតដែលរស់នៅលើគោក។',
-        imageUrl: 'https://images.unsplash.com/photo-1557050543-4d5f4e07ef46?w=600&auto=format&fit=crop&q=80',
+        imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.elephant,
         level: 'beginner',
         topicId: 'animals-habitats',
         notes: 'ដំរីជាសត្វដ៏ធំសម្បើម និងមានប្រាជ្ញាឈ្លាសវៃ។'
@@ -714,7 +717,7 @@ export const LESSONS: Lesson[] = [
         partOfSpeechKhmer: 'នាម',
         exampleEn: 'The colorful fish swims gracefully in clear water.',
         exampleKh: 'ត្រីចម្រុះពណ៌ហែលទឹកយ៉ាងរស់រវើកក្នុងទឹកដ៏ថ្លា។',
-        imageUrl: 'https://images.unsplash.com/photo-1520333789090-1afc82db536a?w=600&auto=format&fit=crop&q=80',
+        imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.fish,
         level: 'beginner',
         topicId: 'animals-habitats',
         notes: 'ត្រីមានព្រុយ និងដកដង្ហើមតាមស្រកីក្នុងទឹក។'
@@ -729,7 +732,7 @@ export const LESSONS: Lesson[] = [
         partOfSpeechKhmer: 'នាម',
         exampleEn: 'The playful dolphin leaps high above the waves.',
         exampleKh: 'ផ្សោតដ៏រួសរាយលោតខ្ពស់ផុតពីផ្ទៃរលកទឹក។',
-        imageUrl: 'https://images.unsplash.com/photo-1570481662006-a3a1374699e8?w=600&auto=format&fit=crop&q=80',
+        imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.dolphin,
         level: 'beginner',
         topicId: 'animals-habitats',
         notes: 'ផ្សោតជាថនិកសត្វដ៏ឆ្លាតវៃ។'
@@ -744,25 +747,25 @@ export const LESSONS: Lesson[] = [
         partOfSpeechKhmer: 'នាម',
         exampleEn: 'The crab walks sideways across the wet sandy beach.',
         exampleKh: 'ក្តាមដើរបញ្ឆិតកាត់ឆ្នេរខ្សាច់សើម។',
-        imageUrl: 'https://images.unsplash.com/photo-1550974052-19e4823869ee?w=600&auto=format&fit=crop&q=80',
+        imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.crab,
         level: 'beginner',
         topicId: 'animals-habitats',
         notes: 'ក្តាមមានសម្បករឹង និងដង្កៀបខ្លាំងពីរ។'
       },
       {
         id: 'v-b5-octopus',
-        english: 'Octopus',
-        phonetic: '/ˈɑːktəpʊs/',
-        khmerPhonetic: 'អក់-ថូ-ភឺស',
-        khmerMeaning: 'មឹកយក្ស',
+        english: 'Squid',
+        phonetic: '/skwɪd/',
+        khmerPhonetic: 'ស្គ្វីដ',
+        khmerMeaning: 'មឹក',
         partOfSpeech: 'noun',
         partOfSpeechKhmer: 'នាម',
-        exampleEn: 'The octopus has eight flexible arms and lives in the sea.',
-        exampleKh: 'មឹកយក្សមានដៃប្រាំបីទន់ភ្លន់ ហើយរស់នៅក្នុងសមុទ្រ។',
-        imageUrl: 'https://images.unsplash.com/photo-1545671913-b89ac1b4ac10?w=600&auto=format&fit=crop&q=80',
+        exampleEn: 'The squid swims swiftly through the deep blue ocean water.',
+        exampleKh: 'មឹកហែលយ៉ាងលឿននៅក្នុងទឹកសមុទ្រពណ៌ខៀវ។',
+        imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.squid,
         level: 'beginner',
         topicId: 'animals-habitats',
-        notes: 'មឹកយក្សមានដៃប្រាំបី និងភាពវៃឆ្លាតអស្ចារ្យ។'
+        notes: 'មឹករស់នៅក្នុងសមុទ្រ និងហែលទឹកយ៉ាងរហ័សរហួន។'
       },
 
       // Group 3: Reptiles
@@ -776,7 +779,7 @@ export const LESSONS: Lesson[] = [
         partOfSpeechKhmer: 'នាម',
         exampleEn: 'The green snake slithers quietly through the tall grass.',
         exampleKh: 'ពស់ពណ៌បៃតងវារយ៉ាងស្ងាត់ស្ងៀមកាត់ស្មៅខ្ពស់ៗ។',
-        imageUrl: 'https://images.unsplash.com/photo-1531386151447-fd76ad50012f?w=600&auto=format&fit=crop&q=80',
+        imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.snake,
         level: 'beginner',
         topicId: 'animals-habitats',
         notes: 'ពស់គ្មានជើងដែលវារលើដី។'
@@ -791,7 +794,7 @@ export const LESSONS: Lesson[] = [
         partOfSpeechKhmer: 'នាម',
         exampleEn: 'The crocodile rests with powerful jaws on the sunny riverbank.',
         exampleKh: 'ក្រពើសម្ងំសម្រាកជាមួយថ្គាមដ៏ខ្លាំងក្លានៅលើច្រាំងទន្លេ។',
-        imageUrl: 'https://images.unsplash.com/photo-1520637736862-4d197d159b3a?w=600&auto=format&fit=crop&q=80',
+        imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.crocodile,
         level: 'beginner',
         topicId: 'animals-habitats',
         notes: 'ក្រពើជាសត្វធំដែលមានធ្មេញស្រួចៗ។'
@@ -806,7 +809,7 @@ export const LESSONS: Lesson[] = [
         partOfSpeechKhmer: 'នាម',
         exampleEn: 'The green sea turtle swims slowly with its protective shell.',
         exampleKh: 'អណ្តើកសមុទ្រពណ៌បៃតងហែលទឹកយឺតៗជាមួយស្នូកការពារខ្លួន។',
-        imageUrl: 'https://images.unsplash.com/photo-1437622368342-7a3d73a34c8f?w=600&auto=format&fit=crop&q=80',
+        imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.turtle,
         level: 'beginner',
         topicId: 'animals-habitats',
         notes: 'អណ្តើកជាសត្វដែលមានស្នូករឹងការពារខ្លួន។'
@@ -827,13 +830,13 @@ export const LESSONS: Lesson[] = [
     reading: {
       titleEn: 'Animals and Their Natural Habitats',
       titleKh: 'សត្វ និងទីជម្រកធម្មជាតិរបស់ពួកវា',
-      textEn: 'Animals live in many different environments on our planet. Land animals such as dogs, cats, cows, and elephants walk on solid ground and breathe fresh air. The elephant is the largest land mammal. Water animals like colorful fish, playful dolphins, crabs, and octopuses live in the ocean, rivers, and seas. Reptiles, including snakes, crocodiles, and turtles, have scaly skin or protective shells and adapt to both land and wetlands.',
-      textKh: 'សត្វមានជីវិតរស់នៅក្នុងបរិស្ថានខុសៗគ្នាជាច្រើនលើភពផែនដីរបស់យើង។ សត្វលើគោកដូចជា ឆ្កែ ឆ្មា គោ និងដំរី ដើរលើដីគោក និងដកដង្ហើមស្រូបយកខ្យល់អាកាសបរិសុទ្ធ។ ដំរីគឺជាថនិកសត្វធំជាងគេបំផុតនៅលើគោក។ សត្វក្នុងទឹកដូចជា ត្រីចម្រុះពណ៌ ផ្សោត ក្តាម និងមឹកយក្ស រស់នៅក្នុងមហាសមុទ្រ ទន្លេ និងសមុទ្រ។ សត្វល្មូន រួមមាន ពស់ ក្រពើ និងអណ្តើក មានស្បែកស្រកា ឬស្នូកការពារខ្លួនដ៏រឹងមាំ និងអាចសម្របខ្លួនរស់នៅបានទាំងលើគោក និងតំបន់ដីសើម។',
+      textEn: 'Animals live in many different environments on our planet. Land animals such as dogs, cats, cows, and elephants walk on solid ground and breathe fresh air. The elephant is the largest land mammal. Water animals like colorful fish, playful dolphins, crabs, and squids live in the ocean, rivers, and seas. Reptiles, including snakes, crocodiles, and turtles, have scaly skin or protective shells and adapt to both land and wetlands.',
+      textKh: 'សត្វមានជីវិតរស់នៅក្នុងបរិស្ថានខុសៗគ្នាជាច្រើនលើភពផែនដីរបស់យើង។ សត្វលើគោកដូចជា ឆ្កែ ឆ្មា គោ និងដំរី ដើរលើដីគោក និងដកដង្ហើមស្រូបយកខ្យល់អាកាសបរិសុទ្ធ។ ដំរីគឺជាថនិកសត្វធំជាងគេបំផុតនៅលើគោក។ សត្វក្នុងទឹកដូចជា ត្រីចម្រុះពណ៌ ផ្សោត ក្តាម និងមឹក រស់នៅក្នុងមហាសមុទ្រ ទន្លេ និងសមុទ្រ។ សត្វល្មូន រួមមាន ពស់ ក្រពើ និងអណ្តើក មានស្បែកស្រកា ឬស្នូកការពារខ្លួនដ៏រឹងមាំ និងអាចសម្របខ្លួនរស់នៅបានទាំងលើគោក និងតំបន់ដីសើម។',
       comprehensionQuestions: [
         {
           id: 'rq-b5-1',
-          questionEn: 'Where do fish, dolphins, and octopuses live?',
-          questionKh: 'តើសត្វត្រី ផ្សោត និងមឹកយក្សរស់នៅកន្លែងណា?',
+          questionEn: 'Where do fish, dolphins, and squids live?',
+          questionKh: 'តើសត្វត្រី ផ្សោត និងមឹករស់នៅកន្លែងណា?',
           options: [
             { id: 'opt-rq-b5-1a', text: 'In water (oceans, rivers, and seas)', subtext: 'រស់នៅក្នុងទឹក (សមុទ្រ និងទន្លេ)' },
             { id: 'opt-rq-b5-1b', text: 'High in the clouds', subtext: 'នៅលើពពក (ខុស)' },
@@ -841,8 +844,8 @@ export const LESSONS: Lesson[] = [
             { id: 'opt-rq-b5-1d', text: 'Under highway bridges only', subtext: 'ក្រោមស្ពាន (ខុស)' },
           ],
           correctOptionId: 'opt-rq-b5-1a',
-          explanationEn: 'Fish, dolphins, crabs, and octopuses are water animals that live in oceans and rivers.',
-          explanationKh: 'ត្រី ផ្សោត ក្តាម និងមឹកយក្ស គឺជាសត្វក្នុងទឹកដែលរស់នៅក្នុងសមុទ្រ និងទន្លេ។'
+          explanationEn: 'Fish, dolphins, crabs, and squids are water animals that live in oceans and rivers.',
+          explanationKh: 'ត្រី ផ្សោត ក្តាម និងមឹក គឺជាសត្វក្នុងទឹកដែលរស់នៅក្នុងសមុទ្រ និងទន្លេ។'
         },
         {
           id: 'rq-b5-2',
@@ -911,7 +914,7 @@ export const LESSONS: Lesson[] = [
     id: 'beg-6',
     level: 'beginner',
     levelNumber: 1,
-    order: 6,
+    order: 7,
     titleEn: 'Numbers (0–40) — Progressive Steps',
     titleKh: 'ចំនួនលេខ (០–៤០) — ជំហានមូលដ្ឋាន',
     category: 'vocabulary',
@@ -1058,7 +1061,7 @@ export const LESSONS: Lesson[] = [
     id: 'beg-7',
     level: 'beginner',
     levelNumber: 1,
-    order: 7,
+    order: 8,
     titleEn: 'Days of the Week (Monday–Sunday) & Time Words',
     titleKh: 'ថ្ងៃទាំង ៧ នៃសប្តាហ៍ (ចន្ទ–អាទិត្យ) និងពាក្យពេលវេលា',
     category: 'grammar',

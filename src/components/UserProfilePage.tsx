@@ -85,7 +85,10 @@ import {
   loadUploadedProfileCovers,
   addUploadedProfileCover,
   removeUploadedProfileCover,
-  PROFILE_COVER_HISTORY_EVENT
+  PROFILE_COVER_HISTORY_EVENT,
+  saveProfileCoverToStorage,
+  userCoverToSavedCover,
+  compressImageToDataUrl,
 } from '../utils/coverThemeEngine';
 
 interface UserProfilePageProps {
@@ -961,6 +964,7 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
 
   // Select and save cover theme
   const handleApplyCover = (newCover: UserCoverConfig) => {
+    saveProfileCoverToStorage(userCoverToSavedCover(newCover));
     onUpdateSettings({ coverTheme: newCover });
     setSaveToast(isEn ? 'Cover theme updated!' : 'គម្របប្រវត្តិរូបត្រូវបានផ្លាស់ប្តូរដោយជោគជ័យ!');
     setTimeout(() => setSaveToast(''), 3000);
@@ -993,15 +997,17 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
         // ignore
       }
       const newCover: UserCoverConfig = {
+        ...currentCover,
         type: 'image',
         value: finalUrl,
         title: 'Custom Uploaded Cover',
+        imageCrop: { x: 0, y: 0, scale: 1 },
       };
       handleApplyCover(newCover);
     };
 
     try {
-      const compressed = await compressImageFile(file, 1200, 500, 0.85);
+      const compressed = await compressImageToDataUrl(file, 960);
       finalizeCover(compressed);
     } catch {
       const reader = new FileReader();

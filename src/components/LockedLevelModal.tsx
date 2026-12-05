@@ -1,6 +1,7 @@
 import React from 'react';
-import { Lock, ShieldAlert, ArrowRight, X, Sprout, PlaneTakeoff, Crown, Sparkles } from 'lucide-react';
+import { Lock, ShieldAlert, ArrowRight, Sprout, PlaneTakeoff, Crown, Sparkles } from 'lucide-react';
 import { DifficultyLevel } from '../types';
+import { RedCloseCircleButton } from './RedCloseCircleButton';
 
 interface LockedLevelModalProps {
   isOpen: boolean;
@@ -69,14 +70,12 @@ export const LockedLevelModal: React.FC<LockedLevelModalProps> = ({
         <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500" />
 
         {/* Close Button */}
-        <button
-          type="button"
+        <RedCloseCircleButton
+          size="sm"
           onClick={onClose}
-          className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-700 flex items-center justify-center transition cursor-pointer"
-          aria-label="Close"
-        >
-          <X className="w-4 h-4" />
-        </button>
+          label={isEn ? 'Close' : 'បិទ'}
+          className="absolute top-4 right-4"
+        />
 
         {/* Lock Icon Emblem */}
         <div className="relative mx-auto w-16 h-16 rounded-3xl bg-amber-100/90 text-amber-600 border-2 border-amber-300 flex items-center justify-center shadow-inner mb-4 mt-2">

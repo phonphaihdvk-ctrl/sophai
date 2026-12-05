@@ -34,7 +34,7 @@ export function getComprehensiveQuizForLesson(lessonId: string, animalSubCategor
   if (isAnimalLesson && subCategory) {
     const baseQuiz = structuredQuizzes['beg-5'] || allQuizQuestions.filter(q => q.lessonId === 'beg-5');
     const landAnimals = ['dog', 'cat', 'cow', 'elephant', 'ឆ្កែ', 'ឆ្មា', 'គោ', 'ដំរី'];
-    const waterAnimals = ['fish', 'dolphin', 'crab', 'octopus', 'ត្រី', 'ផ្សោត', 'ក្តាម', 'មឹក'];
+    const waterAnimals = ['fish', 'dolphin', 'crab', 'squid', 'octopus', 'ត្រី', 'ផ្សោត', 'ក្តាម', 'មឹក'];
     const reptileAnimals = ['snake', 'crocodile', 'turtle', 'ពស់', 'ក្រពើ', 'អណ្តើក'];
 
     let filtered: QuizQuestion[] = [];

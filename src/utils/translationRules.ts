@@ -177,9 +177,6 @@ export function shouldDisplayKhmer(params: {
   if (params.isNumberItem) {
     return params.showNumberKhmer;
   }
-  if (params.isAlwaysKhmer) {
-    return true;
-  }
   return params.showGeneralKhmer;
 }
 

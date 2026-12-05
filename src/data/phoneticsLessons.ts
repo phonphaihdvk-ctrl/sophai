@@ -334,14 +334,14 @@ export const BEGINNER_PHONETICS_LESSON: Lesson = {
   id: 'beg-phonetics-01',
   level: 'beginner',
   levelNumber: 1,
-  order: 1,
+  order: 2,
   titleEn: 'English Phonetics: Vowels & Diphthongs',
   titleKh: 'សូរសព្ទអង់គ្លេស៖ ស្រៈ និងស្រៈផ្សំ (ការបញ្ចេញសំឡេង)',
   category: 'pronunciation',
   descriptionEn:
-    'Start with foundational IPA vowels and diphthongs, clear pronunciation notes, audio practice, and example sentences before further lessons.',
+    'Learn essential English vowel and diphthong IPA sounds with clear audio and examples.',
   descriptionKh:
-    'ចាប់ផ្តើមរៀនសំឡេងស្រៈ និងស្រៈផ្សំអង់គ្លេស (IPA) ជាមួយការពន្យល់ខ្មែរច្បាស់ៗ និងសំឡេងអាន មុនពេលចូលមេរៀនបន្តបន្ទាប់។',
+    'រៀនសំឡេងស្រៈ និងស្រៈផ្សំអង់គ្លេស (IPA) សំខាន់ៗ ជាមួយសំឡេងអាន និងឧទាហរណ៍ច្បាស់ៗ។',
   iconName: 'Volume2',
   xpReward: 70,
   durationMinutes: 20,

@@ -24,6 +24,7 @@ import { ENGLISH_TENSES } from '../data/tensesData';
 import { speakEnglish } from '../utils/audio';
 import { AudioControlWithPopover, VoiceType } from './AudioControlWithPopover';
 import { getLevelPassThreshold } from '../utils/brandConfig';
+import { RedCloseCircleButton } from './RedCloseCircleButton';
 import {
   TenseCategory,
   getTenseCategoryProgress,
@@ -701,13 +702,11 @@ export const TensesExplorer: React.FC<TensesExplorerProps> = ({
             <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span className={isEn ? 'font-sans' : 'font-khmer'}>{lockNotice}</span>
           </div>
-          <button
-            type="button"
+          <RedCloseCircleButton
+            size="sm"
             onClick={() => setLockNotice(null)}
-            className="text-xs font-bold px-2 py-0.5 rounded-lg hover:bg-amber-200/60 dark:hover:bg-amber-900/60 cursor-pointer"
-          >
-            ✕
-          </button>
+            label={isEn ? 'Close' : 'បិទ'}
+          />
         </div>
       )}
 

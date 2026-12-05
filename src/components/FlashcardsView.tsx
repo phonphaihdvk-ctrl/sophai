@@ -157,29 +157,34 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
 
   const getFlashcardImage = (item?: VocabItem): string | undefined => {
     if (!item) return undefined;
-    if (item.imageUrl) return item.imageUrl;
     const en = item.english.toLowerCase();
-    if (en.includes('coconut') || en.includes('ដូង')) return imgFruitCoconut;
-    if (en.includes('mango') || en.includes('ស្វាយ')) return imgFruitMango;
-    if (en.includes('dragon fruit') || en.includes('dragonfruit') || en.includes('ស្រកានាគ')) return imgFruitDragonFruit;
-    if (en.includes('apple') || en.includes('ប៉ោម')) return imgFruitApple;
-    if (en.includes('banana') || en.includes('ចេក')) return imgFruitBanana;
-    if (en.includes('orange') || en.includes('ក្រូច')) return imgFruitOrange;
-    if (en.includes('carrot') || en.includes('ការ៉ុត')) return imgFruitCarrot;
-    if (en.includes('tomato') || en.includes('ប៉េងប៉ោះ')) return imgFruitTomato;
-    if (en.includes('cabbage') || en.includes('ស្ពៃក្តោប')) return imgFruitCabbage;
-    if (en.includes('broccoli') || en.includes('ផ្កាខាត់ណាខៀវ')) return imgFruitBroccoli;
-    if (en.includes('dog') || en.includes('ឆ្កែ')) return ANIMAL_IMAGE_MAP.dog;
-    if (en.includes('cat') || en.includes('ឆ្មា')) return ANIMAL_IMAGE_MAP.cat;
-    if (en.includes('cow') || en.includes('គោ')) return ANIMAL_IMAGE_MAP.cow;
-    if (en.includes('fish') || en.includes('ត្រី')) return ANIMAL_IMAGE_MAP.fish;
-    if (en.includes('elephant') || en.includes('ដំរី')) return ANIMAL_IMAGE_MAP.elephant;
-    if (en.includes('turtle') || en.includes('អណ្តើក')) return ANIMAL_IMAGE_MAP.turtle;
-    if (en.includes('crab') || en.includes('ក្តាម')) return ANIMAL_IMAGE_MAP.crab;
-    if (en.includes('dolphin') || en.includes('ផ្សោត')) return ANIMAL_IMAGE_MAP.dolphin;
-    if (en.includes('crocodile') || en.includes('ក្រពើ')) return ANIMAL_IMAGE_MAP.crocodile;
-    if (en.includes('snake') || en.includes('ពស់')) return ANIMAL_IMAGE_MAP.snake;
-    if (en.includes('octopus') || en.includes('មឹក')) return ANIMAL_IMAGE_MAP.octopus;
+    const kh = (item.khmerMeaning || '').toLowerCase();
+    const hasWord = (w: string) => new RegExp(`\\b${w}\\b`, 'i').test(en);
+
+    if (hasWord('dog') || kh.includes('ឆ្កែ')) return ANIMAL_IMAGE_MAP.dog;
+    if (hasWord('cat') || kh.includes('ឆ្មា')) return ANIMAL_IMAGE_MAP.cat;
+    if (hasWord('cow') || kh.includes('គោ')) return ANIMAL_IMAGE_MAP.cow;
+    if (hasWord('fish') || kh.includes('ត្រី')) return ANIMAL_IMAGE_MAP.fish;
+    if (hasWord('elephant') || kh.includes('ដំរី')) return ANIMAL_IMAGE_MAP.elephant;
+    if (hasWord('turtle') || kh.includes('អណ្តើក')) return ANIMAL_IMAGE_MAP.turtle;
+    if (hasWord('crab') || kh.includes('ក្តាម')) return ANIMAL_IMAGE_MAP.crab;
+    if (hasWord('dolphin') || kh.includes('ផ្សោត')) return ANIMAL_IMAGE_MAP.dolphin;
+    if (hasWord('crocodile') || kh.includes('ក្រពើ')) return ANIMAL_IMAGE_MAP.crocodile;
+    if (hasWord('snake') || kh.includes('ពស់')) return ANIMAL_IMAGE_MAP.snake;
+    if (hasWord('squid') || hasWord('octopus') || kh.includes('មឹក')) return ANIMAL_IMAGE_MAP.squid;
+
+    if (hasWord('coconut') || kh.includes('ដូង')) return imgFruitCoconut;
+    if (hasWord('mango') || kh.includes('ស្វាយ')) return imgFruitMango;
+    if (en.includes('dragon fruit') || hasWord('dragonfruit') || kh.includes('ស្រកានាគ')) return imgFruitDragonFruit;
+    if (hasWord('apple') || kh.includes('ប៉ោម')) return imgFruitApple;
+    if (hasWord('banana') || kh.includes('ចេក')) return imgFruitBanana;
+    if (hasWord('orange') || kh.includes('ក្រូច')) return imgFruitOrange;
+    if (hasWord('carrot') || kh.includes('ការ៉ុត')) return imgFruitCarrot;
+    if (hasWord('tomato') || kh.includes('ប៉េងប៉ោះ')) return imgFruitTomato;
+    if (hasWord('cabbage') || kh.includes('ស្ពៃក្តោប')) return imgFruitCabbage;
+    if (hasWord('broccoli') || kh.includes('ផ្កាខាត់ណាខៀវ')) return imgFruitBroccoli;
+
+    if (item.imageUrl && !item.imageUrl.includes('unsplash.com')) return item.imageUrl;
     return undefined;
   };
 

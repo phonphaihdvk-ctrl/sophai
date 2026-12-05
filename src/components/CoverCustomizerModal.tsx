@@ -34,10 +34,12 @@ import {
   loadUploadedProfileCovers,
   addUploadedProfileCover,
   removeUploadedProfileCover,
-  PROFILE_COVER_HISTORY_EVENT
+  PROFILE_COVER_HISTORY_EVENT,
+  compressImageToDataUrl,
+  saveProfileCoverToStorage,
+  userCoverToSavedCover,
 } from '../utils/coverThemeEngine';
 import { PRESET_COVER_GRADIENTS, PRESET_COVER_SOLIDS } from './UserProfilePage';
-import { compressImageFile } from '../utils/avatarUtils';
 import { DefaultSilhouetteAvatar } from './DefaultSilhouetteAvatar';
 
 interface CoverCustomizerModalProps {
@@ -90,6 +92,8 @@ export const CoverCustomizerModal: React.FC<CoverCustomizerModalProps> = ({
   const dragOriginRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
   const cropFrameRef = useRef<HTMLDivElement>(null);
   const blobUrlsRef = useRef<Set<string>>(new Set());
+  const pendingCompressRef = useRef<Promise<string> | null>(null);
+  const [isSavingCover, setIsSavingCover] = useState<boolean>(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -166,9 +170,36 @@ export const CoverCustomizerModal: React.FC<CoverCustomizerModalProps> = ({
     title,
   };
 
-  const handleApply = () => {
-    onApplyCover(draftCover);
-    onClose();
+  const handleApply = async () => {
+    setIsSavingCover(true);
+    try {
+      let resolvedValue = draftCover.value;
+      if (draftCover.type === 'image' && resolvedValue && resolvedValue.startsWith('blob:')) {
+        if (pendingPersistentImg && !pendingPersistentImg.startsWith('blob:')) {
+          resolvedValue = pendingPersistentImg;
+        } else if (pendingCompressRef.current) {
+          const dataUrl = await pendingCompressRef.current;
+          if (dataUrl && !dataUrl.startsWith('blob:')) {
+            resolvedValue = dataUrl;
+          }
+        }
+      }
+
+      const finalCover: UserCoverConfig = {
+        ...draftCover,
+        value: resolvedValue,
+      };
+
+      if (finalCover.type === 'image' && finalCover.value && !finalCover.value.startsWith('blob:')) {
+        addUploadedProfileCover(finalCover.value);
+      }
+
+      saveProfileCoverToStorage(userCoverToSavedCover(finalCover));
+      onApplyCover(finalCover);
+      onClose();
+    } finally {
+      setIsSavingCover(false);
+    }
   };
 
   const handleReset = () => {
@@ -221,25 +252,38 @@ export const CoverCustomizerModal: React.FC<CoverCustomizerModalProps> = ({
           // ignore
         }
       }
+      return persistentUrl;
     };
 
-    compressImageFile(f, 1200, 500, 0.85)
-      .then((compressed) => {
-        finalizePersistentUrl(compressed);
-      })
-      .catch(() => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          if (typeof reader.result === 'string') {
-            finalizePersistentUrl(reader.result);
-          }
-        };
-        reader.readAsDataURL(f);
-      });
+    const compressPromise = compressImageToDataUrl(f, 960)
+      .then((compressed) => finalizePersistentUrl(compressed))
+      .catch(
+        () =>
+          new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              if (typeof reader.result === 'string') {
+                resolve(finalizePersistentUrl(reader.result));
+              } else {
+                resolve('');
+              }
+            };
+            reader.onerror = () => resolve('');
+            reader.readAsDataURL(f);
+          })
+      );
+
+    pendingCompressRef.current = compressPromise;
   };
 
-  const handleConfirmCrop = () => {
-    const finalSrc = pendingPersistentImg || draftImg;
+  const handleConfirmCrop = async () => {
+    let finalSrc = pendingPersistentImg || draftImg;
+    if (finalSrc && finalSrc.startsWith('blob:') && pendingCompressRef.current) {
+      const converted = await pendingCompressRef.current;
+      if (converted && !converted.startsWith('blob:')) {
+        finalSrc = converted;
+      }
+    }
     if (finalSrc) {
       setActiveTab('image');
       setThemeType('image');
@@ -808,8 +852,9 @@ export const CoverCustomizerModal: React.FC<CoverCustomizerModalProps> = ({
             <button
               id="btn-apply-cover-theme"
               type="button"
+              disabled={isSavingCover}
               onClick={handleApply}
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm transition cursor-pointer active:scale-95"
+              className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-bold text-xs shadow-sm transition cursor-pointer active:scale-95"
             >
               <Check className="w-4 h-4" />
               <span>{isEn ? 'Save Cover' : 'រក្សាទុកគម្រប'}</span>

@@ -1,5 +1,9 @@
 import { QuizQuestion } from '../types';
-import { CUTE_ANIMAL_SVG_DATA_URLS } from '../components/CuteAnimalIllustration';
+import {
+  VERIFIED_ANIMAL_IMAGE_MAP,
+  hasExactWord,
+  resolveStrictAnimalSubject,
+} from './verifiedLessonVisuals';
 
 // Clean Portrait Isolated Fruit & Vegetable Graphics (100% Isolated Pure White Background)
 import imgFruitCoconut from '../assets/images/green_coconut_fruit_1790667794692.jpg';
@@ -194,80 +198,65 @@ export const EDUCATIONAL_ILLUSTRATION_POOL: EducationalVisualItem[] = [
 export function resolveFruitAndVegIllustration(question: QuizQuestion): string | undefined {
   const correctOpt = question.options.find(o => o.id === question.correctOptionId);
   const correctText = ((correctOpt?.text || '') + ' ' + (correctOpt?.subtext || '')).toLowerCase();
-  const fullText = [
+  const promptText = [
     question.promptEn || '',
     question.promptKh || '',
     question.audioText || '',
-    correctText,
-    question.explanationEn || '',
-    question.explanationKh || '',
   ].join(' ').toLowerCase();
 
+  const matchesTerm = (enWord: string, khWord: string) =>
+    hasExactWord(correctText, enWord) ||
+    correctText.includes(khWord) ||
+    hasExactWord(promptText, enWord) ||
+    promptText.includes(khWord);
+
   // 1. Coconut
-  if (correctText.includes('coconut') || correctText.includes('ដូង') || fullText.includes('coconut') || fullText.includes('ដូង')) {
-    return imgFruitCoconut;
-  }
+  if (matchesTerm('coconut', 'ដូង')) return imgFruitCoconut;
   // 2. Dragon fruit
-  if (correctText.includes('dragon fruit') || correctText.includes('dragonfruit') || correctText.includes('ស្រកានាគ') ||
-      fullText.includes('dragon fruit') || fullText.includes('dragonfruit') || fullText.includes('ស្រកានាគ')) {
+  if (
+    correctText.includes('dragon fruit') ||
+    hasExactWord(correctText, 'dragonfruit') ||
+    correctText.includes('ស្រកានាគ') ||
+    promptText.includes('dragon fruit') ||
+    hasExactWord(promptText, 'dragonfruit') ||
+    promptText.includes('ស្រកានាគ')
+  ) {
     return imgFruitDragonFruit;
   }
   // 3. Mango
-  if (correctText.includes('mango') || correctText.includes('ស្វាយ') || fullText.includes('mango') || fullText.includes('ស្វាយ')) {
-    return imgFruitMango;
-  }
+  if (matchesTerm('mango', 'ស្វាយ')) return imgFruitMango;
   // 4. Apple
-  if (correctText.includes('apple') || correctText.includes('ប៉ោម') || fullText.includes('apple') || fullText.includes('ប៉ោម')) {
-    return imgFruitApple;
-  }
+  if (matchesTerm('apple', 'ប៉ោម')) return imgFruitApple;
   // 5. Banana
-  if (correctText.includes('banana') || correctText.includes('ចេក') || fullText.includes('banana') || fullText.includes('ចេក')) {
-    return imgFruitBanana;
-  }
+  if (matchesTerm('banana', 'ចេក')) return imgFruitBanana;
   // 6. Orange
-  if (correctText.includes('orange') || correctText.includes('ក្រូច') || fullText.includes('orange') || fullText.includes('ក្រូច')) {
-    return imgFruitOrange;
-  }
+  if (matchesTerm('orange', 'ក្រូច')) return imgFruitOrange;
   // 7. Carrot
-  if (correctText.includes('carrot') || correctText.includes('ការ៉ុត') || fullText.includes('carrot') || fullText.includes('ការ៉ុត')) {
-    return imgFruitCarrot;
-  }
+  if (matchesTerm('carrot', 'ការ៉ុត')) return imgFruitCarrot;
   // 8. Tomato
-  if (correctText.includes('tomato') || correctText.includes('ប៉េងប៉ោះ') || fullText.includes('tomato') || fullText.includes('ប៉េងប៉ោះ')) {
-    return imgFruitTomato;
-  }
+  if (matchesTerm('tomato', 'ប៉េងប៉ោះ')) return imgFruitTomato;
   // 9. Cabbage
-  if (correctText.includes('cabbage') || correctText.includes('ស្ពៃក្តោប') || fullText.includes('cabbage') || fullText.includes('ស្ពៃក្តោប')) {
-    return imgFruitCabbage;
-  }
+  if (matchesTerm('cabbage', 'ស្ពៃក្តោប')) return imgFruitCabbage;
   // 10. Broccoli
-  if (correctText.includes('broccoli') || correctText.includes('ផ្កាខាត់ណាខៀវ') || fullText.includes('broccoli') || fullText.includes('ផ្កាខាត់ណាខៀវ')) {
-    return imgFruitBroccoli;
-  }
+  if (matchesTerm('broccoli', 'ផ្កាខាត់ណាខៀវ')) return imgFruitBroccoli;
 
-  // If question is in beg-4 (Fresh Fruits & Vegetables), ensure it returns a valid fruit/veg asset
-  if (question.lessonId === 'beg-4') {
-    if (question.imageUrl && !question.imageUrl.includes('unsplash.com')) {
-      return question.imageUrl;
-    }
-    return imgFruitCoconut;
-  }
-
+  // Strict topic match: never return a mismatched placeholder fruit if none matched
   return undefined;
 }
 
 export const ANIMAL_IMAGE_MAP: Record<string, string> = {
-  dog: 'https://images.unsplash.com/photo-1561037404-61cd46aa615b?w=600&auto=format&fit=crop&q=80',
-  cat: 'https://images.unsplash.com/photo-1533738363-b7f9aef128ce?w=600&auto=format&fit=crop&q=80',
-  cow: 'https://images.unsplash.com/photo-1546445317-29f4545e9d53?w=600&auto=format&fit=crop&q=80',
-  fish: 'https://images.unsplash.com/photo-1520333789090-1afc82db536a?w=600&auto=format&fit=crop&q=80',
-  dolphin: 'https://images.unsplash.com/photo-1570481662006-a3a1374699e8?w=600&auto=format&fit=crop&q=80',
-  elephant: 'https://images.unsplash.com/photo-1557050543-4d5f4e07ef46?w=600&auto=format&fit=crop&q=80',
-  turtle: 'https://images.unsplash.com/photo-1437622368342-7a3d73a34c8f?w=600&auto=format&fit=crop&q=80',
-  crab: 'https://images.unsplash.com/photo-1550974052-19e4823869ee?w=600&auto=format&fit=crop&q=80',
-  crocodile: 'https://images.unsplash.com/photo-1520637736862-4d197d159b3a?w=600&auto=format&fit=crop&q=80',
-  snake: 'https://images.unsplash.com/photo-1531386151447-fd76ad50012f?w=600&auto=format&fit=crop&q=80',
-  octopus: 'https://images.unsplash.com/photo-1545671913-b89ac1b4ac10?w=600&auto=format&fit=crop&q=80',
+  dog: VERIFIED_ANIMAL_IMAGE_MAP.dog,
+  cat: VERIFIED_ANIMAL_IMAGE_MAP.cat,
+  cow: VERIFIED_ANIMAL_IMAGE_MAP.cow,
+  fish: VERIFIED_ANIMAL_IMAGE_MAP.fish,
+  dolphin: VERIFIED_ANIMAL_IMAGE_MAP.dolphin,
+  elephant: VERIFIED_ANIMAL_IMAGE_MAP.elephant,
+  turtle: VERIFIED_ANIMAL_IMAGE_MAP.turtle,
+  crab: VERIFIED_ANIMAL_IMAGE_MAP.crab,
+  crocodile: VERIFIED_ANIMAL_IMAGE_MAP.crocodile,
+  snake: VERIFIED_ANIMAL_IMAGE_MAP.snake,
+  squid: VERIFIED_ANIMAL_IMAGE_MAP.squid,
+  octopus: VERIFIED_ANIMAL_IMAGE_MAP.squid,
 };
 
 export const PURE_ANIMAL_MAP: Record<string, string> = {
@@ -303,114 +292,64 @@ export function cleanAnimalKhmer(text: string, englishWord?: string): string {
 
 export function resolveAnimalIllustration(question: QuizQuestion): string | undefined {
   const correctOpt = question.options.find(o => o.id === question.correctOptionId);
-  const correctText = ((correctOpt?.text || '') + ' ' + (correctOpt?.subtext || '')).toLowerCase();
-  const fullText = (
-    (question.promptEn || '') + ' ' +
-    (question.promptKh || '') + ' ' +
-    (question.audioText || '') + ' ' +
-    correctText
-  ).toLowerCase();
+  const correctText = ((correctOpt?.text || '') + ' ' + (correctOpt?.subtext || '')).trim();
+  const promptText = [
+    question.audioText || '',
+    question.promptEn || '',
+    question.promptKh || '',
+  ].join(' ').trim();
 
-  // Check isolated animal photo matches first to always serve high-res clean isolated photo
-  if (correctText.includes('turtle') || correctText.includes('អណ្តើក') || fullText.includes('turtle') || fullText.includes('អណ្តើក')) return ANIMAL_IMAGE_MAP.turtle;
-  if (correctText.includes('crocodile') || correctText.includes('ក្រពើ') || fullText.includes('crocodile') || fullText.includes('ក្រពើ')) return ANIMAL_IMAGE_MAP.crocodile;
-  if (correctText.includes('snake') || correctText.includes('ពស់') || fullText.includes('snake') || fullText.includes('ពស់')) return ANIMAL_IMAGE_MAP.snake;
-  if (correctText.includes('octopus') || correctText.includes('មឹក') || fullText.includes('octopus') || fullText.includes('មឹក')) return ANIMAL_IMAGE_MAP.octopus;
-  if (correctText.includes('crab') || correctText.includes('ក្តាម') || fullText.includes('crab') || fullText.includes('ក្តាម')) return ANIMAL_IMAGE_MAP.crab;
-  if (correctText.includes('dolphin') || correctText.includes('ផ្សោត') || fullText.includes('dolphin') || fullText.includes('ផ្សោត')) return ANIMAL_IMAGE_MAP.dolphin;
-  if (correctText.includes('fish') || correctText.includes('ត្រី') || fullText.includes('fish') || fullText.includes('ត្រី')) return ANIMAL_IMAGE_MAP.fish;
-  if (correctText.includes('elephant') || correctText.includes('ដំរី') || fullText.includes('elephant') || fullText.includes('ដំរី')) return ANIMAL_IMAGE_MAP.elephant;
-  if (correctText.includes('cow') || correctText.includes('គោ') || fullText.includes('cow') || fullText.includes('គោ')) return ANIMAL_IMAGE_MAP.cow;
-  if (correctText.includes('cat') || correctText.includes('ឆ្មា') || fullText.includes('cat') || fullText.includes('ឆ្មា')) return ANIMAL_IMAGE_MAP.cat;
-  if (correctText.includes('dog') || correctText.includes('ឆ្កែ') || fullText.includes('dog') || fullText.includes('ឆ្កែ')) return ANIMAL_IMAGE_MAP.dog;
+  // Match the exact subject from the correct answer first, then the question prompt/audioText
+  const fromCorrect = resolveStrictAnimalSubject(correctText);
+  if (fromCorrect) return ANIMAL_IMAGE_MAP[fromCorrect];
 
-  if (question.lessonId === 'beg-5') {
-    for (const [k, url] of Object.entries(ANIMAL_IMAGE_MAP)) {
-      if (fullText.includes(k)) return url;
-    }
-    return ANIMAL_IMAGE_MAP.fish;
-  }
+  const fromPrompt = resolveStrictAnimalSubject(promptText);
+  if (fromPrompt) return ANIMAL_IMAGE_MAP[fromPrompt];
 
+  // Strict topic match: never fall back to a random animal (such as fish) when no exact match exists
   return undefined;
 }
 
 /**
- * Assigns a unique, contextual illustration to each question in a quiz session.
- * STRICT REQUIREMENT:
- * - Every single Quiz question (1 to 20+) fetches a contextual illustration matching its specific target phrase.
- * - Fruits and Vegetables questions ALWAYS render their exact matching isolated fruit/vegetable asset.
- * - Animal questions ALWAYS render pure actual 1:1 animal photos (no human photos or broken links).
- * - Strictly avoids duplicate images across questions within the same quiz session.
+ * Assigns verified, strictly subject-matched illustrations to visual quiz questions.
+ * STRICT TOPIC MATCHING:
+ * - Fruit/Vegetable visual questions receive their exact matching isolated fruit/vegetable illustration.
+ * - Animal visual questions receive their exact matching gentle Studio Ghibli storybook animal illustration.
+ * - Non-visual or unmatched questions NEVER receive random or decorative fallback images.
  */
 export function assignUniqueQuizIllustrations(questions: QuizQuestion[]): QuizQuestion[] {
-  const usedImageUrls = new Set<string>();
+  return questions.map((question) => {
+    const isVisualQuestion =
+      question.type === 'visual-identify' ||
+      question.lessonId === 'beg-4' ||
+      question.lessonId === 'beg-5';
 
-  return questions.map((question, qIndex) => {
-    // Priority 1: If question belongs to beg-4 or references fruits/vegetables, match its exact fruit asset!
-    const fruitVegImg = resolveFruitAndVegIllustration(question);
-    if (fruitVegImg) {
-      usedImageUrls.add(fruitVegImg);
-      return {
-        ...question,
-        imageUrl: fruitVegImg,
-      };
-    }
-
-    // Priority 2: Animals (Pure actual 1:1 square animal photos, strictly NO human illustrations or avatars)
-    const animalImg = resolveAnimalIllustration(question);
-    if (animalImg) {
-      usedImageUrls.add(animalImg);
-      return {
-        ...question,
-        imageUrl: animalImg,
-      };
-    }
-
-    // Priority 3: If the question already has an explicit, high-quality asset or imageUrl, keep it!
-    if (question.imageUrl && question.imageUrl.trim() && !question.imageUrl.includes('alarm')) {
-      usedImageUrls.add(question.imageUrl);
-      return question;
-    }
-
-    // Extract search terms from question prompt, audio text, lessonId, and correct option
-    const correctOpt = question.options.find(o => o.id === question.correctOptionId);
-    const textCorpus = [
-      question.promptEn || '',
-      question.audioText || '',
-      question.lessonId || '',
-      correctOpt?.text || '',
-      correctOpt?.subtext || '',
-      question.explanationEn || '',
-    ].join(' ').toLowerCase();
-
-    // Score all visual items in the pool
-    const scored = EDUCATIONAL_ILLUSTRATION_POOL.map((item) => {
-      let score = 0;
-      for (const tag of item.tags) {
-        if (textCorpus.includes(tag.toLowerCase())) {
-          score += 5;
-        }
+    if (isVisualQuestion) {
+      // Priority 1: Exact Animal Match (Ghibli storybook illustrations, never Unsplash)
+      const animalImg = resolveAnimalIllustration(question);
+      if (animalImg) {
+        return {
+          ...question,
+          imageUrl: animalImg,
+        };
       }
-      return { item, score };
-    });
 
-    // Sort by relevance score descending
-    scored.sort((a, b) => b.score - a.score);
-
-    // Pick the best match that has NOT been used in this quiz session
-    let chosenItem = scored.find(candidate => candidate.score > 0 && !usedImageUrls.has(candidate.item.url))?.item;
-
-    // Fallback: If no tags matched or scored items were used, pick an unused item from the pool
-    if (!chosenItem) {
-      const unusedFallback = EDUCATIONAL_ILLUSTRATION_POOL.find(item => !usedImageUrls.has(item.url));
-      chosenItem = unusedFallback || EDUCATIONAL_ILLUSTRATION_POOL[qIndex % EDUCATIONAL_ILLUSTRATION_POOL.length];
+      // Priority 2: Exact Fruit / Vegetable Match
+      const fruitVegImg = resolveFruitAndVegIllustration(question);
+      if (fruitVegImg) {
+        return {
+          ...question,
+          imageUrl: fruitVegImg,
+        };
+      }
     }
 
-    usedImageUrls.add(chosenItem.url);
+    // Strip any legacy Unsplash or unrelated stock imageUrl if it doesn't strictly match
+    if (question.imageUrl && question.imageUrl.includes('unsplash.com')) {
+      const { imageUrl: _removed, ...rest } = question;
+      return rest;
+    }
 
-    return {
-      ...question,
-      imageUrl: chosenItem.url,
-    };
+    return question;
   });
 }

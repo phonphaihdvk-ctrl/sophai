@@ -4,11 +4,15 @@ import { getKhmerPhonetic } from '../utils/phonetics';
 import { speakEnglish, stopSpeaking } from '../utils/audio';
 import { AudioControlWithPopover, VoiceType } from './AudioControlWithPopover';
 import { ANIMAL_IMAGE_MAP, cleanAnimalKhmer } from '../utils/quizIllustrationResolver';
-import { GhibliRiverDolphinSvg } from './GhibliRiverDolphinSvg';
-import { GhibliElephantSvg } from './GhibliElephantSvg';
+import {
+  LessonVisualFrame,
+  VERIFIED_ANIMAL_VISUALS,
+  hasExactWord,
+  resolveStrictAnimalSubject,
+} from '../utils/verifiedLessonVisuals';
 import { TIME_DAY_KH, MONTHS_12_MAP, getSeasonInfo } from '../utils/timeSeasonConstants';
 import { STANDARD_PHONETICS_ITEMS, StandardPhoneticItem } from '../data/phoneticsLessons';
-import { AlwaysKhCategoryBox } from './AlwaysKhCategoryBox';
+import { ALPHABET_KHMER_SOUNDS, AlphabetSoundItem } from '../data/alphabetFoundationLesson';
 
 // 2D Flat Vector Educational Illustration Imports (Matching Level Card Vector Art)
 import imgGreetingVector from '../assets/images/greeting_vector_1789321409379.jpg';
@@ -56,6 +60,7 @@ interface IllustrationCardProps {
   titleKh?: string;
   appLanguage?: 'km' | 'kh' | 'en';
   phoneticEntry?: StandardPhoneticItem;
+  alphabetEntry?: AlphabetSoundItem;
 }
 
 interface SceneVisual {
@@ -76,6 +81,7 @@ export const IllustrationCard: React.FC<IllustrationCardProps> = ({
   showPhoneticsBanner = true,
   appLanguage,
   phoneticEntry,
+  alphabetEntry,
 }) => {
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
 
@@ -100,339 +106,258 @@ export const IllustrationCard: React.FC<IllustrationCardProps> = ({
     }
   };
 
-  // Select clean 2D flat vector educational illustration scene matching the learning concept
-  const getVisualScene = (): SceneVisual => {
-    // 1. Wake up & Morning Alarm in bed ("wake up", "alarm", "clock", "bed", "early", "6:00", "6:30")
-    if (cleanEn.includes('wake up') || cleanEn.includes('alarm') || cleanEn.includes('bed') || cleanEn.includes('get up')) {
+  // Strict whole-word & exact subject matching — never show unrelated or placeholder images
+  const matchedAnimalKey =
+    resolveStrictAnimalSubject(cleanEn) ||
+    resolveStrictAnimalSubject(khmerWord || '');
+  const verifiedAnimalVisual = matchedAnimalKey
+    ? VERIFIED_ANIMAL_VISUALS[matchedAnimalKey]
+    : null;
+
+  const getVisualScene = (): SceneVisual | null => {
+    const matchAnyWord = (words: string[]) =>
+      words.some((w) => (w.includes(' ') ? cleanEn.includes(w) : hasExactWord(cleanEn, w)));
+
+    // 1. Verified Animals (Gentle Studio Ghibli-inspired 2D storybook illustrations)
+    if (verifiedAnimalVisual) {
       return {
-        url: imgClockAlarmVector,
-        alt: '2D flat vector educational illustration of a student waking up cheerfully in bed with ringing alarm clock at 6:30 AM',
-        taglineEn: 'Morning Routine & Early Wake-Up',
-        taglineKh: 'ទម្លាប់ភ្ញាក់ពីគេងពេលព្រឹកព្រលឹមប្រកបដោយថាមពល',
+        url: verifiedAnimalVisual.imageUrl,
+        alt: verifiedAnimalVisual.altText,
+        taglineEn: safeEn,
+        taglineKh: khmerWord || '',
       };
     }
 
-    // 2. Gratitude & Courtesy ("thank you", "thanks", "please", "kind", "heart", "appreciate")
-    if (cleanEn.includes('thank') || cleanEn.includes('please') || cleanEn.includes('appreciate') || cleanEn.includes('gratitude')) {
-      return {
-        url: imgGratitudeVector,
-        alt: '2D flat vector educational illustration of polite student expressing gratitude with respectful Sampeah gesture',
-        taglineEn: 'Heartfelt Gratitude & Courtesy',
-        taglineKh: 'ការថ្លែងអំណរគុណចេញពីចិត្ត និងសុជីវធម៌ល្អ',
-      };
-    }
-
-    // 3. Dialogue & English Conversation ("how are you", "fine", "dialogue", "conversation", "chat", "goodbye", "bye")
-    if (cleanEn.includes('how are you') || cleanEn.includes('dialogue') || cleanEn.includes('conversation') || cleanEn.includes('chat') || cleanEn.includes('goodbye') || cleanEn.includes('bye') || cleanEn.includes('see you')) {
-      return {
-        url: imgConversationVector,
-        alt: '2D flat vector educational illustration of two students having a friendly English conversation dialogue with speech bubbles',
-        taglineEn: 'Interactive English Dialogue',
-        taglineKh: 'ការសន្ទនាភាសាអង់គ្លេសឆ្លើយឆ្លងយ៉ាងរស់រវើក',
-      };
-    }
-
-    // 4. Meeting & Handshakes ("nice to meet you", "pleased to meet", "friend", "partner")
-    if (cleanEn.includes('nice to meet') || cleanEn.includes('meet you') || cleanEn.includes('pleased') || cleanEn.includes('handshake')) {
-      return {
-        url: imgBusinessDealVector,
-        alt: '2D flat vector educational illustration of partners shaking hands warmly in modern setting',
-        taglineEn: 'Warm Handshake & Greeting',
-        taglineKh: 'ការចាប់ដៃស្វាគមន៍ដោយភាពកក់ក្តៅ និងរាក់ទាក់',
-      };
-    }
-
-    // 5. Greeting & Welcome ("hello", "hi", "good morning", "welcome")
-    if (cleanEn.includes('hello') || cleanEn.includes('hi') || cleanEn.includes('morning') || cleanEn.includes('afternoon') || cleanEn.includes('welcome')) {
-      return {
-        url: imgGreetingVector,
-        alt: '2D flat vector educational illustration of cheerful students waving hello warmly in bright classroom',
-        taglineEn: 'Friendly Smile & Greeting',
-        taglineKh: 'ស្នាមញញឹមរាក់ទាក់ និងការស្វាគមន៍ដោយភាពកក់ក្តៅ',
-      };
-    }
-
-    // 6. Routine & Habits ("routine", "schedule", "planner", "habits", "daily", "brush teeth", "go to work")
-    if (cleanEn.includes('routine') || cleanEn.includes('schedule') || cleanEn.includes('habits') || cleanEn.includes('daily') || cleanEn.includes('brush')) {
-      return {
-        url: imgRoutineVector,
-        alt: '2D flat vector educational illustration of student daily morning routine getting ready for school with calendar checklist',
-        taglineEn: 'Structured Habits & Daily Planner',
-        taglineKh: 'ទម្លាប់ប្រចាំថ្ងៃ និងកាលវិភាគការងាររៀបរយ',
-      };
-    }
-
-    // 7. Travel & Origins ("travel", "where", "cambodia", "from", "country", "airport", "plane", "visit")
-    if (cleanEn.includes('travel') || cleanEn.includes('where') || cleanEn.includes('from') || cleanEn.includes('cambodia') || cleanEn.includes('country') || cleanEn.includes('airport') || cleanEn.includes('plane')) {
-      return {
-        url: imgAirportTravelVector,
-        alt: '2D flat vector educational illustration of international travel and cultural exploration',
-        taglineEn: 'Travel Exploration & Culture',
-        taglineKh: 'ការធ្វើដំណើរទស្សនា និងស្វែងយល់ពីវប្បធម៌ពិភពលោក',
-      };
-    }
-
-    // 8. Fresh Fruits & Vegetables (Clean Portrait Isolated Graphics on Pure White Background)
-    if (cleanEn.includes('coconut') || cleanEn.includes('ដូង')) {
+    // 2. Fresh Fruits & Vegetables (Exact subject isolated graphics)
+    if (matchAnyWord(['coconut']) || khmerWord?.includes('ដូង')) {
       return {
         url: imgFruitCoconut,
         alt: 'Clean isolated fresh coconut on pure seamless white background',
         taglineEn: 'Fresh Tropical Coconut',
-        taglineKh: 'ផ្លែដូងស្រស់មានទឹកត្រជាក់ផ្អែម និងសាច់ដូងពណ៌ស',
+        taglineKh: 'ផ្លែដូងស្រស់',
       };
     }
-    if (cleanEn.includes('dragon fruit') || cleanEn.includes('dragonfruit') || cleanEn.includes('ស្រកានាគ') || cleanEn.includes('pitaya')) {
+    if (matchAnyWord(['dragon fruit', 'dragonfruit', 'pitaya']) || khmerWord?.includes('ស្រកានាគ')) {
       return {
         url: imgFruitDragonFruit,
         alt: 'Clean isolated vibrant pink dragon fruit on pure seamless white background',
         taglineEn: 'Sweet Vibrant Dragon Fruit',
-        taglineKh: 'ផ្លែស្រកានាគផ្កាឈូកស្រស់ និងសាច់ផ្អែមឆ្ងាញ់',
+        taglineKh: 'ផ្លែស្រកានាគ',
       };
     }
-    if (cleanEn.includes('mango') || cleanEn.includes('ស្វាយ')) {
+    if (matchAnyWord(['mango']) || khmerWord?.includes('ស្វាយ')) {
       return {
         url: imgFruitMango,
         alt: 'Clean isolated ripe golden mango on pure seamless white background',
         taglineEn: 'Sweet Golden Mango',
-        taglineKh: 'ផ្លែស្វាយទុំពណ៌មាសមានរសជាតិផ្អែមឈ្ងុយឆ្ងាញ់',
+        taglineKh: 'ផ្លែស្វាយ',
       };
     }
-    if (cleanEn.includes('apple') || cleanEn.includes('ប៉ោម')) {
+    if (matchAnyWord(['apple']) || khmerWord?.includes('ប៉ោម')) {
       return {
         url: imgFruitApple,
         alt: 'Clean isolated crisp red apple on pure seamless white background',
         taglineEn: 'Fresh Crisp Apple',
-        taglineKh: 'ផ្លែប៉ោមស្រស់ក្រហមឆ្អៅ និងសម្បូរវីតាមីនល្អសម្រាប់សុខភាព',
+        taglineKh: 'ផ្លែប៉ោម',
       };
     }
-    if (cleanEn.includes('banana') || cleanEn.includes('ចេក')) {
+    if (matchAnyWord(['banana']) || khmerWord?.includes('ចេក')) {
       return {
         url: imgFruitBanana,
         alt: 'Clean isolated ripe yellow banana on pure seamless white background',
         taglineEn: 'Ripe Yellow Banana',
-        taglineKh: 'ផ្លែចេកទុំពណ៌លឿង និងផ្តល់ថាមពលធម្មជាតិ',
+        taglineKh: 'ផ្លែចេក',
       };
     }
-    if (cleanEn.includes('orange') || cleanEn.includes('ក្រូច')) {
+    if (matchAnyWord(['orange']) || khmerWord?.includes('ក្រូច')) {
       return {
         url: imgFruitOrange,
         alt: 'Clean isolated juicy orange on pure seamless white background',
         taglineEn: 'Juicy Citrus Orange',
-        taglineKh: 'ផ្លែក្រូចស្រស់មានជាតិទឹកច្រើន និងវីតាមីន C',
+        taglineKh: 'ផ្លែក្រូច',
       };
     }
-    if (cleanEn.includes('carrot') || cleanEn.includes('ការ៉ុត')) {
+    if (matchAnyWord(['carrot']) || khmerWord?.includes('ការ៉ុត')) {
       return {
         url: imgFruitCarrot,
         alt: 'Clean isolated fresh crunchy orange carrot on pure seamless white background',
-        taglineEn: 'Crunchy Carrot & Beta-Carotene',
-        taglineKh: 'ការ៉ុតពណ៌ទឹកក្រូចស្រស់ ស្រួយ និងជំនួយគំហើញភ្នែក',
+        taglineEn: 'Crunchy Carrot',
+        taglineKh: 'ការ៉ុត',
       };
     }
-    if (cleanEn.includes('tomato') || cleanEn.includes('ប៉េងប៉ោះ')) {
+    if (matchAnyWord(['tomato', 'tomatoes']) || khmerWord?.includes('ប៉េងប៉ោះ')) {
       return {
         url: imgFruitTomato,
         alt: 'Clean isolated fresh ripe red tomato on pure seamless white background',
-        taglineEn: 'Fresh Garden Tomatoes',
-        taglineKh: 'ផ្លែប៉េងប៉ោះក្រហមស្រស់ និងសម្បូរជីវជាតិប្រឆាំងអុកស៊ីតកម្ម',
+        taglineEn: 'Fresh Garden Tomato',
+        taglineKh: 'ប៉េងប៉ោះ',
       };
     }
-    if (cleanEn.includes('cabbage') || cleanEn.includes('ស្ពៃក្តោប')) {
+    if (matchAnyWord(['cabbage']) || khmerWord?.includes('ស្ពៃក្តោប')) {
       return {
         url: imgFruitCabbage,
         alt: 'Clean isolated crisp green farm cabbage on pure seamless white background',
-        taglineEn: 'Crisp Green Farm Cabbage',
-        taglineKh: 'ស្ពៃក្តោបបៃតងស្រស់ មានជាតិកាឡូរីទាប និងជាតិសរសៃខ្ពស់',
+        taglineEn: 'Crisp Green Cabbage',
+        taglineKh: 'ស្ពៃក្តោប',
       };
     }
-    if (cleanEn.includes('broccoli') || cleanEn.includes('ផ្កាខាត់ណាខៀវ')) {
+    if (matchAnyWord(['broccoli']) || khmerWord?.includes('ផ្កាខាត់ណាខៀវ')) {
       return {
         url: imgFruitBroccoli,
         alt: 'Clean isolated nutritious green broccoli floret on pure seamless white background',
         taglineEn: 'Nutritious Green Broccoli',
-        taglineKh: 'ផ្កាខាត់ណាខៀវបៃតងស្រស់ កំពូលបន្លែជីវជាតិខ្ពស់',
-      };
-    }
-    if (cleanEn.includes('fruit') || cleanEn.includes('vegetable')) {
-      return {
-        url: imgFruitCoconut,
-        alt: 'Clean isolated tropical fruit on seamless white background',
-        taglineEn: 'Fresh Tropical Fruits',
-        taglineKh: 'ផ្លែឈើស្រស់ៗល្អសម្រាប់សុខភាពរាងកាយ',
+        taglineKh: 'ផ្កាខាត់ណាខៀវ',
       };
     }
 
-    // 9. Animal Cartoon Animation Illustrations (Disney/Pixar storybook style & 1:1 Isolated Cartoon Illustrations)
-    if (cleanEn === 'dog' || cleanEn.includes('dog') || khmerWord?.includes('ឆ្កែ')) {
+    // 3. Wake up & Morning Alarm (Exact phrases only)
+    if (matchAnyWord(['wake up', 'alarm', 'alarm clock', 'get up'])) {
       return {
-        url: ANIMAL_IMAGE_MAP.dog,
-        alt: 'Cute Disney Pixar animation style illustration of a friendly dog',
-        taglineEn: 'Dog',
-        taglineKh: 'ឆ្កែ',
-      };
-    }
-    if (cleanEn === 'cat' || cleanEn.includes('cat') || khmerWord?.includes('ឆ្មា')) {
-      return {
-        url: ANIMAL_IMAGE_MAP.cat,
-        alt: 'Cute Disney Pixar animation style illustration of a playful cat',
-        taglineEn: 'Cat',
-        taglineKh: 'ឆ្មា',
-      };
-    }
-    if (cleanEn === 'cow' || cleanEn.includes('cow') || khmerWord?.includes('គោ')) {
-      return {
-        url: ANIMAL_IMAGE_MAP.cow,
-        alt: 'Cute Disney Pixar animation style illustration of a friendly cow',
-        taglineEn: 'Cow',
-        taglineKh: 'គោ',
-      };
-    }
-    if (cleanEn === 'fish' || cleanEn.includes('fish') || khmerWord?.includes('ត្រី')) {
-      return {
-        url: ANIMAL_IMAGE_MAP.fish,
-        alt: 'Cute Disney Pixar animation style illustration of a colorful fish',
-        taglineEn: 'Fish',
-        taglineKh: 'ត្រី',
-      };
-    }
-    if (cleanEn === 'elephant' || cleanEn.includes('elephant') || khmerWord?.includes('ដំរី')) {
-      return {
-        url: ANIMAL_IMAGE_MAP.elephant,
-        alt: 'Authentic 2D Studio Ghibli style illustration of gentle elephant in sunlit grassy meadow',
-        taglineEn: 'Gentle Asian Elephant (2D Ghibli Style)',
-        taglineKh: 'សត្វដំរីដ៏ស្លូតបូត (រចនាបថ Ghibli 2D)',
-      };
-    }
-    if (cleanEn === 'turtle' || cleanEn.includes('turtle') || khmerWord?.includes('អណ្តើក')) {
-      return {
-        url: ANIMAL_IMAGE_MAP.turtle,
-        alt: 'Cute Disney Pixar animation style illustration of a sea turtle',
-        taglineEn: 'Turtle',
-        taglineKh: 'អណ្តើក',
-      };
-    }
-    if (cleanEn === 'crab' || cleanEn.includes('crab') || khmerWord?.includes('ក្តាម')) {
-      return {
-        url: ANIMAL_IMAGE_MAP.crab,
-        alt: 'Cute Disney Pixar animation style illustration of a happy little crab',
-        taglineEn: 'Crab',
-        taglineKh: 'ក្តាម',
-      };
-    }
-    if (cleanEn === 'dolphin' || cleanEn.includes('dolphin') || khmerWord?.includes('ផ្សោត')) {
-      return {
-        url: ANIMAL_IMAGE_MAP.dolphin,
-        alt: 'Authentic 2D Studio Ghibli style illustration of playful mother river dolphin and curious calf in sunlit waters',
-        taglineEn: 'Playful River Dolphin (2D Ghibli Style)',
-        taglineKh: 'សត្វផ្សោតទន្លេដ៏រួសរាយ (រចនាបថ Ghibli 2D)',
-      };
-    }
-    if (cleanEn === 'crocodile' || cleanEn.includes('crocodile') || khmerWord?.includes('ក្រពើ')) {
-      return {
-        url: ANIMAL_IMAGE_MAP.crocodile,
-        alt: 'Cute Disney Pixar animation style illustration of a friendly crocodile',
-        taglineEn: 'Crocodile',
-        taglineKh: 'ក្រពើ',
-      };
-    }
-    if (cleanEn === 'snake' || cleanEn.includes('snake') || khmerWord?.includes('ពស់')) {
-      return {
-        url: ANIMAL_IMAGE_MAP.snake,
-        alt: 'Cute Disney Pixar animation style illustration of a smiling green snake',
-        taglineEn: 'Snake',
-        taglineKh: 'ពស់',
-      };
-    }
-    if (cleanEn === 'octopus' || cleanEn.includes('octopus') || khmerWord?.includes('មឹក')) {
-      return {
-        url: ANIMAL_IMAGE_MAP.octopus,
-        alt: 'Cute Disney Pixar animation style illustration of a friendly octopus',
-        taglineEn: 'Octopus',
-        taglineKh: 'មឹកយក្ស',
+        url: imgClockAlarmVector,
+        alt: 'Storybook illustration of waking up cheerfully in the morning with an alarm clock',
+        taglineEn: 'Morning Routine & Wake-Up',
+        taglineKh: 'ទម្លាប់ភ្ញាក់ពីគេងពេលព្រឹក',
       };
     }
 
-    // 10. Food & Dining ("food", "eat", "drink", "coffee", "restaurant", "delicious", "bill", "tea", "menu")
-    if (cleanEn.includes('food') || cleanEn.includes('eat') || cleanEn.includes('drink') || cleanEn.includes('coffee') || cleanEn.includes('restaurant') || cleanEn.includes('delicious') || cleanEn.includes('menu')) {
+    // 4. Gratitude & Courtesy
+    if (matchAnyWord(['thank you', 'thanks', 'please', 'appreciate', 'gratitude'])) {
+      return {
+        url: imgGratitudeVector,
+        alt: 'Storybook illustration of a polite student expressing gratitude',
+        taglineEn: 'Gratitude & Courtesy',
+        taglineKh: 'ការថ្លែងអំណរគុណ និងសុជីវធម៌',
+      };
+    }
+
+    // 5. Dialogue & English Conversation
+    if (matchAnyWord(['how are you', 'dialogue', 'conversation', 'goodbye', 'bye', 'see you'])) {
+      return {
+        url: imgConversationVector,
+        alt: 'Storybook illustration of two students having a friendly English conversation',
+        taglineEn: 'Friendly Conversation',
+        taglineKh: 'ការសន្ទនាភាសាអង់គ្លេស',
+      };
+    }
+
+    // 6. Meeting & Introductions
+    if (matchAnyWord(['nice to meet you', 'nice to meet', 'pleased to meet', 'handshake'])) {
+      return {
+        url: imgBusinessDealVector,
+        alt: 'Storybook illustration of two people greeting warmly',
+        taglineEn: 'Warm Greeting',
+        taglineKh: 'ការស្វាគមន៍ដោយភាពកក់ក្តៅ',
+      };
+    }
+
+    // 7. Greeting & Welcome (Strict whole words so "hi" never matches "this", "chair", "white")
+    if (matchAnyWord(['hello', 'hi', 'good morning', 'good afternoon', 'good evening', 'welcome'])) {
+      return {
+        url: imgGreetingVector,
+        alt: 'Storybook illustration of cheerful students waving hello warmly',
+        taglineEn: 'Friendly Greeting',
+        taglineKh: 'ការស្វាគមន៍ដោយភាពរាក់ទាក់',
+      };
+    }
+
+    // 8. Daily Routine & Habits
+    if (matchAnyWord(['daily routine', 'routine', 'schedule', 'brush teeth', 'habit', 'habits'])) {
+      return {
+        url: imgRoutineVector,
+        alt: 'Storybook illustration of a student daily routine and planner',
+        taglineEn: 'Daily Routine',
+        taglineKh: 'ទម្លាប់ប្រចាំថ្ងៃ',
+      };
+    }
+
+    // 9. Travel & Airport
+    if (matchAnyWord(['travel', 'airport', 'airplane', 'plane', 'flight', 'passport', 'luggage'])) {
+      return {
+        url: imgAirportTravelVector,
+        alt: 'Storybook illustration of international travel at the airport',
+        taglineEn: 'Travel & Airport',
+        taglineKh: 'ការធ្វើដំណើរ',
+      };
+    }
+
+    // 10. Food & Dining
+    if (matchAnyWord(['restaurant', 'cafe', 'coffee', 'dining', 'menu', 'delicious', 'order food', 'breakfast', 'lunch', 'dinner'])) {
       return {
         url: imgDiningVector,
-        alt: '2D flat vector educational illustration of friends enjoying food and drinks at a cafe table',
-        taglineEn: 'Delicious Dining & Cafe',
-        taglineKh: 'អាហារដ៏ឈ្ងុយឆ្ងាញ់ក្នុងបរិយាកាសកាហ្វេដ៏កក់ក្តៅ',
+        alt: 'Storybook illustration of friends dining at a cafe table',
+        taglineEn: 'Food & Dining',
+        taglineKh: 'អាហារ និងភោជនីយដ្ឋាន',
       };
     }
 
-    // 9. Workplace & Career ("work", "office", "job", "career", "computer", "laptop", "project", "developer", "engineer")
-    if (cleanEn.includes('work') || cleanEn.includes('office') || cleanEn.includes('job') || cleanEn.includes('career') || cleanEn.includes('business') || cleanEn.includes('project')) {
+    // 11. Workplace & Career
+    if (matchAnyWord(['office', 'career', 'workplace', 'interview', 'resume', 'meeting', 'colleague', 'manager'])) {
       return {
         url: imgCareerVector,
-        alt: '2D flat vector educational illustration of professional working at modern desk with computer and charts',
-        taglineEn: 'Professional Career Advancement',
-        taglineKh: 'ការរីកចម្រើនក្នុងអាជីពការងារ និងបច្ចេកវិទ្យា',
+        alt: 'Storybook illustration of a professional working at a desk',
+        taglineEn: 'Career & Workplace',
+        taglineKh: 'អាជីព និងកន្លែងធ្វើការ',
       };
     }
 
-    // 10. Presentation & Public Speaking ("presentation", "speak", "speech", "explain")
-    if (cleanEn.includes('presentation') || cleanEn.includes('speech') || cleanEn.includes('speak') || cleanEn.includes('explain')) {
+    // 12. Presentation & Public Speaking
+    if (matchAnyWord(['presentation', 'speech', 'public speaking'])) {
       return {
         url: imgPresentationVector,
-        alt: '2D flat vector educational illustration of confident student giving English presentation in classroom',
-        taglineEn: 'Confident Speech & Presentation',
-        taglineKh: 'ការធ្វើបទបង្ហាញ និងការនិយាយភាសាអង់គ្លេសដោយទំនុកចិត្ត',
+        alt: 'Storybook illustration of a student giving a presentation',
+        taglineEn: 'Presentation & Speech',
+        taglineKh: 'ការធ្វើបទបង្ហាញ',
       };
     }
 
-    // 11. Shopping & Market ("market", "shop", "buy", "price", "store", "cashier")
-    if (cleanEn.includes('market') || cleanEn.includes('shop') || cleanEn.includes('buy') || cleanEn.includes('price') || cleanEn.includes('cost')) {
+    // 13. Shopping & Market
+    if (matchAnyWord(['market', 'supermarket', 'grocery', 'shopping', 'cashier', 'shop', 'price'])) {
       return {
         url: imgMarketShopVector,
-        alt: '2D flat vector educational illustration of customer shopping at modern market grocery counter',
-        taglineEn: 'Daily Market Shopping & Transactions',
-        taglineKh: 'ការទិញទំនិញនៅទីផ្សារ និងការសាកសួរតម្លៃ',
+        alt: 'Storybook illustration of shopping at a market counter',
+        taglineEn: 'Market & Shopping',
+        taglineKh: 'ការទិញទំនិញនៅទីផ្សារ',
       };
     }
 
-    // 12. Health & Hospital ("hospital", "doctor", "health", "medicine", "sick")
-    if (cleanEn.includes('hospital') || cleanEn.includes('doctor') || cleanEn.includes('health') || cleanEn.includes('medicine') || cleanEn.includes('sick')) {
+    // 14. Health & Hospital
+    if (matchAnyWord(['hospital', 'doctor', 'clinic', 'medicine', 'nurse', 'patient', 'pharmacy'])) {
       return {
         url: imgHospitalCareVector,
-        alt: '2D flat vector educational illustration of caring doctor consulting patient in clinic',
-        taglineEn: 'Healthcare & Medical Consultation',
-        taglineKh: 'ការពិគ្រោះសុខភាព និងការថែទាំវេជ្ជសាស្ត្រ',
+        alt: 'Storybook illustration of a caring doctor in a clinic',
+        taglineEn: 'Health & Clinic',
+        taglineKh: 'សុខភាព និងមន្ទីរពេទ្យ',
       };
     }
 
-    // 13. Graduation & Certificate ("graduation", "certificate", "diploma", "success")
-    if (cleanEn.includes('graduation') || cleanEn.includes('certificate') || cleanEn.includes('diploma') || cleanEn.includes('success')) {
+    // 15. Graduation & Certificate
+    if (matchAnyWord(['graduation', 'graduate', 'certificate', 'diploma'])) {
       return {
         url: imgGraduationVector,
-        alt: '2D flat vector educational illustration of proud student holding diploma certificate celebrating success',
-        taglineEn: 'Academic Achievement & Certificate',
-        taglineKh: 'សមិទ្ធផលសិក្សា និងវិញ្ញាបនបត្រជោគជ័យ',
+        alt: 'Storybook illustration of a proud student holding a diploma',
+        taglineEn: 'Graduation & Achievement',
+        taglineKh: 'សមិទ្ធផលសិក្សា',
       };
     }
 
-    // 14. Library & Academic Research ("library", "research", "grammar", "read")
-    if (cleanEn.includes('library') || cleanEn.includes('research') || cleanEn.includes('grammar') || cleanEn.includes('read')) {
+    // 16. Library & Study
+    if (matchAnyWord(['library', 'research', 'textbook', 'study', 'studying', 'classroom', 'homework'])) {
       return {
         url: imgLibraryStudyVector,
-        alt: '2D flat vector educational illustration of student studying with books and laptop in modern library',
-        taglineEn: 'Deep Focus & Academic Research',
-        taglineKh: 'ការស្រាវជ្រាវ និងសិក្សាភាសាអង់គ្លេសស៊ីជម្រៅ',
+        alt: 'Storybook illustration of a student studying with books in a library',
+        taglineEn: 'Library & Study',
+        taglineKh: 'ការសិក្សា និងបណ្ណាល័យ',
       };
     }
 
-    // Default: Academic & Study ("study", "learn", "english", "exam", "school", "book", "vocabulary", etc.)
-    return {
-      url: imgStudyVector,
-      alt: '2D flat vector educational illustration of students studying English with textbooks and stationery',
-      taglineEn: 'Interactive Study & Mastery',
-      taglineKh: 'ការសិក្សាភាសាអង់គ្លេសស្ទាត់ជំនាញប្រកបដោយភាពរីករាយ',
-    };
+    // Strict topic match: return null when no direct subject illustration exists (never show an unrelated placeholder)
+    return null;
   };
 
   const scene = getVisualScene();
-  const displayImage = imageUrl || scene.url;
+  const safeExplicitImage =
+    imageUrl && !imageUrl.includes('unsplash.com') ? imageUrl : undefined;
+  const displayImage = verifiedAnimalVisual?.imageUrl || safeExplicitImage || scene?.url || null;
 
   const isNumberTopic =
     topicId === 'numbers-0-100' ||
@@ -450,6 +375,7 @@ export const IllustrationCard: React.FC<IllustrationCardProps> = ({
     topicId === 'clock-time-reading' ||
     topicId === 'clock-hms' ||
     topicId === 'clock-timezones';
+  const isAlphabetTopic = Boolean(alphabetEntry) || topicId === 'alphabet-az';
   const isPhoneticsTopic =
     Boolean(phoneticEntry) ||
     topicId === 'phonetics-vowels' ||
@@ -467,11 +393,52 @@ export const IllustrationCard: React.FC<IllustrationCardProps> = ({
       topicId === 'sequence-order' ||
       isOrdinalTopic ||
       isTimeClockTopic ||
+      isAlphabetTopic ||
       isPhoneticsTopic);
 
   const renderFoundationDomainVisual = () => {
     const parenMatch = safeEn.match(/\(([^)]+)\)/);
     const extractedToken = parenMatch ? parenMatch[1].replace(/Year\s+/i, '').trim() : '';
+
+    if (isAlphabetTopic) {
+      const matchedAlpha =
+        alphabetEntry ||
+        ALPHABET_KHMER_SOUNDS.find((entry) => entry.word.toLowerCase() === cleanEn) ||
+        ALPHABET_KHMER_SOUNDS[0];
+
+      return (
+        <div className="w-full h-full flex flex-col items-center justify-center p-5 select-none bg-gradient-to-br from-emerald-50/80 via-white to-sky-50/75 dark:from-slate-900 dark:via-slate-800 dark:to-emerald-950/40">
+          <div className="flex flex-col items-center justify-center my-auto text-center gap-3.5">
+            <div className="min-w-[144px] px-5 py-4 rounded-2xl border border-emerald-200 dark:border-emerald-700 bg-emerald-50/85 dark:bg-slate-800/95 shadow-2xs flex flex-col items-center justify-center gap-1.5">
+              <span className="text-5xl sm:text-6xl font-black tracking-tight leading-none text-emerald-700 dark:text-emerald-300">
+                {matchedAlpha.letter}
+              </span>
+              <span className="inline-flex items-center rounded-full bg-white/90 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-700 px-3 py-0.5 text-xs font-bold font-khmer text-emerald-800 dark:text-emerald-200">
+                {matchedAlpha.khSound}
+              </span>
+            </div>
+
+            <div className="flex flex-col items-center gap-1">
+              <span className="inline-flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-amber-200/90 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/50 px-3.5 py-1.5 text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 shadow-2xs">
+                <span aria-hidden="true">{matchedAlpha.icon}</span>
+                {hasKhmerFooter && matchedAlpha.khMeaning && (
+                  <>
+                    <span className="font-khmer rounded-md bg-amber-100/85 dark:bg-amber-900/50 px-1.5 py-0.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
+                      {matchedAlpha.khMeaning}
+                    </span>
+                    <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">·</span>
+                  </>
+                )}
+                <span>{matchedAlpha.word}</span>
+              </span>
+              <span className="font-mono text-sm font-semibold text-indigo-700 dark:text-indigo-300">
+                {matchedAlpha.ipa}
+              </span>
+            </div>
+          </div>
+        </div>
+      );
+    }
 
     if (isPhoneticsTopic) {
       const matchedEntry =
@@ -521,20 +488,9 @@ export const IllustrationCard: React.FC<IllustrationCardProps> = ({
         symbolLength >= 6 ? 'text-2xl sm:text-3xl' : symbolLength >= 3 ? 'text-3xl sm:text-4xl' : 'text-5xl sm:text-6xl';
 
       return (
-        <div className={`w-full h-full flex flex-col items-center justify-between p-4 select-none bg-gradient-to-br ${groupTheme.bg}`}>
-          <div className="w-full flex items-center justify-center">
-            <AlwaysKhCategoryBox
-              item={{
-                categoryEn: matchedEntry.section,
-                ipa: matchedEntry.ipa,
-                khLabel: matchedEntry.khSection,
-              }}
-              className="w-full"
-            />
-          </div>
-
-          <div className="flex flex-col items-center justify-center my-auto text-center gap-3">
-            <div className={`min-w-[128px] px-5 py-3.5 rounded-2xl border shadow-2xs flex items-center justify-center gap-2 ${groupTheme.symbolCard}`}>
+        <div className={`w-full h-full flex flex-col items-center justify-center p-5 select-none bg-gradient-to-br ${groupTheme.bg}`}>
+          <div className="flex flex-col items-center justify-center my-auto text-center gap-4">
+            <div className={`min-w-[132px] px-5 py-4 rounded-2xl border shadow-2xs flex flex-col items-center justify-center gap-1.5 ${groupTheme.symbolCard}`}>
               <span className={`${symbolTextSize} font-black tracking-tight leading-none font-mono`}>
                 {matchedEntry.symbol}
               </span>
@@ -542,8 +498,8 @@ export const IllustrationCard: React.FC<IllustrationCardProps> = ({
                 <span
                   className={
                     matchedEntry.lengthType === 'short'
-                      ? 'phonetic-mist-short inline-flex items-center rounded-full bg-gradient-to-r from-sky-100/85 via-sky-50/75 to-transparent dark:from-sky-900/70 dark:via-sky-950/55 dark:to-transparent px-2.5 py-0.5 text-sm font-bold font-khmer text-sky-900/90 dark:text-sky-200 shadow-[0_0_12px_rgba(125,211,252,0.5)]'
-                      : 'phonetic-mist-long inline-flex items-center rounded-full bg-gradient-to-r from-indigo-100/85 via-violet-100/65 to-transparent dark:from-indigo-900/70 dark:via-violet-950/55 dark:to-transparent px-3.5 py-0.5 text-sm font-bold font-khmer tracking-widest text-indigo-900/90 dark:text-indigo-200 shadow-[0_0_18px_rgba(165,180,252,0.55)]'
+                      ? 'phonetic-mist-short inline-flex items-center rounded-full bg-gradient-to-r from-sky-100/85 via-sky-50/75 to-transparent dark:from-sky-900/70 dark:via-sky-950/55 dark:to-transparent px-2.5 py-0.5 text-xs font-bold font-khmer text-sky-900/90 dark:text-sky-200 shadow-[0_0_12px_rgba(125,211,252,0.5)]'
+                      : 'phonetic-mist-long inline-flex items-center rounded-full bg-gradient-to-r from-indigo-100/85 via-violet-100/65 to-transparent dark:from-indigo-900/70 dark:via-violet-950/55 dark:to-transparent px-3.5 py-0.5 text-xs font-bold font-khmer tracking-widest text-indigo-900/90 dark:text-indigo-200 shadow-[0_0_18px_rgba(165,180,252,0.55)]'
                   }
                 >
                   ({matchedEntry.khSoundCue})
@@ -551,24 +507,23 @@ export const IllustrationCard: React.FC<IllustrationCardProps> = ({
               )}
             </div>
 
-            <span className={`inline-flex flex-wrap items-center justify-center gap-1.5 rounded-xl border px-3.5 py-1 text-sm font-semibold shadow-2xs ${groupTheme.wordChip}`}>
-              <span aria-hidden="true">{matchedEntry.icon}</span>
-              {hasKhmerFooter && matchedEntry.khMeaning && (
-                <>
-                  <span className="font-khmer rounded-md bg-amber-100/85 dark:bg-amber-900/50 px-1.5 py-0.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
-                    {matchedEntry.khMeaning}
-                  </span>
-                  <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">·</span>
-                </>
-              )}
-              <span>{matchedEntry.word}</span>
-            </span>
-          </div>
-
-          <div className={`w-full text-center pt-2 border-t ${groupTheme.divider}`}>
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              {matchedEntry.englishNote}
-            </span>
+            <div className="flex flex-col items-center gap-1.5">
+              <span className={`inline-flex flex-wrap items-center justify-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-sm sm:text-base font-bold shadow-2xs ${groupTheme.wordChip}`}>
+                <span aria-hidden="true">{matchedEntry.icon}</span>
+                {hasKhmerFooter && matchedEntry.khMeaning && (
+                  <>
+                    <span className="font-khmer rounded-md bg-amber-100/85 dark:bg-amber-900/50 px-1.5 py-0.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
+                      {matchedEntry.khMeaning}
+                    </span>
+                    <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">·</span>
+                  </>
+                )}
+                <span>{matchedEntry.word}</span>
+              </span>
+              <span className="font-mono text-sm font-semibold text-indigo-700 dark:text-indigo-300">
+                {matchedEntry.ipa}
+              </span>
+            </div>
           </div>
         </div>
       );
@@ -588,128 +543,126 @@ export const IllustrationCard: React.FC<IllustrationCardProps> = ({
         clockDisplay === '02:04:45' ||
         lowerClockTitle.includes('seconds') && !clockDisplay.includes('07:') && !clockDisplay.includes('22:') && !clockDisplay.includes('21:') && !clockDisplay.includes('00:') && !clockDisplay.includes('16:') && !clockDisplay.includes('23:');
 
-      // Match clean time-of-day / clock pastel theme (no dark/black boxes)
+      // Match clean time-of-day / clock pastel theme in light mode and soft low-glare surface in dark mode
       const periodStyle =
         topicId === 'clock-timezones' && (clockDisplay.includes('UTC') || clockDisplay.includes('ICT'))
           ? {
               emoji: '🌍',
               periodTag: clockDisplay.includes('UTC') ? 'UTC' : 'UTC+7 · ICT',
-              bg: 'from-emerald-50 via-white to-teal-50',
-              pill: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-              box: 'bg-white border-emerald-200 shadow-xs',
-              digits: 'text-emerald-700',
-              footerBorder: 'border-emerald-200/70',
-              footerText: 'text-emerald-800',
+              bg: 'from-emerald-50 via-white to-teal-50 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/45',
+              pill: 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-700/60',
+              box: 'bg-emerald-50/60 border-emerald-200/90 shadow-2xs dark:bg-emerald-950/55 dark:border-emerald-500/35',
+              digits: 'text-emerald-800 dark:text-emerald-200',
+              footerBorder: 'border-emerald-200/70 dark:border-slate-700/70',
+              footerText: 'text-emerald-800 dark:text-emerald-300',
             }
           : isDuration
           ? {
               emoji: '⏱️',
               periodTag: 'HH:MM:SS',
-              bg: 'from-emerald-50 via-white to-sky-50',
-              pill: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-              box: 'bg-white border-emerald-200 shadow-xs',
-              digits: 'text-emerald-700',
-              footerBorder: 'border-emerald-200/70',
-              footerText: 'text-emerald-800',
+              bg: 'from-emerald-50 via-white to-sky-50 dark:from-slate-900 dark:via-slate-900 dark:to-sky-950/45',
+              pill: 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-700/60',
+              box: 'bg-emerald-50/60 border-emerald-200/90 shadow-2xs dark:bg-emerald-950/55 dark:border-emerald-500/35',
+              digits: 'text-emerald-800 dark:text-emerald-200',
+              footerBorder: 'border-emerald-200/70 dark:border-slate-700/70',
+              footerText: 'text-emerald-800 dark:text-emerald-300',
             }
           : lowerClockTitle.includes('midnight') || (parsedHour !== null && parsedHour >= 0 && parsedHour <= 3)
           ? {
               emoji: '🌙',
               periodTag: 'MIDNIGHT',
-              bg: 'from-indigo-50 via-white to-violet-50',
-              pill: 'bg-indigo-100 text-indigo-800 border-indigo-200',
-              box: 'bg-white border-indigo-200 shadow-xs',
-              digits: 'text-indigo-700',
-              footerBorder: 'border-indigo-200/70',
-              footerText: 'text-indigo-800',
+              bg: 'from-indigo-50 via-white to-violet-50 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/50',
+              pill: 'bg-indigo-100 text-indigo-800 border-indigo-200 dark:bg-indigo-950/80 dark:text-indigo-300 dark:border-indigo-700/60',
+              box: 'bg-indigo-50/60 border-indigo-200/90 shadow-2xs dark:bg-indigo-950/60 dark:border-indigo-500/35',
+              digits: 'text-indigo-800 dark:text-indigo-200',
+              footerBorder: 'border-indigo-200/70 dark:border-slate-700/70',
+              footerText: 'text-indigo-800 dark:text-indigo-300',
             }
           : (parsedHour !== null && parsedHour >= 4 && parsedHour <= 11) || lowerClockTitle.includes('morning')
           ? {
               emoji: '🌅',
               periodTag: 'MORNING',
-              bg: 'from-amber-50 via-white to-orange-50',
-              pill: 'bg-amber-100 text-amber-800 border-amber-200',
-              box: 'bg-white border-amber-200 shadow-xs',
-              digits: 'text-amber-700',
-              footerBorder: 'border-amber-200/70',
-              footerText: 'text-amber-900',
+              bg: 'from-amber-50 via-white to-orange-50 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/40',
+              pill: 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-700/60',
+              box: 'bg-amber-50/60 border-amber-200/90 shadow-2xs dark:bg-amber-950/55 dark:border-amber-500/35',
+              digits: 'text-amber-800 dark:text-amber-200',
+              footerBorder: 'border-amber-200/70 dark:border-slate-700/70',
+              footerText: 'text-amber-900 dark:text-amber-300',
             }
           : lowerClockTitle.includes('noon') || (parsedHour !== null && parsedHour === 12)
           ? {
               emoji: '☀️',
               periodTag: 'NOON',
-              bg: 'from-sky-50 via-white to-cyan-50',
-              pill: 'bg-sky-100 text-sky-800 border-sky-200',
-              box: 'bg-white border-sky-200 shadow-xs',
-              digits: 'text-sky-700',
-              footerBorder: 'border-sky-200/70',
-              footerText: 'text-sky-800',
+              bg: 'from-sky-50 via-white to-cyan-50 dark:from-slate-900 dark:via-slate-900 dark:to-sky-950/45',
+              pill: 'bg-sky-100 text-sky-800 border-sky-200 dark:bg-sky-950/80 dark:text-sky-300 dark:border-sky-700/60',
+              box: 'bg-sky-50/60 border-sky-200/90 shadow-2xs dark:bg-sky-950/55 dark:border-sky-500/35',
+              digits: 'text-sky-800 dark:text-sky-200',
+              footerBorder: 'border-sky-200/70 dark:border-slate-700/70',
+              footerText: 'text-sky-800 dark:text-sky-300',
             }
           : parsedHour !== null && parsedHour >= 13 && parsedHour <= 16
           ? {
               emoji: '☀️',
               periodTag: 'AFTERNOON',
-              bg: 'from-sky-50 via-white to-cyan-50',
-              pill: 'bg-sky-100 text-sky-800 border-sky-200',
-              box: 'bg-white border-sky-200 shadow-xs',
-              digits: 'text-sky-700',
-              footerBorder: 'border-sky-200/70',
-              footerText: 'text-sky-800',
+              bg: 'from-sky-50 via-white to-cyan-50 dark:from-slate-900 dark:via-slate-900 dark:to-sky-950/45',
+              pill: 'bg-sky-100 text-sky-800 border-sky-200 dark:bg-sky-950/80 dark:text-sky-300 dark:border-sky-700/60',
+              box: 'bg-sky-50/60 border-sky-200/90 shadow-2xs dark:bg-sky-950/55 dark:border-sky-500/35',
+              digits: 'text-sky-800 dark:text-sky-200',
+              footerBorder: 'border-sky-200/70 dark:border-slate-700/70',
+              footerText: 'text-sky-800 dark:text-sky-300',
             }
           : parsedHour !== null && parsedHour >= 17 && parsedHour <= 20
           ? {
               emoji: '🌇',
               periodTag: 'EVENING',
-              bg: 'from-orange-50 via-white to-rose-50',
-              pill: 'bg-orange-100 text-orange-800 border-orange-200',
-              box: 'bg-white border-orange-200 shadow-xs',
-              digits: 'text-orange-700',
-              footerBorder: 'border-orange-200/70',
-              footerText: 'text-orange-800',
+              bg: 'from-orange-50 via-white to-rose-50 dark:from-slate-900 dark:via-slate-900 dark:to-orange-950/40',
+              pill: 'bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-950/80 dark:text-orange-300 dark:border-orange-700/60',
+              box: 'bg-orange-50/60 border-orange-200/90 shadow-2xs dark:bg-orange-950/55 dark:border-orange-500/35',
+              digits: 'text-orange-800 dark:text-orange-200',
+              footerBorder: 'border-orange-200/70 dark:border-slate-700/70',
+              footerText: 'text-orange-800 dark:text-orange-300',
             }
           : {
               emoji: '✨',
               periodTag: 'NIGHT',
-              bg: 'from-indigo-50 via-white to-purple-50',
-              pill: 'bg-purple-100 text-purple-800 border-purple-200',
-              box: 'bg-white border-purple-200 shadow-xs',
-              digits: 'text-purple-700',
-              footerBorder: 'border-purple-200/70',
-              footerText: 'text-purple-800',
+              bg: 'from-indigo-50 via-white to-purple-50 dark:from-slate-900 dark:via-slate-900 dark:to-purple-950/45',
+              pill: 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-950/80 dark:text-purple-300 dark:border-purple-700/60',
+              box: 'bg-purple-50/60 border-purple-200/90 shadow-2xs dark:bg-purple-950/55 dark:border-purple-500/35',
+              digits: 'text-purple-800 dark:text-purple-200',
+              footerBorder: 'border-purple-200/70 dark:border-slate-700/70',
+              footerText: 'text-purple-800 dark:text-purple-300',
             };
 
       return (
         <div className={`w-full h-full flex flex-col items-center justify-between p-4 select-none bg-gradient-to-br ${periodStyle.bg}`}>
-          <div className="w-full flex items-center justify-between text-[10px] font-bold uppercase tracking-wider">
-            <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border ${periodStyle.pill}`}>
+          <div className="w-full flex items-center justify-between text-xs font-medium tracking-wide">
+            <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-semibold uppercase ${periodStyle.pill}`}>
               <span>{periodStyle.emoji}</span>
               <span>{periodStyle.periodTag}</span>
             </span>
-            <span className="font-mono text-slate-500">24H</span>
+            <span className="font-sans text-xs font-medium text-slate-500 dark:text-slate-400">24H</span>
           </div>
 
           <div className="flex flex-col items-center justify-center text-center my-auto px-1">
-            <div className={`px-4 py-3 rounded-2xl border ${periodStyle.box}`}>
+            <div className={`px-5 py-2.5 rounded-2xl border ${periodStyle.box}`}>
               <div
-                className={`font-mono font-black tabular-nums tracking-tight leading-none ${periodStyle.digits} ${
+                className={`font-sans font-bold tabular-nums tracking-tight leading-snug ${periodStyle.digits} ${
                   clockDisplay.length >= 10
-                    ? 'text-lg sm:text-xl'
-                    : clockDisplay.length >= 7
-                    ? 'text-2xl sm:text-3xl'
-                    : 'text-3xl sm:text-4xl'
+                    ? 'text-base sm:text-lg'
+                    : 'text-xl sm:text-2xl'
                 }`}
               >
                 {clockDisplay}
               </div>
             </div>
-            <div className="mt-2.5 text-xs sm:text-sm font-bold text-slate-800 leading-snug">
+            <div className="mt-3 font-sans text-sm font-semibold text-slate-800 dark:text-slate-200 leading-snug">
               {cleanTitle}
             </div>
           </div>
 
           {hasKhmerFooter ? (
             <div className={`w-full text-center pt-2 border-t ${periodStyle.footerBorder}`}>
-              <span className={`font-khmer-lesson text-xs font-bold ${periodStyle.footerText}`}>
+              <span className={`font-khmer-lesson text-xs font-medium ${periodStyle.footerText}`}>
                 {khmerWord}
               </span>
             </div>
@@ -1102,17 +1055,17 @@ export const IllustrationCard: React.FC<IllustrationCardProps> = ({
 
   // Determine if this is an isolated object/fruit render
   const isIsolatedObject =
-    cleanEn.includes('coconut') ||
-    cleanEn.includes('mango') ||
+    hasExactWord(cleanEn, 'coconut') ||
+    hasExactWord(cleanEn, 'mango') ||
     cleanEn.includes('dragon fruit') ||
-    cleanEn.includes('dragonfruit') ||
-    cleanEn.includes('apple') ||
-    cleanEn.includes('banana') ||
-    cleanEn.includes('orange') ||
-    cleanEn.includes('carrot') ||
-    cleanEn.includes('tomato') ||
-    cleanEn.includes('cabbage') ||
-    cleanEn.includes('broccoli') ||
+    hasExactWord(cleanEn, 'dragonfruit') ||
+    hasExactWord(cleanEn, 'apple') ||
+    hasExactWord(cleanEn, 'banana') ||
+    hasExactWord(cleanEn, 'orange') ||
+    hasExactWord(cleanEn, 'carrot') ||
+    hasExactWord(cleanEn, 'tomato') ||
+    hasExactWord(cleanEn, 'cabbage') ||
+    hasExactWord(cleanEn, 'broccoli') ||
     topicId === 'beg-4' ||
     (typeof displayImage === 'string' && displayImage.includes('fruit_'));
 
@@ -1127,20 +1080,26 @@ export const IllustrationCard: React.FC<IllustrationCardProps> = ({
           "w-full aspect-square max-w-[280px] mx-auto rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 my-3 relative group transition-all duration-300 flex items-center justify-center"
         }
       >
-        {/* Render authentic 2D Studio Ghibli Elephant, River Dolphin SVG, foundation card, or cover image */}
-        {(cleanEn.includes('elephant') || khmerWord?.includes('ដំរី')) && !imageUrl ? (
-          <GhibliElephantSvg className="w-full h-full aspect-square" />
-        ) : (cleanEn.includes('dolphin') || khmerWord?.includes('ផ្សោត')) && !imageUrl ? (
-          <GhibliRiverDolphinSvg className="w-full h-full aspect-square" />
-        ) : isFoundationDomainVisual ? (
+        {/* Render foundation card, strictly verified Ghibli storybook animal frame, matched image, or clean word focus card (never unrelated placeholder) */}
+        {isFoundationDomainVisual ? (
           renderFoundationDomainVisual()
-        ) : (
+        ) : verifiedAnimalVisual ? (
+          <LessonVisualFrame
+            visual={verifiedAnimalVisual}
+            activeSubject={verifiedAnimalVisual.subjectTag}
+            className="w-full h-full"
+            imageClassName={
+              imageClassName ||
+              "w-full h-full aspect-square object-cover rounded-2xl select-none group-hover:scale-105 transition-transform duration-300 ease-out"
+            }
+          />
+        ) : displayImage ? (
           <img
             src={displayImage}
-            alt={scene.alt}
+            alt={scene?.alt || safeEn}
             className={
               imageClassName ||
-              (typeof displayImage === 'string' && (displayImage.startsWith('https://images.unsplash.com') || Object.values(ANIMAL_IMAGE_MAP).includes(displayImage))
+              (typeof displayImage === 'string' && Object.values(ANIMAL_IMAGE_MAP).includes(displayImage)
                 ? "w-full h-full aspect-square object-cover rounded-2xl select-none group-hover:scale-105 transition-transform duration-300 ease-out"
                 : isIsolatedObject
                 ? "w-full h-full aspect-square object-contain p-2 rounded-2xl select-none group-hover:scale-105 transition-transform duration-300 ease-out"
@@ -1149,6 +1108,25 @@ export const IllustrationCard: React.FC<IllustrationCardProps> = ({
             referrerPolicy="no-referrer"
             loading="lazy"
           />
+        ) : (
+          <div className="w-full h-full bg-gradient-to-br from-slate-50 via-indigo-50/40 to-sky-50/60 dark:from-slate-900 dark:via-slate-800/90 dark:to-indigo-950/50 p-5 flex flex-col items-center justify-center text-center select-none">
+            <div className="w-12 h-12 rounded-2xl bg-indigo-100/80 dark:bg-indigo-900/50 border border-indigo-200/70 dark:border-indigo-700/60 flex items-center justify-center mb-3 text-indigo-700 dark:text-indigo-300 font-bold text-lg">
+              {safeEn.charAt(0).toUpperCase()}
+            </div>
+            <div className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-snug break-words max-w-full">
+              {safeEn}
+            </div>
+            {phoneticGuide?.ipa && (
+              <div className="mt-1.5 font-mono text-xs text-slate-500 dark:text-slate-400">
+                {phoneticGuide.ipa}
+              </div>
+            )}
+            {!isEn && khmerWord && (
+              <div className="mt-2 font-khmer text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                {khmerWord}
+              </div>
+            )}
+          </div>
         )}
       </div>
 

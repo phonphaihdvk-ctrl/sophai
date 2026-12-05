@@ -180,6 +180,132 @@ export function removeUploadedProfileCover(url: string): string[] {
   return saveUploadedProfileCovers(next);
 }
 
+// =========================================================================
+// PERSISTENT ACTIVE PROFILE COVER STORAGE (angkor_english_profile_cover_v1)
+// =========================================================================
+export interface SavedProfileCover {
+  mode: 'gradient' | 'solid' | 'photo';
+  pattern: string;
+  photoDataUrl?: string;
+  solidColor?: string;
+  gradientClass?: string;
+  title?: string;
+  imageCrop?: { x: number; y: number; scale: number };
+  coverOpacity?: number;
+  piOpacity?: number;
+  patternOpacity?: number;
+  patternBlendMode?: CoverBlendMode;
+  overlayTone?: CoverTone;
+}
+
+const COVER_STORAGE_KEY = 'angkor_english_profile_cover_v1';
+
+export function saveProfileCoverToStorage(cover: SavedProfileCover): void {
+  if (typeof window === 'undefined') return;
+  try {
+    // Never persist transient blob: URLs
+    if (cover.mode === 'photo' && cover.photoDataUrl && cover.photoDataUrl.startsWith('blob:')) {
+      return;
+    }
+    window.localStorage.setItem(COVER_STORAGE_KEY, JSON.stringify(cover));
+  } catch (err) {
+    // If quota is tight, trim cover history first and retry once
+    try {
+      const history = loadUploadedProfileCovers();
+      if (history.length > 1) {
+        saveUploadedProfileCovers(history.slice(0, 1));
+      } else {
+        window.localStorage.removeItem(PROFILE_COVER_HISTORY_KEY);
+      }
+      window.localStorage.setItem(COVER_STORAGE_KEY, JSON.stringify(cover));
+    } catch (retryErr) {
+      console.error('Failed to save profile cover:', err, retryErr);
+    }
+  }
+}
+
+export function loadProfileCoverFromStorage(): SavedProfileCover | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(COVER_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SavedProfileCover;
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (parsed.mode === 'photo' && (!parsed.photoDataUrl || parsed.photoDataUrl.startsWith('blob:'))) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function userCoverToSavedCover(cover: UserCoverConfig): SavedProfileCover {
+  const mode: SavedProfileCover['mode'] =
+    cover.type === 'image' ? 'photo' : cover.type === 'solid' ? 'solid' : 'gradient';
+  return {
+    mode,
+    pattern: cover.patternOverlay || 'sacred-geometry',
+    photoDataUrl: mode === 'photo' ? cover.value : undefined,
+    solidColor: mode === 'solid' ? cover.value : undefined,
+    gradientClass: mode === 'gradient' ? cover.value : undefined,
+    title: cover.title,
+    imageCrop: cover.imageCrop,
+    coverOpacity: cover.coverOpacity,
+    piOpacity: cover.piOpacity,
+    patternOpacity: cover.patternOpacity,
+    patternBlendMode: cover.patternBlendMode,
+    overlayTone: cover.overlayTone,
+  };
+}
+
+export function savedCoverToUserCover(saved: SavedProfileCover): UserCoverConfig {
+  const type: UserCoverConfig['type'] =
+    saved.mode === 'photo' ? 'image' : saved.mode === 'solid' ? 'solid' : 'gradient';
+  const value =
+    saved.mode === 'photo'
+      ? saved.photoDataUrl || DEFAULT_USER_COVER.value
+      : saved.mode === 'solid'
+      ? saved.solidColor || '#1e1b4b'
+      : saved.gradientClass || DEFAULT_USER_COVER.value;
+
+  return {
+    type,
+    value,
+    title: saved.title || (saved.mode === 'photo' ? 'Custom Uploaded Cover' : DEFAULT_USER_COVER.title),
+    imageCrop: saved.mode === 'photo' ? saved.imageCrop || { x: 0, y: 0, scale: 1 } : undefined,
+    coverOpacity: typeof saved.coverOpacity === 'number' ? saved.coverOpacity : DEFAULT_USER_COVER.coverOpacity,
+    piOpacity: typeof saved.piOpacity === 'number' ? saved.piOpacity : DEFAULT_USER_COVER.piOpacity,
+    patternOverlay: (saved.pattern as CoverPatternType) || 'sacred-geometry',
+    patternOpacity: typeof saved.patternOpacity === 'number' ? saved.patternOpacity : DEFAULT_USER_COVER.patternOpacity,
+    patternBlendMode: saved.patternBlendMode || DEFAULT_USER_COVER.patternBlendMode,
+    overlayTone: saved.overlayTone || DEFAULT_USER_COVER.overlayTone,
+  };
+}
+
+export async function compressImageToDataUrl(file: File, maxWidth = 960): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / (img.width || maxWidth));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return reject(new Error('Canvas unavailable'));
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = reject;
+      img.src = reader.result as string;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 export function getCoverBackgroundStyle(cover?: UserCoverConfig): React.CSSProperties {
   const current = cover || DEFAULT_USER_COVER;
   const coverOpacity = typeof current.coverOpacity === 'number' ? current.coverOpacity : 1;

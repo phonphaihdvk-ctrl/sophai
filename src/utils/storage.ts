@@ -2,6 +2,7 @@ import { UserProgress, DifficultyLevel, UserAccount, AuthMethod, BackgroundTheme
 import { isMasterAdmin, isDeveloperRole, isDeveloperIdentifier, isAuthorizedForRoleSwitching, DEVELOPER_CREDENTIALS, loadMembers, saveMembers, registerUserAsMember, syncMemberProgress, updateMemberApprovalStatus } from './memberStorage';
 import { broadcastSyncEvent } from './cloudSync';
 import { idbSaveAccount, idbSaveAllAccounts, idbSaveProgress } from './indexedDbStorage';
+import { loadProfileCoverFromStorage, savedCoverToUserCover } from './coverThemeEngine';
 
 const SESSION_STORAGE_KEY = 'eng_kh_session_user_v2';
 const LEGACY_STORAGE_KEY = 'eng_kh_learn_progress_v1';
@@ -350,12 +351,21 @@ export function loadAccountProgress(identifier: string): UserProgress {
 
     const preferredFont = localStorage.getItem('aea_preferred_font') as any;
 
+    const persistedCoverRaw = loadProfileCoverFromStorage();
+    const persistedCover = persistedCoverRaw ? savedCoverToUserCover(persistedCoverRaw) : null;
+    const baseCover =
+      persistedCover ||
+      (loaded.coverTheme && !(loaded.coverTheme.type === 'image' && loaded.coverTheme.value?.startsWith('blob:'))
+        ? loaded.coverTheme
+        : DEFAULT_PROGRESS.coverTheme);
+
     const effectiveCover = {
       ...DEFAULT_PROGRESS.coverTheme,
-      ...(loaded.coverTheme || {}),
-      patternOverlay: (!loaded.coverTheme?.patternOverlay || loaded.coverTheme.patternOverlay === 'angkor' || loaded.coverTheme.patternOverlay === 'khmer-floral')
-        ? 'sacred-geometry'
-        : loaded.coverTheme.patternOverlay,
+      ...(baseCover || {}),
+      patternOverlay:
+        !baseCover?.patternOverlay || baseCover.patternOverlay === 'angkor'
+          ? 'sacred-geometry'
+          : baseCover.patternOverlay,
     };
 
     return {
@@ -369,8 +379,10 @@ export function loadAccountProgress(identifier: string): UserProgress {
   } catch (err) {
     console.error('Error loading account progress:', err);
   }
+  const fallbackSavedCover = loadProfileCoverFromStorage();
   return {
     ...DEFAULT_PROGRESS,
+    coverTheme: fallbackSavedCover ? savedCoverToUserCover(fallbackSavedCover) : DEFAULT_PROGRESS.coverTheme,
     userIdentifier: identifier,
     isAuthenticated: true,
     role: isMasterAdmin(identifier) ? 'Admin' : 'Student',
@@ -448,13 +460,20 @@ export function loadUserProgress(): UserProgress {
             parsed.activeViewRole = savedViewRole;
           }
         }
-        const sessionCover = parsed.coverTheme;
+        const persistedCoverRaw = loadProfileCoverFromStorage();
+        const persistedCover = persistedCoverRaw ? savedCoverToUserCover(persistedCoverRaw) : null;
+        const sessionCover =
+          persistedCover ||
+          (parsed.coverTheme && !(parsed.coverTheme.type === 'image' && parsed.coverTheme.value?.startsWith('blob:'))
+            ? parsed.coverTheme
+            : DEFAULT_PROGRESS.coverTheme);
         const effectiveCover = {
           ...DEFAULT_PROGRESS.coverTheme,
           ...(sessionCover || {}),
-          patternOverlay: (!sessionCover?.patternOverlay || sessionCover.patternOverlay === 'angkor' || sessionCover.patternOverlay === 'khmer-floral')
-            ? 'sacred-geometry'
-            : sessionCover.patternOverlay,
+          patternOverlay:
+            !sessionCover?.patternOverlay || sessionCover.patternOverlay === 'angkor'
+              ? 'sacred-geometry'
+              : sessionCover.patternOverlay,
         };
         return {
           ...DEFAULT_PROGRESS,
@@ -470,8 +489,10 @@ export function loadUserProgress(): UserProgress {
     }
 
     if (!activeId) {
+      const savedGuestCover = loadProfileCoverFromStorage();
       return { 
-        ...DEFAULT_PROGRESS, 
+        ...DEFAULT_PROGRESS,
+        coverTheme: savedGuestCover ? savedCoverToUserCover(savedGuestCover) : DEFAULT_PROGRESS.coverTheme,
         appLanguage: savedLang || 'en',
         isAuthenticated: false, 
         hasCompletedOnboarding: false 

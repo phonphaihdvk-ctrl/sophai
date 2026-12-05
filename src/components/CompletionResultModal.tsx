@@ -21,6 +21,7 @@ import { UserProgress, DifficultyLevel, QuizQuestion } from '../types';
 import { speakEnglish } from '../utils/audio';
 import { AudioControlWithPopover } from './AudioControlWithPopover';
 import { getLevelPassThreshold } from '../utils/brandConfig';
+import { RedCloseCircleButton } from './RedCloseCircleButton';
 import {
   isAlwaysKhmerDomain,
   isNumberDomain,
@@ -154,13 +155,11 @@ export const CompletionResultModal: React.FC<CompletionResultModalProps> = ({
           </p>
 
           {/* Quick Close Button */}
-          <button
+          <RedCloseCircleButton
             onClick={onClose}
-            aria-label="Close"
-            className="absolute top-4 right-4 p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white transition cursor-pointer"
-          >
-            ✕
-          </button>
+            label={isEn ? 'Close' : 'បិទ'}
+            className="absolute top-4 right-4"
+          />
         </div>
 
         {/* Scrollable Container */}
@@ -195,55 +194,69 @@ export const CompletionResultModal: React.FC<CompletionResultModalProps> = ({
           <div className="bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700 rounded-2xl p-4 sm:p-5 text-xs text-slate-700 dark:text-slate-300">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5">
               
-              {/* Left Column: ឈ្មោះ, តួនាទី, កាលបរិច្ឆេទ */}
+              {/* Left Column: Name, Role, Date/Time */}
               <div className="space-y-2 border-b sm:border-b-0 sm:border-r border-slate-200 dark:border-slate-700 pb-3 sm:pb-0 sm:pr-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400 font-khmer font-medium">ឈ្មោះ (Name):</span>
-                  <span className="font-bold text-slate-900 dark:text-white font-khmer">
-                    {progress.userName || 'អ្នកសិក្សា'}
+                  <span className={`text-slate-500 dark:text-slate-400 font-medium ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                    {isEn ? 'Name:' : 'ឈ្មោះ (Name):'}
+                  </span>
+                  <span className={`font-bold text-slate-900 dark:text-white ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                    {progress.userName || (isEn ? 'Learner' : 'អ្នកសិក្សា')}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400 font-khmer font-medium">តួនាទី (Role):</span>
+                  <span className={`text-slate-500 dark:text-slate-400 font-medium ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                    {isEn ? 'Role:' : 'តួនាទី (Role):'}
+                  </span>
                   <span className="font-bold font-mono px-2 py-0.5 rounded-md bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-800 dark:text-slate-200">
                     {roleDisplay}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400 font-khmer font-medium">កាលបរិច្ឆេទ (Date/Time):</span>
+                  <span className={`text-slate-500 dark:text-slate-400 font-medium ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                    {isEn ? 'Date/Time:' : 'កាលបរិច្ឆេទ (Date/Time):'}
+                  </span>
                   <span className="font-semibold text-slate-800 dark:text-slate-200 font-mono text-[11px]">
                     {dateFormatted}
                   </span>
                 </div>
               </div>
 
-              {/* Right Column: ថ្នាក់/កម្រិត, មេរៀន, សកម្មភាព, រយៈពេល */}
+              {/* Right Column: Level, Lesson, Activity, Duration */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400 font-khmer font-medium">ថ្នាក់/កម្រិត (Level):</span>
-                  <span className="font-bold text-slate-900 dark:text-white font-khmer">
+                  <span className={`text-slate-500 dark:text-slate-400 font-medium ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                    {isEn ? 'Level:' : 'ថ្នាក់/កម្រិត (Level):'}
+                  </span>
+                  <span className={`font-bold text-slate-900 dark:text-white ${isEn ? 'font-sans' : 'font-khmer'}`}>
                     {levelDisplay}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400 font-khmer font-medium">មេរៀន (Lesson):</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[170px] text-right font-khmer" title={lessonTitle}>
+                  <span className={`text-slate-500 dark:text-slate-400 font-medium ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                    {isEn ? 'Lesson:' : 'មេរៀន (Lesson):'}
+                  </span>
+                  <span className={`font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[170px] text-right ${isEn ? 'font-sans' : 'font-khmer'}`} title={lessonTitle}>
                     {lessonTitle}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400 font-khmer font-medium">សកម្មភាព (Activity):</span>
-                  <span className="font-medium text-slate-800 dark:text-slate-200 font-khmer">
+                  <span className={`text-slate-500 dark:text-slate-400 font-medium ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                    {isEn ? 'Activity:' : 'សកម្មភាព (Activity):'}
+                  </span>
+                  <span className={`font-medium text-slate-800 dark:text-slate-200 ${isEn ? 'font-sans' : 'font-khmer'}`}>
                     {activityTitle}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-slate-400 font-khmer font-medium">រយៈពេល (Duration):</span>
+                  <span className={`text-slate-500 dark:text-slate-400 font-medium ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                    {isEn ? 'Duration:' : 'រយៈពេល (Duration):'}
+                  </span>
                   <span className="font-bold text-indigo-700 dark:text-indigo-400 font-mono">
                     {durationFormatted}
                   </span>
@@ -253,14 +266,16 @@ export const CompletionResultModal: React.FC<CompletionResultModalProps> = ({
             </div>
           </div>
 
-          {/* Stat Summary Cards (Grid Layout with Icons - Image 4 Matching) */}
+          {/* Stat Summary Cards */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
             
-            {/* 1. ⭐ ពិន្ទុសរុប (Total Score) */}
+            {/* 1. Total Score */}
             <div className="bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-800/60 rounded-2xl p-3 text-center flex flex-col justify-between shadow-2xs">
               <div className="flex items-center justify-center gap-1 text-amber-600 dark:text-amber-400 mb-1">
                 <Sparkles className="w-4 h-4 text-amber-500" />
-                <span className="text-[11px] font-bold font-khmer">ពិន្ទុសរុប</span>
+                <span className={`text-[11px] font-bold ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                  {isEn ? 'Total Score' : 'ពិន្ទុសរុប'}
+                </span>
               </div>
               <div className="text-lg sm:text-xl font-black text-amber-900 dark:text-amber-200 font-mono">
                 {calculatedPercent}%
@@ -270,25 +285,29 @@ export const CompletionResultModal: React.FC<CompletionResultModalProps> = ({
               </span>
             </div>
 
-            {/* 2. 📋 សំណួរសរុប (Total Questions) */}
+            {/* 2. Total Questions */}
             <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-3 text-center flex flex-col justify-between shadow-2xs">
               <div className="flex items-center justify-center gap-1 text-slate-600 dark:text-slate-400 mb-1">
                 <HelpCircle className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-                <span className="text-[11px] font-bold font-khmer">សំណួរសរុប</span>
+                <span className={`text-[11px] font-bold ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                  {isEn ? 'Questions' : 'សំណួរសរុប'}
+                </span>
               </div>
               <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white font-mono">
                 {totalQuestions}/{totalQuestions}
               </div>
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium mt-0.5 font-khmer">
-                {totalQuestions} សំណួរ
+              <span className={`text-[10px] text-slate-500 dark:text-slate-400 font-medium mt-0.5 ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                {isEn ? `${totalQuestions} items` : `${totalQuestions} សំណួរ`}
               </span>
             </div>
 
-            {/* 3. 🟢 ត្រឹមត្រូវ (Correct) */}
+            {/* 3. Correct */}
             <div className="bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/90 dark:border-emerald-800/60 rounded-2xl p-3 text-center flex flex-col justify-between shadow-2xs">
               <div className="flex items-center justify-center gap-1 text-emerald-700 dark:text-emerald-400 mb-1">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span className="text-[11px] font-bold font-khmer">ត្រឹមត្រូវ</span>
+                <span className={`text-[11px] font-bold ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                  {isEn ? 'Correct' : 'ត្រឹមត្រូវ'}
+                </span>
               </div>
               <div className="text-lg sm:text-xl font-black text-emerald-800 dark:text-emerald-200 font-mono">
                 {correctCount}
@@ -298,11 +317,13 @@ export const CompletionResultModal: React.FC<CompletionResultModalProps> = ({
               </span>
             </div>
 
-            {/* 4. 🔴 ខុស (Incorrect) */}
+            {/* 4. Incorrect */}
             <div className="bg-rose-50/70 dark:bg-rose-950/40 border border-rose-200/90 dark:border-rose-800/60 rounded-2xl p-3 text-center flex flex-col justify-between shadow-2xs">
               <div className="flex items-center justify-center gap-1 text-rose-700 dark:text-rose-400 mb-1">
                 <XCircle className="w-4 h-4 text-rose-600" />
-                <span className="text-[11px] font-bold font-khmer">ខុស</span>
+                <span className={`text-[11px] font-bold ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                  {isEn ? 'Wrong' : 'ខុស'}
+                </span>
               </div>
               <div className="text-lg sm:text-xl font-black text-rose-800 dark:text-rose-200 font-mono">
                 {incorrectCount}
@@ -312,17 +333,19 @@ export const CompletionResultModal: React.FC<CompletionResultModalProps> = ({
               </span>
             </div>
 
-            {/* 5. 🟣 រំលង (Skipped) */}
+            {/* 5. Skipped */}
             <div className="col-span-2 sm:col-span-1 bg-purple-50/70 dark:bg-purple-950/40 border border-purple-200/90 dark:border-purple-800/60 rounded-2xl p-3 text-center flex flex-col justify-between shadow-2xs">
               <div className="flex items-center justify-center gap-1 text-purple-700 dark:text-purple-400 mb-1">
                 <RotateCcw className="w-4 h-4 text-purple-600" />
-                <span className="text-[11px] font-bold font-khmer">រំលង</span>
+                <span className={`text-[11px] font-bold ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                  {isEn ? 'Skipped' : 'រំលង'}
+                </span>
               </div>
               <div className="text-lg sm:text-xl font-black text-purple-800 dark:text-purple-200 font-mono">
                 {skippedCount}
               </div>
-              <span className="text-[10px] text-purple-700 dark:text-purple-300 font-semibold mt-0.5 font-khmer">
-                {skippedCount === 0 ? 'គ្មានរំលង' : `${skippedCount} ដង`}
+              <span className={`text-[10px] text-purple-700 dark:text-purple-300 font-semibold mt-0.5 ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                {isEn ? (skippedCount === 0 ? 'None' : `${skippedCount} skipped`) : (skippedCount === 0 ? 'គ្មានរំលង' : `${skippedCount} ដង`)}
               </span>
             </div>
 
@@ -497,12 +520,7 @@ export const CompletionResultModal: React.FC<CompletionResultModalProps> = ({
                         questionId: q.id,
                         promptEn: q.promptEn,
                       });
-                      const qIsAlwaysKhmer = isAlwaysKhmerDomain({
-                        lessonId: q.lessonId,
-                        questionId: q.id,
-                        promptEn: q.promptEn,
-                      });
-                      const showQKhmer = qIsNumber ? !isEn : qIsAlwaysKhmer ? true : !isEn;
+                      const showQKhmer = !isEn;
                       const displayPromptEn =
                         qIsNumber && !showQKhmer
                           ? formatNumberPromptWithoutKhmer(q.promptEn)

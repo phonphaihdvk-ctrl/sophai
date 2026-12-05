@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Clock } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { getDisplayUserId } from '../utils/storage';
+import { RedCloseCircleButton } from './RedCloseCircleButton';
 
 export interface LearningHeaderProps {
   onClose: () => void;
@@ -99,16 +100,13 @@ export const LearningHeader: React.FC<LearningHeaderProps> = ({
     >
       <div className="flex items-center justify-between gap-2 sm:gap-4 max-w-4xl mx-auto w-full">
         
-        {/* Left: 'X' Close button that triggers Exit Confirmation dialog */}
-        <button
-          type="button"
+        {/* Left: Red circular close button that triggers Exit Confirmation dialog */}
+        <RedCloseCircleButton
           id="btn-learning-header-close"
+          size="md"
           onClick={onClose}
-          className="p-2 -ml-1 sm:-ml-2 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-          title={isEn ? "Exit exercise" : "ចាកចេញពីលំហាត់ (Exit)"}
-        >
-          <X className="w-5 h-5 sm:w-6 sm:h-6" />
-        </button>
+          label={isEn ? 'Exit exercise' : 'ចាកចេញពីលំហាត់ (Exit)'}
+        />
 
         {/* Center: Horizontal Progress Bar & Progress Counter (e.g. 1/10 or 1/20) */}
         <div className="flex-1 flex items-center gap-2 sm:gap-3 min-w-0 max-w-xs sm:max-w-md">

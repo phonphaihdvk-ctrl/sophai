@@ -1,4 +1,5 @@
 import { QuizQuestion } from '../../types';
+import { VERIFIED_ANIMAL_IMAGE_MAP } from '../../utils/verifiedLessonVisuals';
 
 import imgFruitCoconut from '../../assets/images/green_coconut_fruit_1790667794692.jpg';
 import imgFruitMango from '../../assets/images/fruit_mango_isolated_1790525344672.jpg';
@@ -1622,7 +1623,7 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this animal?',
     introductionKh: 'តើនេះជាសត្វអ្វី?',
     audioText: 'fish',
-    imageUrl: 'https://images.unsplash.com/photo-1520333789090-1afc82db536a?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.fish,
     options: [
       { id: 'opt-b5-1a', text: 'dog', subtext: 'ឆ្កែ' },
       { id: 'opt-b5-1b', text: 'fish', subtext: 'ត្រី' },
@@ -1646,10 +1647,10 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this animal?',
     introductionKh: 'តើនេះជាសត្វអ្វី?',
     audioText: 'elephant',
-    imageUrl: 'https://images.unsplash.com/photo-1557050543-4d5f4e07ef46?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.elephant,
     options: [
       { id: 'opt-b5-2a', text: 'crab', subtext: 'ក្តាម' },
-      { id: 'opt-b5-2b', text: 'octopus', subtext: 'មឹកយក្ស' },
+      { id: 'opt-b5-2b', text: 'squid', subtext: 'មឹក' },
       { id: 'opt-b5-2c', text: 'elephant', subtext: 'ដំរី' },
       { id: 'opt-b5-2d', text: 'dolphin', subtext: 'ផ្សោត' },
     ],
@@ -1670,7 +1671,7 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this animal?',
     introductionKh: 'តើនេះជាសត្វអ្វី?',
     audioText: 'turtle',
-    imageUrl: 'https://images.unsplash.com/photo-1437622368342-7a3d73a34c8f?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.turtle,
     options: [
       { id: 'opt-b5-3a', text: 'turtle', subtext: 'អណ្តើក' },
       { id: 'opt-b5-3b', text: 'cat', subtext: 'ឆ្មា' },
@@ -1694,7 +1695,7 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this animal?',
     introductionKh: 'តើនេះជាសត្វអ្វី?',
     audioText: 'crocodile',
-    imageUrl: 'https://images.unsplash.com/photo-1520637736862-4d197d159b3a?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.crocodile,
     options: [
       { id: 'opt-b5-4a', text: 'dolphin', subtext: 'ផ្សោត' },
       { id: 'opt-b5-4b', text: 'crocodile', subtext: 'ក្រពើ' },
@@ -1718,12 +1719,12 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this animal?',
     introductionKh: 'តើនេះជាសត្វអ្វី?',
     audioText: 'dog',
-    imageUrl: 'https://images.unsplash.com/photo-1561037404-61cd46aa615b?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.dog,
     options: [
       { id: 'opt-b5-5a', text: 'dog', subtext: 'ឆ្កែ' },
       { id: 'opt-b5-5b', text: 'dolphin', subtext: 'ផ្សោត' },
       { id: 'opt-b5-5c', text: 'fish', subtext: 'ត្រី' },
-      { id: 'opt-b5-5d', text: 'octopus', subtext: 'មឹកយក្ស' },
+      { id: 'opt-b5-5d', text: 'squid', subtext: 'មឹក' },
     ],
     correctOptionId: 'opt-b5-5a',
     explanationEn: 'This is a dog.',
@@ -1742,7 +1743,7 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this animal?',
     introductionKh: 'តើនេះជាសត្វអ្វី?',
     audioText: 'cat',
-    imageUrl: 'https://images.unsplash.com/photo-1533738363-b7f9aef128ce?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.cat,
     options: [
       { id: 'opt-b5-6a', text: 'crab', subtext: 'ក្តាម' },
       { id: 'opt-b5-6b', text: 'cat', subtext: 'ឆ្មា' },
@@ -1753,7 +1754,7 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     explanationEn: 'This is a cat.',
     explanationKh: 'នេះគឺជាឆ្មា (cat)។',
   },
-  // Q7: Octopus
+  // Q7: Squid
   {
     id: 'q-b5-7',
     level: 'beginner',
@@ -1765,17 +1766,17 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     title: 'What is this animal?',
     introduction: 'What is this animal?',
     introductionKh: 'តើនេះជាសត្វអ្វី?',
-    audioText: 'octopus',
-    imageUrl: 'https://images.unsplash.com/photo-1545671913-b89ac1b4ac10?w=500&auto=format&fit=crop&q=80',
+    audioText: 'squid',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.squid,
     options: [
-      { id: 'opt-b5-7a', text: 'octopus', subtext: 'មឹកយក្ស' },
+      { id: 'opt-b5-7a', text: 'squid', subtext: 'មឹក' },
       { id: 'opt-b5-7b', text: 'cow', subtext: 'គោ' },
       { id: 'opt-b5-7c', text: 'dog', subtext: 'ឆ្កែ' },
       { id: 'opt-b5-7d', text: 'elephant', subtext: 'ដំរី' },
     ],
     correctOptionId: 'opt-b5-7a',
-    explanationEn: 'This is an octopus.',
-    explanationKh: 'នេះគឺជាមឹកយក្ស (octopus)។',
+    explanationEn: 'This is a squid.',
+    explanationKh: 'នេះគឺជាមឹក (squid)។',
   },
   // Q8: Snake
   {
@@ -1790,7 +1791,7 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this animal?',
     introductionKh: 'តើនេះជាសត្វអ្វី?',
     audioText: 'snake',
-    imageUrl: 'https://images.unsplash.com/photo-1531386151447-fd76ad50012f?w=500&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.snake,
     options: [
       { id: 'opt-b5-8a', text: 'cat', subtext: 'ឆ្មា' },
       { id: 'opt-b5-8b', text: 'dog', subtext: 'ឆ្កែ' },
@@ -1814,7 +1815,7 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this animal?',
     introductionKh: 'តើនេះជាសត្វអ្វី?',
     audioText: 'dolphin',
-    imageUrl: 'https://images.unsplash.com/photo-1570481662006-a3a1374699e8?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.dolphin,
     options: [
       { id: 'opt-b5-9a', text: 'cow', subtext: 'គោ' },
       { id: 'opt-b5-9b', text: 'dolphin', subtext: 'ផ្សោត' },
@@ -1838,7 +1839,7 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this animal?',
     introductionKh: 'តើនេះជាសត្វអ្វី?',
     audioText: 'crab',
-    imageUrl: 'https://images.unsplash.com/photo-1550974052-19e4823869ee?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.crab,
     options: [
       { id: 'opt-b5-10a', text: 'crab', subtext: 'ក្តាម' },
       { id: 'opt-b5-10b', text: 'dog', subtext: 'ឆ្កែ' },
@@ -1862,7 +1863,7 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this animal?',
     introductionKh: 'តើនេះជាសត្វអ្វី?',
     audioText: 'cow',
-    imageUrl: 'https://images.unsplash.com/photo-1546445317-29f4545e9d53?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.cow,
     options: [
       { id: 'opt-b5-11a', text: 'cow', subtext: 'គោ' },
       { id: 'opt-b5-11b', text: 'fish', subtext: 'ត្រី' },
@@ -1886,12 +1887,12 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this animal?',
     introductionKh: 'តើនេះជាសត្វអ្វី?',
     audioText: 'elephant',
-    imageUrl: 'https://images.unsplash.com/photo-1557050543-4d5f4e07ef46?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.elephant,
     options: [
       { id: 'opt-b5-12a', text: 'elephant', subtext: 'ដំរី' },
       { id: 'opt-b5-12b', text: 'dolphin', subtext: 'ផ្សោត' },
       { id: 'opt-b5-12c', text: 'crocodile', subtext: 'ក្រពើ' },
-      { id: 'opt-b5-12d', text: 'octopus', subtext: 'មឹកយក្ស' },
+      { id: 'opt-b5-12d', text: 'squid', subtext: 'មឹក' },
     ],
     correctOptionId: 'opt-b5-12a',
     explanationEn: 'This is an elephant.',
@@ -1910,7 +1911,7 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this animal?',
     introductionKh: 'តើនេះជាសត្វអ្វី?',
     audioText: 'turtle',
-    imageUrl: 'https://images.unsplash.com/photo-1437622368342-7a3d73a34c8f?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.turtle,
     options: [
       { id: 'opt-b5-13a', text: 'turtle', subtext: 'អណ្តើក' },
       { id: 'opt-b5-13b', text: 'dog', subtext: 'ឆ្កែ' },
@@ -1934,7 +1935,7 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this animal?',
     introductionKh: 'តើនេះជាសត្វអ្វី?',
     audioText: 'fish',
-    imageUrl: 'https://images.unsplash.com/photo-1520333789090-1afc82db536a?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.fish,
     options: [
       { id: 'opt-b5-14a', text: 'fish', subtext: 'ត្រី' },
       { id: 'opt-b5-14b', text: 'elephant', subtext: 'ដំរី' },
@@ -1958,7 +1959,7 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this animal?',
     introductionKh: 'តើនេះជាសត្វអ្វី?',
     audioText: 'dolphin',
-    imageUrl: 'https://images.unsplash.com/photo-1570481662006-a3a1374699e8?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.dolphin,
     options: [
       { id: 'opt-b5-15a', text: 'dolphin', subtext: 'ផ្សោត' },
       { id: 'opt-b5-15b', text: 'cow', subtext: 'គោ' },
@@ -1982,7 +1983,7 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this animal?',
     introductionKh: 'តើនេះជាសត្វអ្វី?',
     audioText: 'crocodile',
-    imageUrl: 'https://images.unsplash.com/photo-1520637736862-4d197d159b3a?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.crocodile,
     options: [
       { id: 'opt-b5-16a', text: 'crocodile', subtext: 'ក្រពើ' },
       { id: 'opt-b5-16b', text: 'cat', subtext: 'ឆ្មា' },
@@ -2006,7 +2007,7 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this animal?',
     introductionKh: 'តើនេះជាសត្វអ្វី?',
     audioText: 'elephant',
-    imageUrl: 'https://images.unsplash.com/photo-1557050543-4d5f4e07ef46?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.elephant,
     options: [
       { id: 'opt-b5-17a', text: 'elephant', subtext: 'ដំរី' },
       { id: 'opt-b5-17b', text: 'dog', subtext: 'ឆ្កែ' },
@@ -2030,7 +2031,7 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this animal?',
     introductionKh: 'តើនេះជាសត្វអ្វី?',
     audioText: 'dolphin',
-    imageUrl: 'https://images.unsplash.com/photo-1570481662006-a3a1374699e8?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.dolphin,
     options: [
       { id: 'opt-b5-18a', text: 'dolphin', subtext: 'ផ្សោត' },
       { id: 'opt-b5-18b', text: 'dog', subtext: 'ឆ្កែ' },
@@ -2054,12 +2055,12 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this animal?',
     introductionKh: 'តើនេះជាសត្វអ្វី?',
     audioText: 'dog',
-    imageUrl: 'https://images.unsplash.com/photo-1561037404-61cd46aa615b?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.dog,
     options: [
       { id: 'opt-b5-19a', text: 'dog', subtext: 'ឆ្កែ' },
       { id: 'opt-b5-19b', text: 'fish', subtext: 'ត្រី' },
       { id: 'opt-b5-19c', text: 'crocodile', subtext: 'ក្រពើ' },
-      { id: 'opt-b5-19d', text: 'octopus', subtext: 'មឹកយក្ស' },
+      { id: 'opt-b5-19d', text: 'squid', subtext: 'មឹក' },
     ],
     correctOptionId: 'opt-b5-19a',
     explanationEn: 'This is a dog.',
@@ -2078,7 +2079,7 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this animal?',
     introductionKh: 'តើនេះជាសត្វអ្វី?',
     audioText: 'crab',
-    imageUrl: 'https://images.unsplash.com/photo-1550974052-19e4823869ee?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.crab,
     options: [
       { id: 'opt-b5-20a', text: 'crab', subtext: 'ក្តាម' },
       { id: 'opt-b5-20b', text: 'cow', subtext: 'គោ' },
@@ -2102,7 +2103,7 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this reptile?',
     introductionKh: 'តើសត្វល្មូននេះជាសត្វអ្វី?',
     audioText: 'crocodile',
-    imageUrl: 'https://images.unsplash.com/photo-1520637736862-4d197d159b3a?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.crocodile,
     options: [
       { id: 'opt-b5-21a', text: 'crocodile', subtext: 'ក្រពើ' },
       { id: 'opt-b5-21b', text: 'snake', subtext: 'ពស់' },
@@ -2126,7 +2127,7 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this reptile with a protective shell?',
     introductionKh: 'តើសត្វល្មូនដែលមានស្នូកការពារខ្លួននេះជាអ្វី?',
     audioText: 'turtle',
-    imageUrl: 'https://images.unsplash.com/photo-1437622368342-7a3d73a34c8f?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.turtle,
     options: [
       { id: 'opt-b5-22a', text: 'turtle', subtext: 'អណ្តើក' },
       { id: 'opt-b5-22b', text: 'dog', subtext: 'ឆ្កែ' },
@@ -2150,7 +2151,7 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this slithering reptile?',
     introductionKh: 'តើសត្វល្មូនវារលើដីនេះជាសត្វអ្វី?',
     audioText: 'snake',
-    imageUrl: 'https://images.unsplash.com/photo-1531386151447-fd76ad50012f?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.snake,
     options: [
       { id: 'opt-b5-23a', text: 'snake', subtext: 'ពស់' },
       { id: 'opt-b5-23b', text: 'crocodile', subtext: 'ក្រពើ' },
@@ -2174,7 +2175,7 @@ export const BEGINNER_LESSON_5_QUIZ: QuizQuestion[] = [
     introduction: 'What is this intelligent water animal?',
     introductionKh: 'តើសត្វក្នុងទឹកដ៏ឆ្លាតវៃនេះជាសត្វអ្វី?',
     audioText: 'dolphin',
-    imageUrl: 'https://images.unsplash.com/photo-1570481662006-a3a1374699e8?w=600&auto=format&fit=crop&q=80',
+    imageUrl: VERIFIED_ANIMAL_IMAGE_MAP.dolphin,
     options: [
       { id: 'opt-b5-24a', text: 'dolphin', subtext: 'ផ្សោត' },
       { id: 'opt-b5-24b', text: 'elephant', subtext: 'ដំរី' },

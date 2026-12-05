@@ -100,10 +100,14 @@ import {
   AlwaysKhCategoryBox,
   FRUIT_VEG_SUBCATEGORIES,
   FOOD_ROUTINE_SUBCATEGORIES,
+  getTimeSubLessonCards,
   SubCategoryCardsModal,
 } from './AlwaysKhCategoryBox';
 import { TIME_VOCAB_ENGLISH_PHRASES, STRUCTURED_TIME_BY_LESSON_ID } from '../data/timeLessonsAfter08';
 import { STANDARD_PHONETIC_BY_ID } from '../data/phoneticsLessons';
+import { ALPHABET_SOUND_BY_VOCAB_ID } from '../data/alphabetFoundationLesson';
+import { RedCloseCircleButton } from './RedCloseCircleButton';
+import { VERIFIED_ANIMAL_IMAGE_MAP, TENSES_GUIDE_NEW_ICON } from '../utils/verifiedLessonVisuals';
 
 interface LessonViewProps {
   progress: UserProgress;
@@ -223,7 +227,7 @@ export const getDynamicLessonMetadata = (lesson: Lesson, index: number) => {
       ? (cls = 'w-4 h-4') => <TrendingUp className={cls} />
       : lesson.id === 'adv-4'
       ? (cls = 'w-4 h-4') => <Award className={cls} />
-      : lesson.id.includes('-phonetics-')
+      : lesson.id === 'foundation-az-level-1' || lesson.id.includes('-phonetics-')
       ? (cls = 'w-4 h-4') => <Volume2 className={cls} />
       : null;
 
@@ -421,6 +425,15 @@ export const LessonView: React.FC<LessonViewProps> = ({
   // Automatically open Animal Category modal when returning from animal quiz or requested
   useEffect(() => {
     if (initialOpenAnimalModal) {
+      try {
+        const raw = localStorage.getItem('angkor_completed_subtypes_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            setCompletedSubTypeIds(parsed);
+          }
+        }
+      } catch {}
       const animalLesson = LESSONS.find(l => l.id === 'beg-5') || null;
       if (animalLesson) {
         setSelectedLesson(animalLesson);
@@ -455,6 +468,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
   const [fruitVegSelectedCardId, setFruitVegSelectedCardId] = useState<string>('beg-4-fruits');
   const [showFoodRoutineCategoryModal, setShowFoodRoutineCategoryModal] = useState<boolean>(false);
   const [foodRoutineSelectedCardId, setFoodRoutineSelectedCardId] = useState<string>('beg-3-food');
+  const [timeModalSelectedCardId, setTimeModalSelectedCardId] = useState<string>('');
   const [activeTimeSubLessonId, setActiveTimeSubLessonId] = useState<string>('');
 
   // Grouped Sub-Type Modal state (e.g. Telling Time Part 1 -> Part 2 -> Quiz)
@@ -562,7 +576,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
       }
       if (animalSubCategory === 'water') {
         return selectedLesson.vocabulary.filter(v => 
-          ['fish', 'dolphin', 'crab', 'octopus'].includes(v.english.toLowerCase()) ||
+          ['fish', 'dolphin', 'crab', 'squid', 'octopus'].includes(v.english.toLowerCase()) ||
           ['ត្រី', 'ផ្សោត', 'ក្តាម', 'មឹក'].some(k => (v.khmerMeaning || '').includes(k))
         );
       }
@@ -731,6 +745,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
 
       const hasStructuredTime = Boolean(STRUCTURED_TIME_BY_LESSON_ID[lesson.id]);
       if (hasStructuredTime && !defaultSubTypeId) {
+        setTimeModalSelectedCardId(STRUCTURED_TIME_BY_LESSON_ID[lesson.id]?.subLessons[0]?.id || '');
         setPendingGroupedLessonObj(lesson);
         return;
       }
@@ -756,8 +771,26 @@ export const LessonView: React.FC<LessonViewProps> = ({
       setShowExitConfirmation(false);
 
       if (lesson.id === 'beg-5' || lesson.titleEn.toLowerCase().includes('animal')) {
-        if (defaultAnimalGroup) {
-          setAnimalSubCategory(defaultAnimalGroup);
+        try {
+          const raw = localStorage.getItem('angkor_completed_subtypes_v1');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              setCompletedSubTypeIds(parsed);
+            }
+          }
+        } catch {}
+        const inferredGroup: 'land' | 'water' | 'reptiles' | undefined =
+          defaultAnimalGroup ||
+          (defaultSubTypeId === 'beg-5-land'
+            ? 'land'
+            : defaultSubTypeId === 'beg-5-water'
+            ? 'water'
+            : defaultSubTypeId === 'beg-5-reptiles'
+            ? 'reptiles'
+            : undefined);
+        if (inferredGroup) {
+          setAnimalSubCategory(inferredGroup);
           setShowAnimalCategoryModal(false);
         } else {
           setAnimalSubCategory('land');
@@ -1142,14 +1175,11 @@ export const LessonView: React.FC<LessonViewProps> = ({
               </p>
             </div>
           </div>
-          <button
-            type="button"
+          <RedCloseCircleButton
+            size="sm"
             onClick={() => setLessonSuccessToast(null)}
-            className="p-1 rounded-lg hover:bg-white/20 text-white transition-colors cursor-pointer shrink-0"
-            title="Close"
-          >
-            <X className="w-4 h-4" />
-          </button>
+            label={isEn ? 'Close' : 'បិទ'}
+          />
         </div>
       )}
       
@@ -2010,17 +2040,31 @@ export const LessonView: React.FC<LessonViewProps> = ({
               }
             }}
             style={{ borderColor: 'var(--primary)' }}
-            className="w-full cursor-pointer rounded-2xl border-2 bg-white dark:bg-slate-900 p-4 shadow-xs hover:shadow-md active:scale-[0.99] transition-all"
+            className="w-full cursor-pointer rounded-2xl border-2 bg-white dark:bg-slate-900 p-4 shadow-xs hover:shadow-md active:scale-[0.99] transition-all flex items-center justify-between gap-4"
           >
-            <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
-              <span>{isEn ? '12 English Tenses Master Guide' : '12 English Tenses Master Guide (វេយ្យាករណ៍កាលទាំង ១២)'}</span>
-              <span style={{ color: 'var(--primary)' }} aria-hidden="true">→</span>
+            <div className="flex items-center gap-3.5 min-w-0">
+              <span
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border text-xl shadow-2xs"
+                style={{
+                  backgroundColor: 'var(--primary-light)',
+                  borderColor: 'var(--primary-border)',
+                }}
+                aria-hidden="true"
+              >
+                {TENSES_GUIDE_NEW_ICON}
+              </span>
+              <div className="min-w-0">
+                <div className="font-bold text-slate-900 dark:text-white leading-snug">
+                  {isEn ? '12 English Tenses Master Guide' : '12 English Tenses Master Guide (វេយ្យាករណ៍កាលទាំង ១២)'}
+                </div>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  {isEn
+                    ? 'Master all 12 tenses with clear rules and examples.'
+                    : 'សិក្សាកាលទាំង ១២ ជាមួយរូបមន្ត ឧទាហរណ៍ និងលំហាត់អនុវត្ត។'}
+                </p>
+              </div>
             </div>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {isEn
-                ? 'Master all 12 Present, Past & Future tenses with formulas, timelines, and quizzes.'
-                : 'សិក្សាកាលទាំង ១២ (Present, Past & Future) ជាមួយរូបមន្ត ឧទាហរណ៍ និងលំហាត់អនុវត្ត។'}
-            </p>
+            <span className="font-bold text-base shrink-0" style={{ color: 'var(--primary)' }} aria-hidden="true">→</span>
           </div>
         </div>
 
@@ -2039,12 +2083,10 @@ export const LessonView: React.FC<LessonViewProps> = ({
                 <h2 className="text-xl sm:text-2xl font-bold">{selectedTense.tenseNameEn}</h2>
                 {!isEn && <p className="font-khmer text-sm text-blue-200">{selectedTense.tenseNameKh}</p>}
               </div>
-              <button
+              <RedCloseCircleButton
                 onClick={() => setSelectedTense(null)}
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+                label={isEn ? 'Close' : 'បិទ'}
+              />
             </div>
 
             {/* Modal Body */}
@@ -2188,12 +2230,10 @@ export const LessonView: React.FC<LessonViewProps> = ({
                 <h2 className="text-xl sm:text-2xl font-bold mt-1">{selectedGrammar.titleEn}</h2>
                 {!isEn && selectedGrammar.titleKh && <p className="font-khmer text-sm text-purple-200">{selectedGrammar.titleKh}</p>}
               </div>
-              <button
+              <RedCloseCircleButton
                 onClick={() => setSelectedGrammar(null)}
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+                label={isEn ? 'Close' : 'បិទ'}
+              />
             </div>
 
             <div className="p-5 sm:p-6 overflow-y-auto space-y-5">
@@ -2483,10 +2523,11 @@ export const LessonView: React.FC<LessonViewProps> = ({
                     };
                     const isTimeLesson = selectedLesson.id.includes('-time-');
                     const phoneticEntry = STANDARD_PHONETIC_BY_ID[item.id];
+                    const alphabetEntry = ALPHABET_SOUND_BY_VOCAB_ID[item.id];
                     const isNumberItem = isNumberDomain(itemDomainInput);
                     const isAlwaysKhmer = isAlwaysKhmerDomain(itemDomainInput);
                     const displayItemKhmer = isTimeLesson
-                      ? true
+                      ? showKhmerTranslation
                       : shouldDisplayKhmer({
                           isNumberItem,
                           isAlwaysKhmer,
@@ -2543,17 +2584,55 @@ export const LessonView: React.FC<LessonViewProps> = ({
 
                               return (
                                 <div className="space-y-2.5">
-                                  {phoneticEntry ? (
+                                  {alphabetEntry ? (
+                                    <div className="flex flex-wrap items-start gap-2.5 font-sans">
+                                      <AudioControlWithPopover
+                                        playButtonId="btn-lesson-word-speaker"
+                                        toggleButtonId="btn-lesson-speed-toggle"
+                                        speed={speechRate}
+                                        onChangeSpeed={handleChangeSpeechRate}
+                                        voice={voiceType}
+                                        onChangeVoice={handleChangeVoiceType}
+                                        onPlay={({ rate, voice }) => handlePlayAudio(`${alphabetEntry.letter[0]}, ${alphabetEntry.word}`, rate, voice)}
+                                        title={displayItemKhmer ? "Listen to letter and word / ស្តាប់ការបញ្ចេញសំឡេង" : "Listen to letter and word"}
+                                      />
+
+                                      <span className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-950/60 px-3 font-sans text-sm font-semibold text-emerald-900 dark:text-emerald-200">
+                                        <span>{alphabetEntry.letter}</span>
+                                        <span className="text-emerald-400 dark:text-emerald-500 font-normal" aria-hidden="true">=</span>
+                                        <span className="font-khmer text-sm font-semibold text-emerald-900 dark:text-emerald-100">
+                                          {alphabetEntry.khSound}
+                                        </span>
+                                      </span>
+
+                                      <div className="inline-flex flex-col items-start">
+                                        <span className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-amber-200 dark:border-amber-700/60 bg-amber-50/75 dark:bg-amber-950/50 px-3 py-1.5 font-sans text-sm font-semibold text-slate-900 dark:text-amber-100">
+                                          <span aria-hidden="true">{alphabetEntry.icon}</span>
+                                          {displayItemKhmer && alphabetEntry.khMeaning && (
+                                            <>
+                                              <span className="font-khmer rounded-lg bg-amber-100/90 dark:bg-amber-900/60 px-2 py-0.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
+                                                {alphabetEntry.khMeaning}
+                                              </span>
+                                              <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">·</span>
+                                            </>
+                                          )}
+                                          <span className="font-semibold text-slate-900 dark:text-white">{alphabetEntry.word}</span>
+                                        </span>
+                                        <span className="mt-1 pl-1 font-mono text-xs font-medium text-indigo-700 dark:text-indigo-300">
+                                          {alphabetEntry.ipa}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  ) : phoneticEntry ? (
                                     <>
                                       <AlwaysKhCategoryBox
                                         item={{
                                           categoryEn: phoneticEntry.section,
-                                          ipa: phoneticEntry.ipa,
                                           khLabel: phoneticEntry.khSection,
                                         }}
                                       />
 
-                                      <div className="flex flex-wrap items-center gap-2.5">
+                                      <div className="flex flex-wrap items-start gap-2.5">
                                         <AudioControlWithPopover
                                           playButtonId="btn-lesson-word-speaker"
                                           toggleButtonId="btn-lesson-speed-toggle"
@@ -2581,18 +2660,23 @@ export const LessonView: React.FC<LessonViewProps> = ({
                                           )}
                                         </span>
 
-                                        <span className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-amber-200 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/50 px-3 py-1.5 text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100">
-                                          <span aria-hidden="true">{phoneticEntry.icon}</span>
-                                          {displayItemKhmer && phoneticEntry.khMeaning && (
-                                            <>
-                                              <span className="font-khmer rounded-lg bg-amber-100/90 dark:bg-amber-900/60 px-2 py-0.5 text-xs sm:text-sm font-semibold text-amber-900 dark:text-amber-200">
-                                                {phoneticEntry.khMeaning}
-                                              </span>
-                                              <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">·</span>
-                                            </>
-                                          )}
-                                          <span className="font-bold text-slate-900 dark:text-white">{phoneticEntry.word}</span>
-                                        </span>
+                                        <div className="inline-flex flex-col items-start">
+                                          <span className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-amber-200 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/50 px-3 py-1.5 text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100">
+                                            <span aria-hidden="true">{phoneticEntry.icon}</span>
+                                            {displayItemKhmer && phoneticEntry.khMeaning && (
+                                              <>
+                                                <span className="font-khmer rounded-lg bg-amber-100/90 dark:bg-amber-900/60 px-2 py-0.5 text-xs sm:text-sm font-semibold text-amber-900 dark:text-amber-200">
+                                                  {phoneticEntry.khMeaning}
+                                                </span>
+                                                <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">·</span>
+                                              </>
+                                            )}
+                                            <span className="font-bold text-slate-900 dark:text-white">{phoneticEntry.word}</span>
+                                          </span>
+                                          <span className="mt-1 pl-1 font-mono text-xs sm:text-sm font-semibold text-indigo-700 dark:text-indigo-300">
+                                            {phoneticEntry.ipa}
+                                          </span>
+                                        </div>
                                       </div>
                                     </>
                                   ) : (
@@ -2609,7 +2693,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                                           title={isEn ? "Listen to pronunciation" : "Listen to native pronunciation / ស្តាប់ការបញ្ចេញសំឡេង"}
                                         />
 
-                                        <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
+                                        <h2 className="font-sans text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
                                           {cleanDisplayWord}
                                         </h2>
                                       </div>
@@ -2620,7 +2704,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                                           <span aria-hidden="true">—</span>
                                           <span className="font-semibold font-khmer text-amber-800 dark:text-amber-300">ចុងសប្ដាហ៍</span>
                                         </div>
-                                      ) : (timeDayBadge || monthInfo) ? (
+                                      ) : (timeDayBadge || monthInfo) && displayItemKhmer ? (
                                         <div>
                                           <span
                                             className={`mt-1.5 inline-block px-3 py-0.5 rounded-full border text-sm font-semibold font-khmer ${
@@ -2630,7 +2714,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                                             {timeDayBadge?.kh || monthInfo?.kh}
                                           </span>
                                         </div>
-                                      ) : seasonInfo ? (
+                                      ) : seasonInfo && displayItemKhmer ? (
                                         <div>
                                           <span
                                             className={`mt-1.5 inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full border text-sm font-semibold font-khmer ${seasonInfo.badge}`}
@@ -2656,21 +2740,21 @@ export const LessonView: React.FC<LessonViewProps> = ({
                                       ) : typeof numValue === 'number' ? (
                                         <div className="flex items-center gap-2 flex-wrap">
                                           <span
-                                            className={`mt-1 inline-block px-3 py-1 rounded-xl border text-lg font-bold tabular-nums ${
+                                            className={`mt-1 inline-block px-3 py-1 rounded-xl border text-base font-bold tabular-nums ${
                                               NUMBER_BADGE_COLORS[numValue % NUMBER_BADGE_COLORS.length]
                                             }`}
                                           >
                                             {numValue}
                                           </span>
                                           {displayItemKhmer && cleanKhmerText && (
-                                            <span className="mt-1 text-lg sm:text-xl font-bold text-indigo-700 dark:text-indigo-300 font-khmer">
+                                            <span className="mt-1 text-base sm:text-lg font-semibold text-indigo-700 dark:text-indigo-300 font-khmer">
                                               {cleanKhmerText}
                                             </span>
                                           )}
                                         </div>
                                       ) : (
                                         displayItemKhmer && cleanKhmerText ? (
-                                          <div className={isTimeLesson ? 'text-base sm:text-lg font-bold text-indigo-700 dark:text-indigo-300 font-khmer' : 'text-xl sm:text-2xl font-bold text-indigo-700 dark:text-indigo-300 font-khmer'}>
+                                          <div className={isTimeLesson ? 'text-sm sm:text-base font-semibold text-indigo-700 dark:text-indigo-300 font-khmer' : 'text-base sm:text-lg font-semibold text-indigo-700 dark:text-indigo-300 font-khmer'}>
                                             {cleanKhmerText}
                                           </div>
                                         ) : null
@@ -2683,7 +2767,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                                               key={pIdx}
                                               type="button"
                                               onClick={() => handlePlayAudio(phrase.replace(/\s*\([^)]*\)/g, ''), speechRate, voiceType)}
-                                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-sky-200 bg-sky-50/90 hover:bg-sky-100 text-sky-900 text-xs font-semibold transition cursor-pointer"
+                                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-sky-200 bg-sky-50/90 hover:bg-sky-100 text-sky-900 dark:border-sky-700/60 dark:bg-sky-950/60 dark:hover:bg-sky-900/60 dark:text-sky-200 font-sans text-xs font-semibold transition cursor-pointer"
                                               title="Listen to phrase"
                                             >
                                               <span aria-hidden="true">🔊</span>
@@ -2699,7 +2783,15 @@ export const LessonView: React.FC<LessonViewProps> = ({
                             })()}
 
                             {/* 3. Phonetics Guide */}
-                            {phoneticEntry ? (
+                            {alphabetEntry ? (
+                              <div className="space-y-1">
+                                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+                                  Letter <span className="font-bold text-slate-800 dark:text-slate-100">{alphabetEntry.letter}</span> pairs with the basic sound{' '}
+                                  <span className="font-khmer font-semibold text-emerald-700 dark:text-emerald-300">{alphabetEntry.khSound}</span> as in{' '}
+                                  <span className="font-bold text-slate-800 dark:text-slate-100">{alphabetEntry.word}</span>.
+                                </p>
+                              </div>
+                            ) : phoneticEntry ? (
                               <div className="space-y-1.5">
                                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
                                   {phoneticEntry.englishNote}
@@ -2809,6 +2901,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                                 showPhoneticsBanner={false}
                                 appLanguage={progress.appLanguage}
                                 phoneticEntry={phoneticEntry}
+                                alphabetEntry={alphabetEntry}
                                 className="w-full"
                                 containerClassName="w-full aspect-square max-w-[280px] mx-auto rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 my-3 relative group shadow-xs"
                                 imageClassName="w-full h-full aspect-square object-cover rounded-2xl select-none transition-transform duration-300 group-hover:scale-105"
@@ -3374,13 +3467,13 @@ export const LessonView: React.FC<LessonViewProps> = ({
                   id="btn-lesson-nav-back"
                   disabled={activeVocabIndex === 0}
                   onClick={() => setActiveVocabIndex((prev) => Math.max(0, prev - 1))}
-                  className={`px-5 sm:px-6 py-2.5 rounded-xl border text-xs sm:text-sm font-bold font-khmer transition-all flex items-center gap-1.5 ${
+                  className={`px-5 sm:px-6 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${showKhmerTranslation ? 'font-khmer' : 'font-sans'} ${
                     activeVocabIndex === 0
                       ? 'border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/50 text-slate-300 dark:text-slate-600 cursor-not-allowed'
                       : 'btn-accent-back cursor-pointer active:scale-95'
                   }`}
                 >
-                  <span>{isEn ? '‹ Back' : '‹ បកក្រោយ'}</span>
+                  <span>{showKhmerTranslation ? '‹ បកក្រោយ' : '‹ Back'}</span>
                 </button>
 
                 {/* Center clean slide counter indicator */}
@@ -3394,9 +3487,9 @@ export const LessonView: React.FC<LessonViewProps> = ({
                     type="button"
                     id="btn-lesson-nav-next"
                     onClick={() => setActiveVocabIndex((prev) => prev + 1)}
-                    className="btn-accent-next px-6 sm:px-8 py-2.5 rounded-xl text-white font-bold text-xs sm:text-sm font-khmer transition-all cursor-pointer flex items-center gap-1.5 active:scale-95"
+                    className={`btn-accent-next px-6 sm:px-8 py-2.5 rounded-xl text-white font-bold text-xs sm:text-sm transition-all cursor-pointer flex items-center gap-1.5 active:scale-95 ${showKhmerTranslation ? 'font-khmer' : 'font-sans'}`}
                   >
-                    <span>{isEn ? 'Next ›' : 'បន្ទាប់ ›'}</span>
+                    <span>{showKhmerTranslation ? 'បន្ទាប់ ›' : 'Next ›'}</span>
                   </button>
                 ) : (
                   <button
@@ -3416,13 +3509,27 @@ export const LessonView: React.FC<LessonViewProps> = ({
                       const structuredTime = STRUCTURED_TIME_BY_LESSON_ID[finishedLesson.id];
 
                       if (finishedLesson.id === 'beg-5' || finishedLesson.titleEn.toLowerCase().includes('animal')) {
-                        quizTargetId = `beg-5-${animalSubCategory}`;
-                        subCategoryLabel = animalSubCategory === 'land' 
-                          ? (isEn ? '🐾 Land Animals' : '🐾 សត្វលើគោក')
-                          : animalSubCategory === 'water'
-                          ? (isEn ? '🐬 Water Animals' : '🐬 សត្វក្នុងទឹក')
-                          : (isEn ? '🦎 Reptiles' : '🦎 សត្វល្មូន');
-                        onCompleteLesson(finishedLesson.id, finishedLesson.xpReward);
+                        const currentAnimalSubId = `beg-5-${animalSubCategory}`;
+                        markSubTypeCompleted(currentAnimalSubId);
+                        quizTargetId = currentAnimalSubId;
+                        if (animalSubCategory === 'land') {
+                          subCategoryLabel = isEn ? 'Land Animals' : 'សត្វលើគោក';
+                          nextSubTypeId = 'beg-5-water';
+                          nextSubTypeLabel = isEn ? 'Water Animals' : 'សត្វក្នុងទឹក';
+                          if (progress.completedLessonIds.includes('beg-5') || completedSubTypeIds.includes('beg-5-reptiles')) {
+                            onCompleteLesson(finishedLesson.id, finishedLesson.xpReward);
+                          }
+                        } else if (animalSubCategory === 'water') {
+                          subCategoryLabel = isEn ? 'Water Animals' : 'សត្វក្នុងទឹក';
+                          nextSubTypeId = 'beg-5-reptiles';
+                          nextSubTypeLabel = isEn ? 'Reptiles' : 'សត្វល្មូន';
+                          if (progress.completedLessonIds.includes('beg-5') || completedSubTypeIds.includes('beg-5-reptiles')) {
+                            onCompleteLesson(finishedLesson.id, finishedLesson.xpReward);
+                          }
+                        } else {
+                          subCategoryLabel = isEn ? 'Reptiles' : 'សត្វល្មូន';
+                          onCompleteLesson(finishedLesson.id, finishedLesson.xpReward);
+                        }
                       } else if (finishedLesson.id === 'beg-3' && selectedSubTypeFilter) {
                         markSubTypeCompleted(selectedSubTypeFilter);
                         if (selectedSubTypeFilter === 'beg-3-food') {
@@ -3523,292 +3630,384 @@ export const LessonView: React.FC<LessonViewProps> = ({
         </ErrorBoundary>
       )}
 
-      {/* Animal Lesson Sub-Category Selector Modal (Minimalist, Kid-Friendly, Standalone) */}
-      {showAnimalCategoryModal && (
-        <div 
-          className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200"
-          onClick={() => {
-            setShowAnimalCategoryModal(false);
-            setSelectedLevelForModal('beginner');
-          }}
-        >
+      {/* Animal Lesson Sub-Category Selector Modal (Sequential Unlock + Verified Storybook Illustrations) */}
+      {showAnimalCategoryModal && (() => {
+        const lessonDone = progress.completedLessonIds.includes('beg-5');
+        const landDone = lessonDone || completedSubTypeIds.includes('beg-5-land');
+        const waterUnlocked = landDone;
+        const waterDone = lessonDone || completedSubTypeIds.includes('beg-5-water');
+        const reptilesUnlocked = waterDone;
+        const reptilesDone = lessonDone || completedSubTypeIds.includes('beg-5-reptiles');
+
+        return (
           <div 
-            className="w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-200 my-auto max-h-[90vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200"
+            onClick={() => {
+              setShowAnimalCategoryModal(false);
+              setSelectedLevelForModal('beginner');
+            }}
           >
-            {/* Modal Header */}
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold border border-emerald-200 dark:border-emerald-800">
-                    {isEn ? 'Beginner • Unit 05' : 'កម្រិតដំបូង • មេរៀនទី ០៥'}
+            <div 
+              className={`w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 animate-in zoom-in-95 duration-200 my-auto max-h-[90vh] overflow-y-auto ${
+                isEn ? 'font-sans' : 'font-khmer'
+              }`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold border border-emerald-200 dark:border-emerald-800">
+                      {isEn ? 'Beginner • Unit 05' : 'កម្រិតដំបូង • មេរៀនទី ០៥'}
+                    </span>
+                    <span className="text-xs text-slate-400 font-medium">{isEn ? 'Animals & Habitats' : 'សត្វ និងទីជម្រក'}</span>
+                  </div>
+                  <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
+                    {isEn ? 'Select Animal Category to Start' : 'ជ្រើសរើសប្រភេទសត្វដើម្បីចាប់ផ្តើម'}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {isEn 
+                      ? 'Complete each category in order (Land → Water → Reptiles) to unlock the next stage:' 
+                      : 'សូមរៀនបញ្ចប់តាមលំដាប់ (លើគោក → ក្នុងទឹក → ល្មូន) ដើម្បីដោះសោផ្នែកបន្ទាប់៖'}
+                  </p>
+                </div>
+                <RedCloseCircleButton
+                  onClick={() => {
+                    setShowAnimalCategoryModal(false);
+                    setSelectedLevelForModal('beginner');
+                  }}
+                  label={isEn ? 'Close' : 'បិទ'}
+                />
+              </div>
+
+              {/* Category Selection Tabs */}
+              <div className="grid grid-cols-3 gap-2 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-2xl">
+                <button
+                  type="button"
+                  onClick={() => setAnimalSubCategory('land')}
+                  className={`py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex flex-col items-center justify-center cursor-pointer ${
+                    animalSubCategory === 'land'
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60'
+                  }`}
+                >
+                  <span className="flex items-center gap-1 font-bold">
+                    {landDone ? '✓ ' : ''}1. Land Animals
                   </span>
-                  <span className="text-xs text-slate-400 font-medium">🐾 {isEn ? 'Animals & Habitats' : 'សត្វ និងទីជម្រក'}</span>
-                </div>
-                <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
-                  {isEn ? 'Select Animal Category to Start' : 'ជ្រើសរើសប្រភេទសត្វដើម្បីចាប់ផ្តើម'}
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  {isEn 
-                    ? 'Choose an animal group to start targeted vocabulary and quizzes:' 
-                    : 'សូមជ្រើសរើសប្រភេទសត្វខាងក្រោម ដើម្បីរៀនពាក្យគន្លឹះ និងធ្វើ Quiz ជាក់លាក់៖'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAnimalCategoryModal(false);
-                  setSelectedLevelForModal('beginner');
-                }}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-                title={isEn ? 'Close' : 'បិទ'}
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Category Selection Tabs */}
-            <div className="grid grid-cols-3 gap-2 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-2xl">
-              <button
-                type="button"
-                onClick={() => setAnimalSubCategory('land')}
-                className={`py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex flex-col items-center justify-center cursor-pointer ${
-                  animalSubCategory === 'land'
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60'
-                }`}
-              >
-                <span className="flex items-center gap-1 font-bold">🐾 Land Animals</span>
-                {!isEn && <span className="text-[10px] opacity-75 font-khmer font-normal">សត្វលើគោក</span>}
-              </button>
-              <button
-                type="button"
-                onClick={() => setAnimalSubCategory('water')}
-                className={`py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex flex-col items-center justify-center cursor-pointer ${
-                  animalSubCategory === 'water'
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60'
-                }`}
-              >
-                <span className="flex items-center gap-1 font-bold">🐬 Water Animals</span>
-                {!isEn && <span className="text-[10px] opacity-75 font-khmer font-normal">សត្វក្នុងទឹក</span>}
-              </button>
-              <button
-                type="button"
-                onClick={() => setAnimalSubCategory('reptiles')}
-                className={`py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex flex-col items-center justify-center cursor-pointer ${
-                  animalSubCategory === 'reptiles'
-                    ? 'bg-amber-600 text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60'
-                }`}
-              >
-                <span className="flex items-center gap-1 font-bold">🦎 Reptiles</span>
-                {!isEn && <span className="text-[10px] opacity-75 font-khmer font-normal">សត្វល្មូន</span>}
-              </button>
-            </div>
-
-            {/* 3 Modern Minimalist Clean Category Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-              {/* Land Animals Card */}
-              <div 
-                className={`group rounded-2xl p-4 border transition-all flex flex-col justify-between space-y-3 cursor-pointer ${
-                  animalSubCategory === 'land'
-                    ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 ring-2 ring-emerald-500/30 shadow-sm'
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700'
-                }`}
-                onClick={() => setAnimalSubCategory('land')}
-              >
-                <div className="w-full aspect-square max-w-[190px] mx-auto rounded-3xl p-3 flex flex-col items-center justify-between relative overflow-hidden bg-gradient-to-br from-emerald-100/80 via-teal-50 to-emerald-200/50 dark:from-emerald-950/60 dark:via-emerald-900/30 dark:to-teal-950/50 border border-emerald-200/80 dark:border-emerald-800/80 shadow-inner group-hover:scale-[1.02] transition-transform">
-                  <div className="w-15 h-15 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-emerald-500 via-teal-600 to-green-600 text-white flex items-center justify-center text-3xl shadow-md ring-4 ring-emerald-100/90 dark:ring-emerald-900/60 shrink-0">
-                    🐾
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5 w-full">
-                    <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-white/95 dark:bg-slate-800/95 border border-emerald-200/80 dark:border-emerald-800/60 shadow-2xs">
-                      <span className="text-base select-none">🐶</span>
-                      <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200">Dog</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-white/95 dark:bg-slate-800/95 border border-emerald-200/80 dark:border-emerald-800/60 shadow-2xs">
-                      <span className="text-base select-none">🐱</span>
-                      <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200">Cat</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-white/95 dark:bg-slate-800/95 border border-emerald-200/80 dark:border-emerald-800/60 shadow-2xs">
-                      <span className="text-base select-none">🐮</span>
-                      <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200">Cow</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-white/95 dark:bg-slate-800/95 border border-emerald-200/80 dark:border-emerald-800/60 shadow-2xs">
-                      <span className="text-base select-none">🐘</span>
-                      <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200">Elephant</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Action buttons */}
-                <div className="flex flex-col gap-1.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      const animalLesson = LESSONS.find(l => l.id === 'beg-5') || null;
-                      if (animalLesson) setSelectedLesson(animalLesson);
-                      setAnimalSubCategory('land');
-                      setActiveVocabIndex(0);
-                      setShowAnimalCategoryModal(false);
-                    }}
-                    className="w-full py-2 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer font-khmer"
-                  >
-                    <BookOpen className="w-3.5 h-3.5" />
-                    <span>{isEn ? 'Study Land Animals' : 'ចូលរៀន (Study)'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setAnimalSubCategory('land');
-                      setShowAnimalCategoryModal(false);
-                      setSelectedLesson(null);
-                      onStartQuizForLesson('beg-5-land');
-                    }}
-                    className="w-full py-1.5 px-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer font-khmer"
-                  >
-                    <HelpCircle className="w-3.5 h-3.5" />
-                    <span>{isEn ? 'Take Land Quiz' : 'ធ្វើ Quiz (Quiz)'}</span>
-                  </button>
-                </div>
+                  {!isEn && <span className="text-[10px] opacity-80 font-khmer font-normal">សត្វលើគោក</span>}
+                </button>
+                <button
+                  type="button"
+                  disabled={!waterUnlocked}
+                  onClick={() => {
+                    if (waterUnlocked) setAnimalSubCategory('water');
+                  }}
+                  className={`py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex flex-col items-center justify-center ${
+                    !waterUnlocked
+                      ? 'opacity-60 cursor-not-allowed text-slate-400 dark:text-slate-500'
+                      : animalSubCategory === 'water'
+                      ? 'bg-blue-600 text-white shadow-xs cursor-pointer'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60 cursor-pointer'
+                  }`}
+                >
+                  <span className="flex items-center gap-1 font-bold">
+                    {!waterUnlocked ? '🔒 ' : waterDone ? '✓ ' : ''}2. Water Animals
+                  </span>
+                  {!isEn && <span className="text-[10px] opacity-80 font-khmer font-normal">សត្វក្នុងទឹក</span>}
+                </button>
+                <button
+                  type="button"
+                  disabled={!reptilesUnlocked}
+                  onClick={() => {
+                    if (reptilesUnlocked) setAnimalSubCategory('reptiles');
+                  }}
+                  className={`py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex flex-col items-center justify-center ${
+                    !reptilesUnlocked
+                      ? 'opacity-60 cursor-not-allowed text-slate-400 dark:text-slate-500'
+                      : animalSubCategory === 'reptiles'
+                      ? 'bg-amber-600 text-white shadow-xs cursor-pointer'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60 cursor-pointer'
+                  }`}
+                >
+                  <span className="flex items-center gap-1 font-bold">
+                    {!reptilesUnlocked ? '🔒 ' : reptilesDone ? '✓ ' : ''}3. Reptiles
+                  </span>
+                  {!isEn && <span className="text-[10px] opacity-80 font-khmer font-normal">សត្វល្មូន</span>}
+                </button>
               </div>
 
-              {/* Water Animals Card */}
-              <div 
-                className={`group rounded-2xl p-4 border transition-all flex flex-col justify-between space-y-3 cursor-pointer ${
-                  animalSubCategory === 'water'
-                    ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/30 ring-2 ring-blue-500/30 shadow-sm'
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700'
-                }`}
-                onClick={() => setAnimalSubCategory('water')}
-              >
-                <div className="w-full aspect-square max-w-[190px] mx-auto rounded-3xl p-3 flex flex-col items-center justify-between relative overflow-hidden bg-gradient-to-br from-sky-100/80 via-blue-50 to-cyan-200/50 dark:from-sky-950/60 dark:via-blue-900/30 dark:to-cyan-950/50 border border-blue-200/80 dark:border-blue-800/80 shadow-inner group-hover:scale-[1.02] transition-transform">
-                  <div className="w-15 h-15 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-600 text-white flex items-center justify-center text-3xl shadow-md ring-4 ring-blue-100/90 dark:ring-blue-900/60 shrink-0">
-                    🐬
+              {/* 3 Sequential Categorized Storybook Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                {/* 1. Land Animals Card */}
+                <div 
+                  className={`group rounded-2xl p-4 border transition-all flex flex-col justify-between space-y-3 cursor-pointer ${
+                    animalSubCategory === 'land'
+                      ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 ring-2 ring-emerald-500/30 shadow-sm'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700'
+                  }`}
+                  onClick={() => setAnimalSubCategory('land')}
+                >
+                  <div className="w-full aspect-square max-w-[200px] mx-auto rounded-3xl p-3 flex flex-col items-center justify-between relative overflow-hidden bg-gradient-to-br from-emerald-100/80 via-teal-50 to-emerald-200/50 dark:from-emerald-950/60 dark:via-emerald-900/30 dark:to-teal-950/50 border border-emerald-200/80 dark:border-emerald-800/80 shadow-inner group-hover:scale-[1.02] transition-transform">
+                    {landDone && (
+                      <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-emerald-600 text-white px-2 py-0.5 text-[10px] font-bold shadow-2xs z-10">
+                        <span>✓</span>
+                        <span>{isEn ? 'Done' : 'រួចរាល់'}</span>
+                      </span>
+                    )}
+                    <div className="w-15 h-15 sm:w-16 sm:h-16 rounded-full overflow-hidden shadow-md ring-4 ring-emerald-100/90 dark:ring-emerald-900/60 shrink-0 bg-white dark:bg-slate-800">
+                      <img
+                        src={VERIFIED_ANIMAL_IMAGE_MAP.elephant}
+                        alt="Land Animals"
+                        className="w-full h-full object-cover select-none"
+                        referrerPolicy="no-referrer"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5 w-full">
+                      {[
+                        { key: 'dog', label: 'Dog' },
+                        { key: 'cat', label: 'Cat' },
+                        { key: 'cow', label: 'Cow' },
+                        { key: 'elephant', label: 'Elephant' },
+                      ].map((item) => (
+                        <div key={item.key} className="flex items-center gap-1.5 px-1.5 py-1 rounded-xl bg-white/95 dark:bg-slate-800/95 border border-emerald-200/80 dark:border-emerald-800/60 shadow-2xs">
+                          <img
+                            src={VERIFIED_ANIMAL_IMAGE_MAP[item.key]}
+                            alt={item.label}
+                            className="w-5 h-5 rounded-md object-cover shrink-0 select-none"
+                            referrerPolicy="no-referrer"
+                          />
+                          <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate">{item.label}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-1.5 w-full">
-                    <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-white/95 dark:bg-slate-800/95 border border-blue-200/80 dark:border-blue-800/60 shadow-2xs">
-                      <span className="text-base select-none">🐟</span>
-                      <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200">Fish</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-white/95 dark:bg-slate-800/95 border border-blue-200/80 dark:border-blue-800/60 shadow-2xs">
-                      <span className="text-base select-none">🐬</span>
-                      <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200">Dolphin</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-white/95 dark:bg-slate-800/95 border border-blue-200/80 dark:border-blue-800/60 shadow-2xs">
-                      <span className="text-base select-none">🦀</span>
-                      <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200">Crab</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-white/95 dark:bg-slate-800/95 border border-blue-200/80 dark:border-blue-800/60 shadow-2xs">
-                      <span className="text-base select-none">🐙</span>
-                      <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200">Octopus</span>
-                    </div>
+
+                  <div className="flex flex-col gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const animalLesson = LESSONS.find(l => l.id === 'beg-5') || null;
+                        if (animalLesson) setSelectedLesson(animalLesson);
+                        setAnimalSubCategory('land');
+                        setActiveVocabIndex(0);
+                        setShowAnimalCategoryModal(false);
+                      }}
+                      className="w-full py-2 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>{isEn ? 'Study Land Animals' : 'ចូលរៀនសត្វលើគោក'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setAnimalSubCategory('land');
+                        setShowAnimalCategoryModal(false);
+                        setSelectedLesson(null);
+                        onStartQuizForLesson('beg-5-land');
+                      }}
+                      className="w-full py-1.5 px-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <HelpCircle className="w-3.5 h-3.5" />
+                      <span>{isEn ? 'Take Land Quiz' : 'ធ្វើតេស្តសត្វលើគោក'}</span>
+                    </button>
                   </div>
                 </div>
 
-                {/* Action buttons */}
-                <div className="flex flex-col gap-1.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      const animalLesson = LESSONS.find(l => l.id === 'beg-5') || null;
-                      if (animalLesson) setSelectedLesson(animalLesson);
-                      setAnimalSubCategory('water');
-                      setActiveVocabIndex(0);
-                      setShowAnimalCategoryModal(false);
-                    }}
-                    className="w-full py-2 px-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer font-khmer"
-                  >
-                    <BookOpen className="w-3.5 h-3.5" />
-                    <span>{isEn ? 'Study Water Animals' : 'ចូលរៀន (Study)'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setAnimalSubCategory('water');
-                      setShowAnimalCategoryModal(false);
-                      setSelectedLesson(null);
-                      onStartQuizForLesson('beg-5-water');
-                    }}
-                    className="w-full py-1.5 px-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-800 font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer font-khmer"
-                  >
-                    <HelpCircle className="w-3.5 h-3.5" />
-                    <span>{isEn ? 'Take Water Quiz' : 'ធ្វើ Quiz (Quiz)'}</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Reptiles Card */}
-              <div 
-                className={`group rounded-2xl p-4 border transition-all flex flex-col justify-between space-y-3 cursor-pointer ${
-                  animalSubCategory === 'reptiles'
-                    ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-950/30 ring-2 ring-amber-500/30 shadow-sm'
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700'
-                }`}
-                onClick={() => setAnimalSubCategory('reptiles')}
-              >
-                <div className="w-full aspect-square max-w-[190px] mx-auto rounded-3xl p-3 flex flex-col items-center justify-between relative overflow-hidden bg-gradient-to-br from-amber-100/80 via-lime-50 to-emerald-200/50 dark:from-amber-950/60 dark:via-lime-900/30 dark:to-emerald-950/50 border border-amber-200/80 dark:border-amber-800/80 shadow-inner group-hover:scale-[1.02] transition-transform">
-                  <div className="w-15 h-15 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-amber-500 via-lime-600 to-emerald-600 text-white flex items-center justify-center text-3xl shadow-md ring-4 ring-amber-100/90 dark:ring-amber-900/60 shrink-0">
-                    🦎
-                  </div>
-                  <div className="grid grid-cols-3 gap-1.5 w-full">
-                    <div className="flex flex-col items-center justify-center gap-0.5 px-1 py-1 rounded-xl bg-white/95 dark:bg-slate-800/95 border border-amber-200/80 dark:border-amber-800/60 shadow-2xs text-center">
-                      <span className="text-base select-none">🐍</span>
-                      <span className="text-[10px] sm:text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate">Snake</span>
+                {/* 2. Water Animals Card */}
+                <div 
+                  className={`group rounded-2xl p-4 border transition-all flex flex-col justify-between space-y-3 ${
+                    !waterUnlocked
+                      ? 'opacity-75 border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 cursor-not-allowed'
+                      : animalSubCategory === 'water'
+                      ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/30 ring-2 ring-blue-500/30 shadow-sm cursor-pointer'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer'
+                  }`}
+                  onClick={() => {
+                    if (waterUnlocked) setAnimalSubCategory('water');
+                  }}
+                >
+                  <div className={`w-full aspect-square max-w-[200px] mx-auto rounded-3xl p-3 flex flex-col items-center justify-between relative overflow-hidden bg-gradient-to-br from-sky-100/80 via-blue-50 to-cyan-200/50 dark:from-sky-950/60 dark:via-blue-900/30 dark:to-cyan-950/50 border border-blue-200/80 dark:border-blue-800/80 shadow-inner transition-transform ${waterUnlocked ? 'group-hover:scale-[1.02]' : ''}`}>
+                    {!waterUnlocked ? (
+                      <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300 shadow-2xs z-10">
+                        <Lock className="w-3 h-3" />
+                        <span>{isEn ? 'Locked' : 'ជាប់សោ'}</span>
+                      </span>
+                    ) : waterDone ? (
+                      <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-blue-600 text-white px-2 py-0.5 text-[10px] font-bold shadow-2xs z-10">
+                        <span>✓</span>
+                        <span>{isEn ? 'Done' : 'រួចរាល់'}</span>
+                      </span>
+                    ) : null}
+                    <div className="w-15 h-15 sm:w-16 sm:h-16 rounded-full overflow-hidden shadow-md ring-4 ring-blue-100/90 dark:ring-blue-900/60 shrink-0 bg-white dark:bg-slate-800">
+                      <img
+                        src={VERIFIED_ANIMAL_IMAGE_MAP.dolphin}
+                        alt="Water Animals"
+                        className="w-full h-full object-cover select-none"
+                        referrerPolicy="no-referrer"
+                      />
                     </div>
-                    <div className="flex flex-col items-center justify-center gap-0.5 px-1 py-1 rounded-xl bg-white/95 dark:bg-slate-800/95 border border-amber-200/80 dark:border-amber-800/60 shadow-2xs text-center">
-                      <span className="text-base select-none">🐊</span>
-                      <span className="text-[10px] sm:text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate">Croc</span>
-                    </div>
-                    <div className="flex flex-col items-center justify-center gap-0.5 px-1 py-1 rounded-xl bg-white/95 dark:bg-slate-800/95 border border-amber-200/80 dark:border-amber-800/60 shadow-2xs text-center">
-                      <span className="text-base select-none">🐢</span>
-                      <span className="text-[10px] sm:text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate">Turtle</span>
+                    <div className="grid grid-cols-2 gap-1.5 w-full">
+                      {[
+                        { key: 'fish', label: 'Fish' },
+                        { key: 'dolphin', label: 'Dolphin' },
+                        { key: 'crab', label: 'Crab' },
+                        { key: 'squid', label: 'Squid' },
+                      ].map((item) => (
+                        <div key={item.key} className="flex items-center gap-1.5 px-1.5 py-1 rounded-xl bg-white/95 dark:bg-slate-800/95 border border-blue-200/80 dark:border-blue-800/60 shadow-2xs">
+                          <img
+                            src={VERIFIED_ANIMAL_IMAGE_MAP[item.key]}
+                            alt={item.label}
+                            className="w-5 h-5 rounded-md object-cover shrink-0 select-none"
+                            referrerPolicy="no-referrer"
+                          />
+                          <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate">{item.label}</span>
+                        </div>
+                      ))}
                     </div>
                   </div>
+
+                  <div className="flex flex-col gap-1.5 pt-1">
+                    {!waterUnlocked ? (
+                      <div className="w-full py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 font-semibold text-xs flex items-center justify-center gap-1.5 text-center">
+                        <Lock className="w-3.5 h-3.5 shrink-0" />
+                        <span>{isEn ? 'Complete Land Animals to unlock' : 'បញ្ចប់សត្វលើគោកដើម្បីដោះសោ'}</span>
+                      </div>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const animalLesson = LESSONS.find(l => l.id === 'beg-5') || null;
+                            if (animalLesson) setSelectedLesson(animalLesson);
+                            setAnimalSubCategory('water');
+                            setActiveVocabIndex(0);
+                            setShowAnimalCategoryModal(false);
+                          }}
+                          className="w-full py-2 px-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <BookOpen className="w-3.5 h-3.5" />
+                          <span>{isEn ? 'Study Water Animals' : 'ចូលរៀនសត្វក្នុងទឹក'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setAnimalSubCategory('water');
+                            setShowAnimalCategoryModal(false);
+                            setSelectedLesson(null);
+                            onStartQuizForLesson('beg-5-water');
+                          }}
+                          className="w-full py-1.5 px-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-800 font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <HelpCircle className="w-3.5 h-3.5" />
+                          <span>{isEn ? 'Take Water Quiz' : 'ធ្វើតេស្តសត្វក្នុងទឹក'}</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
 
-                {/* Action buttons */}
-                <div className="flex flex-col gap-1.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      const animalLesson = LESSONS.find(l => l.id === 'beg-5') || null;
-                      if (animalLesson) setSelectedLesson(animalLesson);
-                      setAnimalSubCategory('reptiles');
-                      setActiveVocabIndex(0);
-                      setShowAnimalCategoryModal(false);
-                    }}
-                    className="w-full py-2 px-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer font-khmer"
-                  >
-                    <BookOpen className="w-3.5 h-3.5" />
-                    <span>{isEn ? 'Study Reptiles' : 'ចូលរៀន (Study)'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setAnimalSubCategory('reptiles');
-                      setShowAnimalCategoryModal(false);
-                      setSelectedLesson(null);
-                      onStartQuizForLesson('beg-5-reptiles');
-                    }}
-                    className="w-full py-1.5 px-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800 font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer font-khmer"
-                  >
-                    <HelpCircle className="w-3.5 h-3.5" />
-                    <span>{isEn ? 'Take Reptiles Quiz' : 'ធ្វើ Quiz (Quiz)'}</span>
-                  </button>
+                {/* 3. Reptiles Card */}
+                <div 
+                  className={`group rounded-2xl p-4 border transition-all flex flex-col justify-between space-y-3 ${
+                    !reptilesUnlocked
+                      ? 'opacity-75 border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 cursor-not-allowed'
+                      : animalSubCategory === 'reptiles'
+                      ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-950/30 ring-2 ring-amber-500/30 shadow-sm cursor-pointer'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer'
+                  }`}
+                  onClick={() => {
+                    if (reptilesUnlocked) setAnimalSubCategory('reptiles');
+                  }}
+                >
+                  <div className={`w-full aspect-square max-w-[200px] mx-auto rounded-3xl p-3 flex flex-col items-center justify-between relative overflow-hidden bg-gradient-to-br from-amber-100/80 via-lime-50 to-emerald-200/50 dark:from-amber-950/60 dark:via-lime-900/30 dark:to-emerald-950/50 border border-amber-200/80 dark:border-amber-800/80 shadow-inner transition-transform ${reptilesUnlocked ? 'group-hover:scale-[1.02]' : ''}`}>
+                    {!reptilesUnlocked ? (
+                      <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300 shadow-2xs z-10">
+                        <Lock className="w-3 h-3" />
+                        <span>{isEn ? 'Locked' : 'ជាប់សោ'}</span>
+                      </span>
+                    ) : reptilesDone ? (
+                      <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-amber-600 text-white px-2 py-0.5 text-[10px] font-bold shadow-2xs z-10">
+                        <span>✓</span>
+                        <span>{isEn ? 'Done' : 'រួចរាល់'}</span>
+                      </span>
+                    ) : null}
+                    <div className="w-15 h-15 sm:w-16 sm:h-16 rounded-full overflow-hidden shadow-md ring-4 ring-amber-100/90 dark:ring-amber-900/60 shrink-0 bg-white dark:bg-slate-800">
+                      <img
+                        src={VERIFIED_ANIMAL_IMAGE_MAP.turtle}
+                        alt="Reptiles"
+                        className="w-full h-full object-cover select-none"
+                        referrerPolicy="no-referrer"
+                      />
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5 w-full">
+                      {[
+                        { key: 'snake', label: 'Snake' },
+                        { key: 'crocodile', label: 'Croc' },
+                        { key: 'turtle', label: 'Turtle' },
+                      ].map((item) => (
+                        <div key={item.key} className="flex flex-col items-center justify-center gap-0.5 px-1 py-1 rounded-xl bg-white/95 dark:bg-slate-800/95 border border-amber-200/80 dark:border-amber-800/60 shadow-2xs text-center">
+                          <img
+                            src={VERIFIED_ANIMAL_IMAGE_MAP[item.key]}
+                            alt={item.label}
+                            className="w-6 h-6 rounded-md object-cover shrink-0 select-none"
+                            referrerPolicy="no-referrer"
+                          />
+                          <span className="text-[10px] sm:text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate w-full">{item.label}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5 pt-1">
+                    {!reptilesUnlocked ? (
+                      <div className="w-full py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 font-semibold text-xs flex items-center justify-center gap-1.5 text-center">
+                        <Lock className="w-3.5 h-3.5 shrink-0" />
+                        <span>{isEn ? 'Complete Water Animals to unlock' : 'បញ្ចប់សត្វក្នុងទឹកដើម្បីដោះសោ'}</span>
+                      </div>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const animalLesson = LESSONS.find(l => l.id === 'beg-5') || null;
+                            if (animalLesson) setSelectedLesson(animalLesson);
+                            setAnimalSubCategory('reptiles');
+                            setActiveVocabIndex(0);
+                            setShowAnimalCategoryModal(false);
+                          }}
+                          className="w-full py-2 px-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <BookOpen className="w-3.5 h-3.5" />
+                          <span>{isEn ? 'Study Reptiles' : 'ចូលរៀនសត្វល្មូន'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setAnimalSubCategory('reptiles');
+                            setShowAnimalCategoryModal(false);
+                            setSelectedLesson(null);
+                            onStartQuizForLesson('beg-5-reptiles');
+                          }}
+                          className="w-full py-1.5 px-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800 font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <HelpCircle className="w-3.5 h-3.5" />
+                          <span>{isEn ? 'Take Reptiles Quiz' : 'ធ្វើតេស្តសត្វល្មូន'}</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Level Lessons & Quiz Selection Modal (Requirement 4) */}
       {selectedLevelForModal && (
@@ -4015,36 +4214,96 @@ export const LessonView: React.FC<LessonViewProps> = ({
         />
       )}
 
-      {/* Same-Type Grouped Sub-Type Selection Modal (Telling Time Part 1 -> Part 2 -> Quiz) */}
-      {pendingGroupedLessonObj && buildGroupedLessonConfig(pendingGroupedLessonObj) && (
-        <div
-          className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200"
-          onClick={() => setPendingGroupedLessonObj(null)}
-        >
+      {/* Visual Sub-Category Cards Modal: Telling Time (Beginner / Intermediate / Advanced) */}
+      {pendingGroupedLessonObj && STRUCTURED_TIME_BY_LESSON_ID[pendingGroupedLessonObj.id] && (() => {
+        const target = pendingGroupedLessonObj;
+        const structured = STRUCTURED_TIME_BY_LESSON_ID[target.id];
+        const part1Id = structured.subLessons[0]?.id || '';
+        const part1Done =
+          progress.completedLessonIds.includes(target.id) ||
+          completedSubTypeIds.includes(part1Id);
+        const timeCards = getTimeSubLessonCards(target.id, part1Done);
+        const levelLabelEn =
+          target.level === 'beginner'
+            ? 'Beginner'
+            : target.level === 'intermediate'
+            ? 'Intermediate'
+            : 'Advanced';
+        const levelLabelKh =
+          target.level === 'beginner'
+            ? 'កម្រិតដំបូង'
+            : target.level === 'intermediate'
+            ? 'កម្រិតមធ្យម'
+            : 'កម្រិតខ្ពស់';
+        const paddedUnit = String(target.order).padStart(2, '0');
+
+        return (
+          <SubCategoryCardsModal
+            badgeText={
+              isEn
+                ? `${levelLabelEn} • Unit ${paddedUnit}`
+                : `${levelLabelKh} • មេរៀនទី ${toKhmerNumber(paddedUnit)}`
+            }
+            topicTag={isEn ? '🕒 Telling Time in English' : '🕒 ការប្រាប់ម៉ោងជាភាសាអង់គ្លេស'}
+            headingEn="Select Telling Time Section"
+            headingKh="ជ្រើសរើសផ្នែកមេរៀនប្រាប់ម៉ោង"
+            subtitleEn="Complete Part 1 first to unlock Part 2, or practice with the quiz:"
+            subtitleKh="បញ្ចប់ផ្នែកទី ១ ជាមុនសិនដើម្បីដោះសោផ្នែកទី ២ ឬធ្វើតេស្ត (Quiz)៖"
+            items={timeCards}
+            selectedId={timeModalSelectedCardId || part1Id}
+            onSelectCard={(id) => setTimeModalSelectedCardId(id)}
+            onStudy={(subId) => {
+              setPendingGroupedLessonObj(null);
+              handleOpenLesson(target, undefined, subId);
+            }}
+            onTakeQuiz={(quizTargetId) => {
+              setPendingGroupedLessonObj(null);
+              setSelectedLesson(null);
+              onStartQuizForLesson(quizTargetId);
+            }}
+            onClose={() => {
+              setPendingGroupedLessonObj(null);
+              if (!selectedLesson) {
+                setSelectedLevelForModal(target.level);
+              }
+            }}
+            isEn={isEn}
+          />
+        );
+      })()}
+
+      {/* Fallback Same-Type Grouped Sub-Type Selection Modal for any other grouped lesson */}
+      {pendingGroupedLessonObj &&
+        !STRUCTURED_TIME_BY_LESSON_ID[pendingGroupedLessonObj.id] &&
+        buildGroupedLessonConfig(pendingGroupedLessonObj) && (
           <div
-            className="w-full max-w-lg animate-in zoom-in-95 duration-200"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200"
+            onClick={() => setPendingGroupedLessonObj(null)}
           >
-            <SameTypeLessonModal
-              lesson={buildGroupedLessonConfig(pendingGroupedLessonObj)!}
-              isStudent={!canBypassLock}
-              showKhmer={showKhmerTranslation}
-              onSelectSubType={(subTypeId) => {
-                const target = pendingGroupedLessonObj;
-                setPendingGroupedLessonObj(null);
-                handleOpenLesson(target, undefined, subTypeId);
-              }}
-              onStartQuiz={() => {
-                const target = pendingGroupedLessonObj;
-                setPendingGroupedLessonObj(null);
-                setSelectedLesson(null);
-                onStartQuizForLesson(target.id);
-              }}
-              onClose={() => setPendingGroupedLessonObj(null)}
-            />
+            <div
+              className="w-full max-w-lg animate-in zoom-in-95 duration-200"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <SameTypeLessonModal
+                lesson={buildGroupedLessonConfig(pendingGroupedLessonObj)!}
+                isStudent={!canBypassLock}
+                showKhmer={!isEn}
+                onSelectSubType={(subTypeId) => {
+                  const target = pendingGroupedLessonObj;
+                  setPendingGroupedLessonObj(null);
+                  handleOpenLesson(target, undefined, subTypeId);
+                }}
+                onStartQuiz={() => {
+                  const target = pendingGroupedLessonObj;
+                  setPendingGroupedLessonObj(null);
+                  setSelectedLesson(null);
+                  onStartQuizForLesson(target.id);
+                }}
+                onClose={() => setPendingGroupedLessonObj(null)}
+              />
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
       <GrammarLessonPlayer
         isOpen={isGrammarPlayerOpen}

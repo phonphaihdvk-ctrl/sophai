@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { 
-  X, 
   HelpCircle, 
   CheckCircle2, 
   Clock, 
@@ -21,12 +20,14 @@ import {
   CloudSun,
   Award,
   TrendingUp,
-  Volume2
+  Volume2,
+  Type
 } from 'lucide-react';
 import { DifficultyLevel, Lesson, UserProgress } from '../types';
 import { LESSONS } from '../data/curriculum';
 import { calculateLevelProgress, isLevelUnlocked, isUnrestrictedAdminOrDev, getLessonLockStatus } from '../utils/progression';
 import { HandWaveSvg, ClockSvg, UtensilsSvg, FruitLeafSvg } from './LessonView';
+import { RedCloseCircleButton } from './RedCloseCircleButton';
 import { 
   loadLevelCardCustomizations, 
   getThemeById, 
@@ -184,36 +185,67 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
   const filteredModalLessons = lessons.filter((l) => modalCategoryFilter === 'all' || l.category === modalCategoryFilter);
 
   const LESSON_EN_DESCRIPTIONS: Record<string, string> = {
-    'beg-phonetics-01': 'Master English vowel (/ɪ/, /iː/, /ʌ/, /ɑː/, /ɔː/) and diphthong (/eɪ/, /aɪ/, /ɔɪ/, /əʊ/) IPA sounds with clear pronunciation notes and audio.',
-    'beg-1': 'Master essential daily greetings, self-introductions, and polite everyday expressions.',
-    'beg-2': 'Build practical vocabulary for common household items, room objects, and personal belongings.',
-    'beg-3': 'Learn dining etiquette, ordering food and drinks, plus the Daily Routine & Time sub-lesson.',
-    'beg-4': 'Learn fresh fruits, vegetables, native pronunciation, and healthy eating dialogues.',
-    'beg-5': 'Learn land animals, water animals, and reptiles with their habitats and native pronunciation.',
-    'beg-6': 'Learn numbers 0 to 40 sequentially without skipping, plus -teen vs -ty stress and hyphens (21–39).',
-    'beg-7': 'Master all 7 days of the week (Monday–Sunday) sequentially, plus today, tomorrow, yesterday, and "on".',
-    'beg-time-09': 'Master exact hours (7–11 o\'clock), AM/PM, half past ("Half past seven / Seven thirty"), and oh-minutes ("Eight oh five") across two clean sub-lesson tabs.',
-    'int-phonetics-01': 'Master essential English consonants (/p/, /tʃ/, /dʒ/, /θ/, /ð/) including voiced vs voiceless "th" pairs.',
-    'int-1': 'Navigate international airports, boarding gates, customs, and travel logistics.',
-    'int-2': 'Communicate professionally at work, participate in meetings, and discuss projects.',
-    'int-3': 'Master Passive Voice (be + V3) and formal WH-questions for public media and reports.',
-    'int-4': 'Use Second Conditional (If + Past Simple, would + V1) for hypotheticals and problem solving.',
-    'int-5': 'Master numbers 41 to 100 across every ten, -ty stress, spelling rules, and real-life prices.',
-    'int-6': 'Learn all 12 months sequentially (January–December) without skipping, plus "in" vs "on" exact dates.',
-    'int-7': 'Master 12 global and Cambodian seasons with "in" prepositions — pure seasons without sequence words.',
-    'int-8': 'Master sequence connectors (First, Next, Then, Finally) for clear step-by-step order.',
-    'int-time-09': 'Master "quarter past", "quarter to", "past/to" expressions, and 12h ↔ 24h airport timetables across two clean sub-lesson tabs.',
-    'adv-phonetics-01': 'Master silent letters ("castle"), syllabic endings /n̩/ and /l̩/ ("button", "apple"), and IPA primary word stress (/ˈ/).',
-    'adv-1': 'Master high-level commercial negotiations, formal agreements, and deal-closing.',
-    'adv-2': 'Deliver executive presentations and interpret complex business data reports.',
-    'adv-3': 'Advance from 100 to 100,000+ and 1,000,000, financial Riel/USD data, spoken years, and singular rules.',
-    'adv-4': 'Master ordinal numbers (1st, 2nd, 3rd, 10th, 20th...), 11th–13th exceptions, and formal usage.',
-    'adv-time-09': 'Master HH:MM:SS seconds ("Seven oh-five and nine seconds AM"), official 24-hour speech, and Cambodia ICT (UTC+7) across two clean sub-lesson tabs.',
+    'foundation-az-level-1': 'English letters A–Z and basic letter sounds.',
+    'beg-phonetics-01': 'Core English vowel and diphthong sounds.',
+    'beg-1': 'Daily greetings and simple introductions.',
+    'beg-2': 'Common household and everyday objects.',
+    'beg-3': 'Ordering food, dining, and daily routines.',
+    'beg-4': 'Common fruits and vegetables vocabulary.',
+    'beg-5': 'Land animals, water animals, and reptiles.',
+    'beg-6': 'Counting numbers 0 to 40 and pronunciation.',
+    'beg-7': 'Days of the week and everyday time words.',
+    'beg-time-09': 'Telling exact hours, AM/PM, and half past.',
+    'int-phonetics-01': 'Key English consonant sounds and pairs.',
+    'int-1': 'Airport check-in, boarding, and travel.',
+    'int-2': 'Workplace communication and team meetings.',
+    'int-3': 'Passive voice and formal news questions.',
+    'int-4': 'Second conditional for hypothetical ideas.',
+    'int-5': 'Numbers 41 to 100 and everyday prices.',
+    'int-6': 'Months of the year and date prepositions.',
+    'int-7': 'Global and Cambodian seasons vocabulary.',
+    'int-8': 'Sequence words for step-by-step order.',
+    'int-time-09': 'Quarter past/to and 12h/24h timetables.',
+    'adv-phonetics-01': 'Silent letters, word endings, and stress.',
+    'adv-1': 'Business negotiations and formal agreements.',
+    'adv-2': 'Executive presentations and data reports.',
+    'adv-3': 'Large numbers, years, and financial figures.',
+    'adv-4': 'Ordinal numbers and formal rankings.',
+    'adv-time-09': 'Exact seconds, 24-hour speech, and UTC+7.',
+  };
+
+  const LESSON_KH_DESCRIPTIONS: Record<string, string> = {
+    'foundation-az-level-1': 'អក្សរ A–Z និងសំឡេងមូលដ្ឋាន។',
+    'beg-phonetics-01': 'សំឡេងស្រៈ និងស្រៈផ្សំអង់គ្លេស។',
+    'beg-1': 'ការស្វាគមន៍ និងការណែនាំខ្លួនប្រចាំថ្ងៃ។',
+    'beg-2': 'វត្ថុប្រើប្រាស់ទូទៅក្នុងផ្ទះ និងប្រចាំថ្ងៃ។',
+    'beg-3': 'ការកុម្ម៉ង់អាហារ និងទម្លាប់ប្រចាំថ្ងៃ។',
+    'beg-4': 'វាក្យសព្ទផ្លែឈើ និងបន្លែទូទៅ។',
+    'beg-5': 'សត្វលើគោក សត្វក្នុងទឹក និងសត្វល្មូន។',
+    'beg-6': 'ការរាប់លេខ ០ ដល់ ៤០ និងការបញ្ចេញសំឡេង។',
+    'beg-7': 'ថ្ងៃទាំង ៧ ក្នុងសប្ដាហ៍ និងពាក្យពេលវេលា។',
+    'beg-time-09': 'ការប្រាប់ម៉ោងគត់ AM/PM និងម៉ោងកន្លះ។',
+    'int-phonetics-01': 'សំឡេងព្យញ្ជនៈអង់គ្លេសសំខាន់ៗ។',
+    'int-1': 'ការធ្វើដំណើរ និងការឆ្លងកាត់ព្រលានយន្តហោះ។',
+    'int-2': 'ការប្រាស្រ័យទាក់ទង និងកិច្ចប្រជុំការងារ។',
+    'int-3': 'ទម្រង់ Passive Voice និងសំណួរផ្លូវការ។',
+    'int-4': 'Second Conditional សម្រាប់ស្ថានភាពសន្មត។',
+    'int-5': 'ចំនួនលេខ ៤១ ដល់ ១០០ និងតម្លៃទំនិញ។',
+    'int-6': 'ខែទាំង ១២ ក្នុងឆ្នាំ និងធ្នាក់ពេលវេលា។',
+    'int-7': 'វាក្យសព្ទរដូវកាលសកល និងកម្ពុជា។',
+    'int-8': 'ពាក្យភ្ជាប់បង្ហាញលំដាប់ហេតុការណ៍។',
+    'int-time-09': 'Quarter past/to និងកាលវិភាគ ១២/២៤ ម៉ោង។',
+    'adv-phonetics-01': 'អក្សរស្ងៀម ព្យាង្គចុង និងការសង្កត់សំឡេង។',
+    'adv-1': 'ការចរចាពាណិជ្ជកម្ម និងកិច្ចព្រមព្រៀងផ្លូវការ។',
+    'adv-2': 'ការធ្វើបទបង្ហាញ និងរបាយការណ៍ទិន្នន័យ។',
+    'adv-3': 'ចំនួនលេខធំ ឆ្នាំ និងតួលេខហិរញ្ញវត្ថុ។',
+    'adv-4': 'លេខរៀងផ្លូវការ និងការប្រើប្រាស់។',
+    'adv-time-09': 'វិនាទី ការអាន ២៤ ម៉ោង និងម៉ោង ICT (UTC+7)។',
   };
 
   const getLessonCefrFocusText = (lessonItem: Lesson): string | null => {
     const mapEn: Record<string, string> = {
-      'beg-phonetics-01': 'CEFR A1 · IPA Vowels (ɪ, iː, ʌ, ɑː, ɔː) & Diphthongs (eɪ, aɪ, ɔɪ, əʊ)',
+      'foundation-az-level-1': 'CEFR A1 · Complete A–Z Letters & Khmer Sound Guide',
+      'beg-phonetics-01': 'CEFR A1 · IPA Vowels & Diphthongs',
       'beg-1': 'CEFR A1 · Verb "To Be" & Subject Pronouns',
       'beg-2': 'CEFR A1–A2 · Present Simple vs. Present Continuous',
       'beg-3': 'CEFR A1 · Articles (a / an / the) & Daily Routine Sub-Lesson',
@@ -240,6 +272,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
       'adv-time-09': 'CEFR C1 · HH:MM:SS Seconds, Official 24h Speech & UTC+7',
     };
     const mapKh: Record<string, string> = {
+      'foundation-az-level-1': 'CEFR A1 · អក្សរអង់គ្លេស A–Z និងសំឡេងមូលដ្ឋានជាភាសាខ្មែរ',
       'beg-phonetics-01': 'CEFR A1 · ស្រៈ (Vowels) និងស្រៈផ្សំ (Diphthongs)',
       'beg-1': 'CEFR A1 · កិរិយាសព្ទ "To Be" និងសព្វនាមប្រធាន',
       'beg-2': 'CEFR A1–A2 · Present Simple និង Present Continuous',
@@ -379,13 +412,10 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
               </div>
             </div>
 
-            <button
+            <RedCloseCircleButton
               onClick={onClose}
-              className="p-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white transition cursor-pointer shrink-0"
-              title={isEn ? 'Close' : 'បិទ (Close)'}
-            >
-              <X className="w-5 h-5" />
-            </button>
+              label={isEn ? 'Close' : 'បិទ (Close)'}
+            />
           </div>
 
           {/* Progress Bar inside Header */}
@@ -412,13 +442,11 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
               <Sparkles className="w-4 h-4 shrink-0 text-slate-950" />
               <span>{studyFirstToast}</span>
             </div>
-            <button 
-              type="button"
-              onClick={() => setStudyFirstToast(null)} 
-              className="p-1 rounded-md hover:bg-black/10 transition cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+            <RedCloseCircleButton
+              size="sm"
+              onClick={() => setStudyFirstToast(null)}
+              label={isEn ? 'Close' : 'បិទ'}
+            />
           </div>
         )}
 
@@ -438,8 +466,8 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
           </span>
         </div>
 
-        {/* Category Filter: Mobile Dropdown Select (< md) - Soft Pastel Gradient & Glowing Border */}
-        <div ref={modalMobileCategoryRef} className="block md:hidden px-4 py-2.5 bg-gradient-to-r from-indigo-50/70 via-purple-50/50 to-pink-50/70 dark:from-slate-900 dark:via-slate-850 dark:to-slate-900 border-b border-indigo-100/90 dark:border-slate-800 font-khmer shrink-0 relative z-30 shadow-xs">
+        {/* Category Filter: Mobile Dropdown Select (< md) - Soft Theme-Harmonious Trigger (No White Glare) */}
+        <div ref={modalMobileCategoryRef} className={`block md:hidden px-4 py-2.5 bg-slate-50/90 dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 shrink-0 relative z-30 ${isEn ? 'font-sans' : 'font-khmer'}`}>
           <button
             type="button"
             id="modal-mobile-lesson-category-trigger"
@@ -447,11 +475,15 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
             aria-haspopup="listbox"
             aria-expanded={isModalMobileCategoryOpen}
             onClick={() => setIsModalMobileCategoryOpen((prev) => !prev)}
-            className="w-full px-4 py-3 bg-gradient-to-r from-indigo-50 via-purple-50 to-pink-50 dark:from-slate-800 dark:to-slate-800 border-2 border-indigo-200 dark:border-indigo-700/60 font-semibold text-indigo-900 dark:text-indigo-200 rounded-2xl shadow-sm ring-2 ring-indigo-200/50 dark:ring-indigo-700/30 flex items-center justify-between transition-all cursor-pointer select-none active:scale-[0.99]"
+            className={`w-full px-4 py-3 rounded-2xl border font-semibold text-sm flex items-center justify-between transition-colors cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/40 ${
+              isModalMobileCategoryOpen
+                ? 'border-indigo-300 dark:border-indigo-400/50 bg-indigo-50/70 dark:bg-slate-800/95 text-slate-900 dark:text-slate-100'
+                : 'border-slate-200/90 dark:border-slate-700/75 bg-slate-100/80 hover:bg-slate-200/60 dark:bg-slate-800/75 dark:hover:bg-slate-800/95 text-slate-800 dark:text-slate-100'
+            }`}
           >
             <div className="flex items-center gap-2.5 truncate">
               <span className="text-base shrink-0">{activeModalCategoryObj.emoji}</span>
-              <span className="font-bold text-indigo-950 dark:text-indigo-100 truncate">
+              <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
                 {isEn ? activeModalCategoryObj.label : `${activeModalCategoryObj.labelKh} (${activeModalCategoryObj.label})`}
               </span>
             </div>
@@ -459,16 +491,16 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
               <span className={`text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full border shadow-2xs ${activeModalCategoryObj.pastelBadge}`}>
                 {activeModalCategoryObj.count}
               </span>
-              <ChevronDown className={`w-4 h-4 text-indigo-500 dark:text-indigo-400 transition-transform duration-200 ${isModalMobileCategoryOpen ? 'rotate-180 text-indigo-600 dark:text-indigo-300' : ''}`} />
+              <ChevronDown className={`w-4 h-4 text-slate-500 dark:text-slate-400 transition-transform duration-200 ${isModalMobileCategoryOpen ? 'rotate-180 text-indigo-600 dark:text-indigo-300' : ''}`} />
             </div>
           </button>
 
-          {/* Clean Light Popover Menu (Eliminates mobile black overlay completely) */}
+          {/* Soft Theme-Harmonious Popover Menu */}
           {isModalMobileCategoryOpen && (
             <div 
               id="modal-mobile-lesson-category-menu"
               role="listbox"
-              className="absolute left-4 right-4 top-full mt-1.5 z-50 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg p-1.5 space-y-1 overflow-hidden"
+              className="absolute left-4 right-4 top-full mt-1.5 z-50 bg-slate-50 dark:bg-slate-900/95 text-slate-800 dark:text-slate-100 border border-slate-200/90 dark:border-slate-700/80 rounded-2xl shadow-lg p-1.5 space-y-1 overflow-hidden"
             >
               {modalCategoryTabs.map((tab) => {
                 const isSelected = modalCategoryFilter === tab.id;
@@ -482,21 +514,23 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
                       setModalCategoryFilter(tab.id);
                       setIsModalMobileCategoryOpen(false);
                     }}
-                    className={`w-full px-3.5 py-2.5 rounded-xl text-left transition-all duration-150 flex items-center justify-between cursor-pointer select-none ${
+                    className={`w-full px-3.5 py-2.5 rounded-xl text-left transition-colors duration-150 flex items-center justify-between cursor-pointer select-none ${
                       isSelected 
-                        ? `${tab.pastelActive} shadow-2xs font-bold ring-1 ring-inset ring-slate-300 dark:ring-slate-600` 
-                        : `hover:bg-slate-50 dark:hover:bg-slate-700/60 ${tab.pastelHover} text-slate-700 dark:text-slate-200 font-medium`
+                        ? `${tab.pastelActive} shadow-2xs font-bold ring-1 ring-inset ring-slate-300/80 dark:ring-slate-600/80` 
+                        : `hover:bg-slate-200/60 dark:hover:bg-slate-800/80 ${tab.pastelHover} text-slate-700 dark:text-slate-200 font-medium`
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
                       <span className="text-base shrink-0">{tab.emoji}</span>
                       <div className="flex flex-col text-left">
-                        <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                        <span className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100">
                           {tab.label}
                         </span>
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400 font-khmer">
-                          {tab.labelKh}
-                        </span>
+                        {!isEn && (
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400 font-khmer">
+                            {tab.labelKh}
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -505,7 +539,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
                         {tab.count}
                       </span>
                       {isSelected && (
-                        <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 stroke-[3]" />
+                        <Check className="w-3.5 h-3.5 text-slate-700 dark:text-slate-200 stroke-[3]" />
                       )}
                     </div>
                   </button>
@@ -515,8 +549,8 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
           )}
         </div>
 
-        {/* Category Filter: Desktop Tabs (>= md) */}
-        <div className="hidden md:flex px-4 sm:px-6 py-2 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 items-center gap-2 overflow-x-auto scrollbar-none font-khmer shrink-0">
+        {/* Category Filter: Desktop Tabs (>= md) - Soft Theme-Harmonious Bar */}
+        <div className={`hidden md:flex px-4 sm:px-6 py-2.5 bg-slate-50/90 dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 items-center gap-2 overflow-x-auto scrollbar-none shrink-0 ${isEn ? 'font-sans' : 'font-khmer'}`}>
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0">
             {isEn ? 'Category:' : 'ប្រភេទ៖'}
           </span>
@@ -528,20 +562,16 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
                 type="button"
                 id={`btn-modal-category-${tab.id}`}
                 onClick={() => setModalCategoryFilter(tab.id)}
-                className={`group px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 flex items-center gap-1.5 shrink-0 cursor-pointer select-none active:scale-[0.98] ${
+                className={`group px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors duration-200 flex items-center gap-1.5 shrink-0 cursor-pointer select-none ${
                   isActive
-                    ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-xs ring-2 ring-indigo-400/40'
-                    : `bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/80 ${tab.pastelHover} text-slate-700 dark:text-slate-200 border border-slate-200/90 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600`
+                    ? 'bg-indigo-50/90 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-indigo-300/80 dark:border-indigo-400/50 shadow-2xs'
+                    : `bg-slate-100/80 hover:bg-slate-200/60 dark:bg-slate-800/60 dark:hover:bg-slate-800 ${tab.pastelHover} text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700/80 hover:border-slate-300 dark:hover:border-slate-600`
                 }`}
               >
                 <span className="text-sm shrink-0">{tab.emoji}</span>
                 <span className="whitespace-nowrap">{isEn ? tab.label : `${tab.labelKh} (${tab.label})`}</span>
                 <span
-                  className={`text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full transition-colors border ${
-                    isActive
-                      ? 'bg-white text-indigo-700 border-white/60 shadow-2xs'
-                      : tab.pastelBadge
-                  }`}
+                  className={`text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full transition-colors border ${tab.pastelBadge}`}
                 >
                   {tab.count}
                 </span>
@@ -634,6 +664,8 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
                 iconNode = <Award className={`w-4 h-4 ${textAccent}`} />;
               } else if (lesson.id.includes('-time-')) {
                 iconNode = <Clock className={`w-4 h-4 ${textAccent}`} />;
+              } else if (lesson.id === 'foundation-az-level-1') {
+                iconNode = <Type className={`w-4 h-4 ${textAccent}`} />;
               } else if (lesson.id.includes('-phonetics-')) {
                 iconNode = <Volume2 className={`w-4 h-4 ${textAccent}`} />;
               }
@@ -676,6 +708,8 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
                             <Award className="w-6 h-6 text-white drop-shadow-xs" />
                           ) : lesson.id.includes('-time-') ? (
                             <Clock className="w-6 h-6 text-white drop-shadow-xs" />
+                          ) : lesson.id === 'foundation-az-level-1' ? (
+                            <Type className="w-6 h-6 text-white drop-shadow-xs" />
                           ) : lesson.id.includes('-phonetics-') ? (
                             <Volume2 className="w-6 h-6 text-white drop-shadow-xs" />
                           ) : level === 'beginner' ? (
@@ -739,8 +773,10 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
                           </p>
                         )}
 
-                        <p className="text-xs text-slate-500 dark:text-slate-300 line-clamp-2 font-khmer-lesson">
-                          {isEn ? (LESSON_EN_DESCRIPTIONS[lesson.id] || lesson.descriptionEn || lesson.titleEn) : lesson.descriptionKh}
+                        <p className={`text-xs text-slate-500 dark:text-slate-300 line-clamp-1 ${isEn ? 'font-sans' : 'font-khmer-lesson'}`}>
+                          {isEn
+                            ? (LESSON_EN_DESCRIPTIONS[lesson.id] || lesson.descriptionEn || lesson.titleEn)
+                            : (LESSON_KH_DESCRIPTIONS[lesson.id] || lesson.descriptionKh)}
                         </p>
                         {getLessonCefrFocusText(lesson) && (
                           <p className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 tabular-nums">

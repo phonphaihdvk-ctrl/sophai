@@ -936,6 +936,15 @@ export const QuizArena: React.FC<QuizArenaProps> = ({
     setIsQuizActive(false);
 
     if (accuracy >= passThreshold) {
+      if (initialLessonId?.startsWith('beg-5-')) {
+        try {
+          const raw = localStorage.getItem('angkor_completed_subtypes_v1');
+          const list: string[] = raw ? JSON.parse(raw) : [];
+          if (!list.includes(initialLessonId)) {
+            localStorage.setItem('angkor_completed_subtypes_v1', JSON.stringify([...list, initialLessonId]));
+          }
+        } catch {}
+      }
       playFanfareSound();
       confetti({
         particleCount: 100,
@@ -1305,7 +1314,7 @@ export const QuizArena: React.FC<QuizArenaProps> = ({
                             </span>
                             <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold uppercase bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200 tabular-nums">
                               {lesson.level === 'beginner'
-                                ? (['beg-phonetics-01', 'beg-1', 'beg-3', 'beg-4'].includes(lesson.id) ? 'A1' : 'A2')
+                                ? (['foundation-az-level-1', 'beg-phonetics-01', 'beg-1', 'beg-3', 'beg-4'].includes(lesson.id) ? 'A1' : 'A2')
                                 : lesson.level === 'intermediate'
                                 ? (['int-3', 'int-4', 'int-7', 'int-8', 'int-time-09'].includes(lesson.id) ? 'B2' : 'B1')
                                 : 'C1'}
@@ -1986,8 +1995,8 @@ export const QuizArena: React.FC<QuizArenaProps> = ({
                       onPlay={({ rate, voice }) => handleToggleAudio('instruction', instructionEn, rate, voice)}
                       title={
                         playingAudioId === 'instruction'
-                          ? 'Stop instruction / បញ្ឈប់'
-                          : isEnglishMode ? "Listen to instruction" : "Listen to instruction / ស្តាប់ការណែនាំ"
+                          ? (isEnglishMode ? 'Stop instruction' : 'បញ្ឈប់')
+                          : isEnglishMode ? "Listen to instruction" : "ស្តាប់ការណែនាំ"
                       }
                     />
                   </div>
@@ -2104,8 +2113,8 @@ export const QuizArena: React.FC<QuizArenaProps> = ({
                       onPlay={({ rate, voice }) => handleToggleAudio('reading-passage', currentQuestion.readingPassage!.textEn, rate, voice)}
                       title={
                         playingAudioId === 'reading-passage'
-                          ? 'Stop audio playback / បញ្ឈប់'
-                          : isEnglishMode ? `Listen to story passage (${audioSpeed}x)` : `Listen to story passage / ស្តាប់អត្ថបទ (${audioSpeed}x)`
+                          ? (isEnglishMode ? 'Stop audio playback' : 'បញ្ឈប់')
+                          : isEnglishMode ? `Listen to story passage (${audioSpeed}x)` : `ស្តាប់អត្ថបទ (${audioSpeed}x)`
                       }
                     />
                   </div>
@@ -2129,89 +2138,55 @@ export const QuizArena: React.FC<QuizArenaProps> = ({
 
               {/* 4. Universal 2-Column Split Layout (Desktop & Tablet/Mobile) */}
               {(() => {
+                const isVisualIdentifyQuestion = Boolean(
+                  currentQuestion.type === 'visual-identify' ||
+                  currentQuestion.promptEn.toLowerCase().includes('what is this') ||
+                  (currentQuestion.promptKh &&
+                    (currentQuestion.promptKh.includes('តើនេះជារូបអ្វី') ||
+                      currentQuestion.promptKh.includes('តើនេះជាសត្វអ្វី')))
+                );
+
                 const isFruitOrVeg =
-                  currentQuestion.lessonId === 'beg-4' ||
-                  Boolean(resolveFruitAndVegIllustration(currentQuestion)) ||
-                  Boolean(
-                    currentQuestion.imageUrl &&
-                    (currentQuestion.imageUrl.includes('fruit_') ||
-                     currentQuestion.promptEn.toLowerCase().includes('what is this') ||
-                     currentQuestion.promptKh.includes('តើនេះជារូបអ្វី'))
-                  ) ||
-                  currentQuestion.options.some(o =>
-                    ['mango', 'coconut', 'dragon fruit', 'dragonfruit', 'apple', 'banana', 'orange', 'carrot', 'tomato', 'cabbage', 'broccoli'].includes(o.text.toLowerCase())
-                  );
+                  isVisualIdentifyQuestion &&
+                  (currentQuestion.lessonId === 'beg-4' ||
+                    Boolean(resolveFruitAndVegIllustration(currentQuestion)) ||
+                    Boolean(currentQuestion.imageUrl && currentQuestion.imageUrl.includes('fruit_')) ||
+                    currentQuestion.options.some(o =>
+                      ['mango', 'coconut', 'dragon fruit', 'dragonfruit', 'apple', 'banana', 'orange', 'carrot', 'tomato', 'cabbage', 'broccoli'].includes(o.text.toLowerCase())
+                    ));
 
                 const isAnimal =
-                  currentQuestion.lessonId === 'beg-5' ||
-                  Boolean(resolveAnimalIllustration(currentQuestion)) ||
-                  Boolean(
-                    currentQuestion.imageUrl &&
-                    (currentQuestion.imageUrl.includes('dog') ||
-                     currentQuestion.imageUrl.includes('cat') ||
-                     currentQuestion.imageUrl.includes('cow') ||
-                     currentQuestion.imageUrl.includes('elephant') ||
-                     currentQuestion.imageUrl.includes('fish') ||
-                     currentQuestion.imageUrl.includes('dolphin') ||
-                     currentQuestion.imageUrl.includes('crab') ||
-                     currentQuestion.imageUrl.includes('octopus') ||
-                     currentQuestion.imageUrl.includes('snake') ||
-                     currentQuestion.imageUrl.includes('crocodile') ||
-                     currentQuestion.imageUrl.includes('turtle'))
-                  ) ||
-                  currentQuestion.options.some(o =>
-                    ['dog', 'cat', 'cow', 'elephant', 'fish', 'dolphin', 'crab', 'octopus', 'snake', 'crocodile', 'turtle'].includes(o.text.toLowerCase())
-                  );
+                  isVisualIdentifyQuestion &&
+                  (currentQuestion.lessonId === 'beg-5' ||
+                    Boolean(resolveAnimalIllustration(currentQuestion)) ||
+                    currentQuestion.options.some(o =>
+                      ['dog', 'cat', 'cow', 'elephant', 'fish', 'dolphin', 'crab', 'octopus', 'snake', 'crocodile', 'turtle'].includes(o.text.toLowerCase())
+                    ));
 
-                const isVisualCountdownActive =
-                  currentQuestion.type === 'visual-identify' ||
-                  isFruitOrVeg ||
-                  isAnimal ||
-                  currentQuestion.promptEn.toLowerCase().includes('what is this') ||
-                  Boolean(currentQuestion.promptKh && (currentQuestion.promptKh.includes('តើនេះជារូបអ្វី') || currentQuestion.promptKh.includes('តើនេះជាសត្វអ្វី')));
+                const isVisualCountdownActive = isVisualIdentifyQuestion;
 
                 const resolveVisualImage = (q: QuizQuestion): string => {
-                  // Custom uploaded graphics or clean 1:1 unsplash photos take priority
-                  if (q.imageUrl && q.imageUrl.trim() && !q.imageUrl.includes('greeting_vector')) {
-                    return q.imageUrl;
-                  }
+                  if (!isVisualIdentifyQuestion) return '';
 
+                  // Always resolve verified Studio Ghibli animal & isolated fruit/veg assets first
                   const animal = resolveAnimalIllustration(q);
                   if (animal) return animal;
 
                   const fruitVeg = resolveFruitAndVegIllustration(q);
                   if (fruitVeg) return fruitVeg;
 
-                  const correctOpt = q.options.find(o => o.id === q.correctOptionId);
-                  const correctText = ((correctOpt?.text || '') + ' ' + (correctOpt?.subtext || '')).toLowerCase();
-                  const prompt = (q.promptEn + ' ' + (q.promptKh || '') + ' ' + (q.audioText || '')).toLowerCase();
-                  const text = prompt + ' ' + correctText;
+                  // Only use explicit q.imageUrl if it is verified (never legacy Unsplash or unrelated greeting vectors)
+                  if (
+                    q.imageUrl &&
+                    q.imageUrl.trim() &&
+                    !q.imageUrl.includes('unsplash.com') &&
+                    !q.imageUrl.includes('greeting_vector')
+                  ) {
+                    return q.imageUrl;
+                  }
 
-                  if (text.includes('turtle') || text.includes('អណ្តើក')) return ANIMAL_IMAGE_MAP.turtle;
-                  if (text.includes('crocodile') || text.includes('ក្រពើ')) return ANIMAL_IMAGE_MAP.crocodile;
-                  if (text.includes('snake') || text.includes('ពស់')) return ANIMAL_IMAGE_MAP.snake;
-                  if (text.includes('octopus') || text.includes('មឹក')) return ANIMAL_IMAGE_MAP.octopus;
-                  if (text.includes('crab') || text.includes('ក្តាម')) return ANIMAL_IMAGE_MAP.crab;
-                  if (text.includes('dolphin') || text.includes('ផ្សោត')) return ANIMAL_IMAGE_MAP.dolphin;
-                  if (text.includes('fish') || text.includes('ត្រី')) return ANIMAL_IMAGE_MAP.fish;
-                  if (text.includes('elephant') || text.includes('ដំរី')) return ANIMAL_IMAGE_MAP.elephant;
-                  if (text.includes('cow') || text.includes('គោ')) return ANIMAL_IMAGE_MAP.cow;
-                  if (text.includes('cat') || text.includes('ឆ្មា')) return ANIMAL_IMAGE_MAP.cat;
-                  if (text.includes('dog') || text.includes('ឆ្កែ')) return ANIMAL_IMAGE_MAP.dog;
-
-                  if (text.includes('coconut') || text.includes('ដូង')) return imgFruitCoconut;
-                  if (text.includes('dragon fruit') || text.includes('dragonfruit') || text.includes('ស្រកានាគ')) return imgFruitDragonFruit;
-                  if (text.includes('mango') || text.includes('ស្វាយ')) return imgFruitMango;
-                  if (text.includes('apple') || text.includes('ប៉ោម')) return imgFruitApple;
-                  if (text.includes('banana') || text.includes('ចេក')) return imgFruitBanana;
-                  if (text.includes('orange') || text.includes('ក្រូច')) return imgFruitOrange;
-                  if (text.includes('carrot') || text.includes('ការ៉ុត')) return imgFruitCarrot;
-                  if (text.includes('tomato') || text.includes('ប៉េងប៉ោះ')) return imgFruitTomato;
-                  if (text.includes('cabbage') || text.includes('ស្ពៃក្តោប')) return imgFruitCabbage;
-                  if (text.includes('broccoli') || text.includes('ផ្កាខាត់ណាខៀវ')) return imgFruitBroccoli;
-
-                  if (isAnimal) return ANIMAL_IMAGE_MAP.fish;
-                  return isFruitOrVeg ? imgFruitCoconut : '';
+                  // Strict topic match: return empty string when no exact verified visual matches
+                  return '';
                 };
 
                 const isChoosePictureQuestion = Boolean(
@@ -2239,29 +2214,30 @@ export const QuizArena: React.FC<QuizArenaProps> = ({
                   if (!shouldRenderOptionThumbnails) {
                     return undefined;
                   }
-                  if (option.imageUrl) return option.imageUrl;
+                  if (option.imageUrl && !option.imageUrl.includes('unsplash.com')) return option.imageUrl;
                   const text = ((option.text || '') + ' ' + (option.subtext || '')).toLowerCase();
-                  if (text.includes('dog') || text.includes('ឆ្កែ')) return ANIMAL_IMAGE_MAP.dog;
-                  if (text.includes('cat') || text.includes('ឆ្មា')) return ANIMAL_IMAGE_MAP.cat;
-                  if (text.includes('cow') || text.includes('គោ')) return ANIMAL_IMAGE_MAP.cow;
-                  if (text.includes('elephant') || text.includes('ដំរី')) return ANIMAL_IMAGE_MAP.elephant;
-                  if (text.includes('fish') || text.includes('ត្រី')) return ANIMAL_IMAGE_MAP.fish;
-                  if (text.includes('dolphin') || text.includes('ផ្សោត')) return ANIMAL_IMAGE_MAP.dolphin;
-                  if (text.includes('crab') || text.includes('ក្តាម')) return ANIMAL_IMAGE_MAP.crab;
-                  if (text.includes('octopus') || text.includes('មឹក')) return ANIMAL_IMAGE_MAP.octopus;
-                  if (text.includes('snake') || text.includes('ពស់')) return ANIMAL_IMAGE_MAP.snake;
-                  if (text.includes('crocodile') || text.includes('ក្រពើ')) return ANIMAL_IMAGE_MAP.crocodile;
-                  if (text.includes('turtle') || text.includes('អណ្តើក')) return ANIMAL_IMAGE_MAP.turtle;
-                  if (text.includes('coconut') || text.includes('ដូង')) return imgFruitCoconut;
-                  if (text.includes('dragon fruit') || text.includes('dragonfruit') || text.includes('ស្រកានាគ')) return imgFruitDragonFruit;
-                  if (text.includes('mango') || text.includes('ស្វាយ')) return imgFruitMango;
-                  if (text.includes('apple') || text.includes('ប៉ោម')) return imgFruitApple;
-                  if (text.includes('banana') || text.includes('ចេក')) return imgFruitBanana;
-                  if (text.includes('orange') || text.includes('ក្រូច')) return imgFruitOrange;
-                  if (text.includes('carrot') || text.includes('ការ៉ុត')) return imgFruitCarrot;
-                  if (text.includes('tomato') || text.includes('ប៉េងប៉ោះ')) return imgFruitTomato;
-                  if (text.includes('cabbage') || text.includes('ស្ពៃក្តោប')) return imgFruitCabbage;
-                  if (text.includes('broccoli') || text.includes('ផ្កាខាត់ណាខៀវ')) return imgFruitBroccoli;
+                  const hasWord = (w: string) => new RegExp(`\\b${w}\\b`, 'i').test(text);
+                  if (hasWord('dog') || text.includes('ឆ្កែ')) return ANIMAL_IMAGE_MAP.dog;
+                  if (hasWord('cat') || text.includes('ឆ្មា')) return ANIMAL_IMAGE_MAP.cat;
+                  if (hasWord('cow') || text.includes('គោ')) return ANIMAL_IMAGE_MAP.cow;
+                  if (hasWord('elephant') || text.includes('ដំរី')) return ANIMAL_IMAGE_MAP.elephant;
+                  if (hasWord('fish') || text.includes('ត្រី')) return ANIMAL_IMAGE_MAP.fish;
+                  if (hasWord('dolphin') || text.includes('ផ្សោត')) return ANIMAL_IMAGE_MAP.dolphin;
+                  if (hasWord('crab') || text.includes('ក្តាម')) return ANIMAL_IMAGE_MAP.crab;
+                  if (hasWord('octopus') || text.includes('មឹក')) return ANIMAL_IMAGE_MAP.octopus;
+                  if (hasWord('snake') || text.includes('ពស់')) return ANIMAL_IMAGE_MAP.snake;
+                  if (hasWord('crocodile') || text.includes('ក្រពើ')) return ANIMAL_IMAGE_MAP.crocodile;
+                  if (hasWord('turtle') || text.includes('អណ្តើក')) return ANIMAL_IMAGE_MAP.turtle;
+                  if (hasWord('coconut') || text.includes('ដូង')) return imgFruitCoconut;
+                  if (text.includes('dragon fruit') || hasWord('dragonfruit') || text.includes('ស្រកានាគ')) return imgFruitDragonFruit;
+                  if (hasWord('mango') || text.includes('ស្វាយ')) return imgFruitMango;
+                  if (hasWord('apple') || text.includes('ប៉ោម')) return imgFruitApple;
+                  if (hasWord('banana') || text.includes('ចេក')) return imgFruitBanana;
+                  if (hasWord('orange') || text.includes('ក្រូច')) return imgFruitOrange;
+                  if (hasWord('carrot') || text.includes('ការ៉ុត')) return imgFruitCarrot;
+                  if (hasWord('tomato') || text.includes('ប៉េងប៉ោះ')) return imgFruitTomato;
+                  if (hasWord('cabbage') || text.includes('ស្ពៃក្តោប')) return imgFruitCabbage;
+                  if (hasWord('broccoli') || text.includes('ផ្កាខាត់ណាខៀវ')) return imgFruitBroccoli;
                   return undefined;
                 };
 
@@ -2281,20 +2257,16 @@ export const QuizArena: React.FC<QuizArenaProps> = ({
                   : (currentQuestion.correctTextAnswer || (isEnglishMode ? 'Correct Answer' : 'ចម្លើយត្រឹមត្រូវ'));
 
                 const isElephantQuestion = Boolean(
-                  currentQuestion.audioText?.toLowerCase().includes('elephant') ||
-                  currentQuestion.promptEn?.toLowerCase().includes('elephant') ||
-                  currentQuestion.imageUrl?.includes('photo-1557050543') ||
-                  currentQuestion.imageUrl?.includes('elephant') ||
-                  correctOpt?.text?.toLowerCase().includes('elephant') ||
+                  /\belephant\b/i.test(currentQuestion.audioText || '') ||
+                  /\belephant\b/i.test(currentQuestion.promptEn || '') ||
+                  /\belephant\b/i.test(correctOpt?.text || '') ||
                   correctOpt?.subtext?.includes('ដំរី')
                 );
 
                 const isDolphinQuestion = Boolean(
-                  currentQuestion.audioText?.toLowerCase().includes('dolphin') ||
-                  currentQuestion.promptEn?.toLowerCase().includes('dolphin') ||
-                  currentQuestion.imageUrl?.includes('photo-1570481662') ||
-                  currentQuestion.imageUrl?.includes('dolphin') ||
-                  correctOpt?.text?.toLowerCase().includes('dolphin') ||
+                  /\bdolphin\b/i.test(currentQuestion.audioText || '') ||
+                  /\bdolphin\b/i.test(currentQuestion.promptEn || '') ||
+                  /\bdolphin\b/i.test(correctOpt?.text || '') ||
                   correctOpt?.subtext?.includes('ផ្សោត')
                 );
 
@@ -2331,11 +2303,10 @@ export const QuizArena: React.FC<QuizArenaProps> = ({
 
                 const resolvedVisualUrl = resolveVisualImage(currentQuestion);
                 const hasVisualColumn = Boolean(
-                  isElephantQuestion ||
-                  isDolphinQuestion ||
-                  (resolvedVisualUrl &&
-                    !failedVisualImages[resolvedVisualUrl] &&
-                    (isVisualCountdownActive || Boolean(currentQuestion.imageUrl && currentQuestion.imageUrl.trim())))
+                  isVisualIdentifyQuestion &&
+                  (isElephantQuestion ||
+                    isDolphinQuestion ||
+                    (resolvedVisualUrl && !failedVisualImages[resolvedVisualUrl]))
                 );
 
                 return (
@@ -2623,12 +2594,13 @@ export const QuizArena: React.FC<QuizArenaProps> = ({
 
                                   {optionImage && (
                                     <div className="w-12 h-12 sm:w-14 sm:h-14 aspect-square rounded-xl bg-white border-2 border-white shadow-xs overflow-hidden shrink-0 flex items-center justify-center p-1 my-0.5">
-                                      <img
-                                        src={optionImage}
-                                        alt={cleanQuizOptionText(option.text)}
-                                        className="w-full h-full object-contain select-none"
-                                        loading="lazy"
-                                      />
+                                        <img
+                                          src={optionImage}
+                                          alt={cleanQuizOptionText(option.text)}
+                                          className="w-full h-full object-contain select-none"
+                                          referrerPolicy="no-referrer"
+                                          loading="lazy"
+                                        />
                                     </div>
                                   )}
 
@@ -2643,7 +2615,7 @@ export const QuizArena: React.FC<QuizArenaProps> = ({
                                         const cleanText = cleanQuizOptionText(option.text);
                                         const khCount = (cleanText.match(/[\u1780-\u17FF]/g) || []).length;
                                         const enCount = (cleanText.match(/[a-zA-Z]/g) || []).length;
-                                        if (displayQuestionKhmer && khCount > enCount) {
+                                        if (khCount > enCount) {
                                           return <span className="font-khmer">{cleanText}</span>;
                                         }
                                         if (/[a-zA-Z]/.test(cleanText)) {

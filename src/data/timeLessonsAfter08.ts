@@ -42,7 +42,7 @@ export const STRUCTURED_TIME_LESSONS: StructuredTimeLesson[] = [
   {
     id: 'beg-time-09',
     level: 'beginner',
-    lessonNumber: 8,
+    lessonNumber: 9,
     title: "Telling Time in English: Exact Hours, Half Past & Minutes",
     khTitle: 'ការប្រាប់ម៉ោងជាភាសាអង់គ្លេស (ម៉ោងគត់ កន្លះ និងនាទី)',
     subLessons: [
@@ -704,7 +704,7 @@ export const BEGINNER_TIME_LESSONS: Lesson[] = [
     id: 'beg-time-09',
     level: 'beginner',
     levelNumber: 1,
-    order: 8,
+    order: 9,
     titleEn: "Telling Time in English (Exact Hours, Half Past & Minutes)",
     titleKh: 'ការប្រាប់ម៉ោងជាភាសាអង់គ្លេស (ម៉ោងគត់ កន្លះ និងនាទី)',
     category: 'grammar',

@@ -548,7 +548,7 @@ export const NavFeatureIcon: React.FC<NavFeatureIconProps> = ({
       );
 
     case 'tenses':
-      // Vibrant Purple/Fuchsia Hourglass with Flowing Sands of Time
+      // Crisp Indigo/Violet Calendar & Tense Timeline Icon
       return (
         <svg
           width={size}
@@ -556,35 +556,49 @@ export const NavFeatureIcon: React.FC<NavFeatureIconProps> = ({
           viewBox="0 0 24 24"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
-          className={`${className} shrink-0 transition-transform duration-200 ${active ? 'scale-110 drop-shadow-[0_2px_6px_rgba(139,92,246,0.45)]' : 'group-hover:scale-110'}`}
+          className={`${className} shrink-0 transition-transform duration-200 ${active ? 'scale-110 drop-shadow-[0_2px_6px_rgba(99,102,241,0.45)]' : 'group-hover:scale-110'}`}
         >
           <defs>
-            <linearGradient id="ae-grad-tense-glass" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#818cf8" />
-              <stop offset="100%" stopColor="#c084fc" />
+            <linearGradient id="ae-grad-tense-cal" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#6366f1" />
+              <stop offset="100%" stopColor="#8b5cf6" />
             </linearGradient>
-            <linearGradient id="ae-grad-tense-sand" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#fb923c" />
-              <stop offset="100%" stopColor="#f59e0b" />
+            <linearGradient id="ae-grad-tense-top" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#818cf8" />
+              <stop offset="100%" stopColor="#a855f7" />
             </linearGradient>
           </defs>
 
-          {/* Hourglass Outer Frame */}
+          <rect
+            x="3"
+            y="4.5"
+            width="18"
+            height="16.5"
+            rx="3.5"
+            stroke="url(#ae-grad-tense-cal)"
+            strokeWidth="1.9"
+          />
           <path
-            d="M6 3H18M6 21H18M7 3V7.5L10.5 11L7 14.5V21M17 3V7.5L13.5 11L17 14.5V21"
-            stroke="url(#ae-grad-tense-glass)"
+            d="M3 9.5H21"
+            stroke="url(#ae-grad-tense-top)"
             strokeWidth="1.9"
             strokeLinecap="round"
-            strokeLinejoin="round"
           />
-
-          {/* Flowing Sand Particles */}
           <path
-            d="M8.5 18.5H15.5L13.5 15.5H10.5L8.5 18.5Z"
-            fill="url(#ae-grad-tense-sand)"
+            d="M8 2.8V5.8M16 2.8V5.8"
+            stroke="url(#ae-grad-tense-cal)"
+            strokeWidth="1.9"
+            strokeLinecap="round"
           />
-          <circle cx="12" cy="13.5" r="0.8" fill="#f59e0b" />
-          <circle cx="12" cy="11.5" r="0.8" fill="#f59e0b" />
+          <circle cx="8" cy="13.5" r="1.1" fill="#6366f1" />
+          <circle cx="12" cy="13.5" r="1.1" fill="#8b5cf6" />
+          <circle cx="16" cy="13.5" r="1.1" fill="#a855f7" />
+          <path
+            d="M7.5 17.2H16.5"
+            stroke="url(#ae-grad-tense-top)"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+          />
         </svg>
       );
 

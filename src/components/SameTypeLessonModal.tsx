@@ -1,4 +1,5 @@
 import React from 'react';
+import { RedCloseCircleButton } from './RedCloseCircleButton';
 
 export type SubTypeOption = {
   id: string;
@@ -51,13 +52,11 @@ export function SameTypeLessonModal({
             </p>
           )}
         </div>
-        <button
-          type="button"
+        <RedCloseCircleButton
+          size="sm"
           onClick={onClose}
-          className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
-        >
-          ✕
-        </button>
+          label={showKhmer ? 'បិទ' : 'Close'}
+        />
       </div>
 
       <div className="mt-4 flex flex-col gap-2.5">
