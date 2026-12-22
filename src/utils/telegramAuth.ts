@@ -24,13 +24,33 @@ export interface TelegramBotConfig {
   botUsername: string;
   configured: boolean;
   botReachable?: boolean;
+  httpStatus?: number;
+  error?: string;
 }
 
 export interface TelegramVerifyResult {
   ok: boolean;
   configured?: boolean;
+  httpStatus?: number;
   profile?: TelegramNormalizedProfile;
   error?: string;
+}
+
+export function formatTelegramVerificationError(result: {
+  httpStatus?: number;
+  error?: string;
+}): string {
+  const errText = (result.error || '').trim();
+  const status = result.httpStatus;
+  if (status && errText) {
+    if (errText.toUpperCase().startsWith(`HTTP ${status}`)) {
+      return errText;
+    }
+    return `HTTP ${status}: ${errText}`;
+  }
+  if (errText) return errText;
+  if (status) return `HTTP ${status}: Telegram verification failed.`;
+  return 'Telegram verification failed.';
 }
 
 export interface TelegramDeepLinkStartResult {
@@ -145,16 +165,105 @@ export function getTelegramMiniAppUser(): TelegramNormalizedProfile | null {
   }
 }
 
-export async function fetchTelegramBotConfig(): Promise<TelegramBotConfig> {
+async function parseResponseBodySafe(res: Response): Promise<{
+  json: Record<string, unknown> | null;
+  rawText: string;
+}> {
   try {
-    const res = await fetch('/api/telegram/config', {
+    const rawText = await res.text();
+    if (!rawText) return { json: null, rawText: '' };
+    try {
+      const parsed = JSON.parse(rawText);
+      if (parsed && typeof parsed === 'object') {
+        return { json: parsed as Record<string, unknown>, rawText };
+      }
+      return { json: null, rawText };
+    } catch {
+      return { json: null, rawText };
+    }
+  } catch {
+    return { json: null, rawText: '' };
+  }
+}
+
+function buildHttpErrorDetail(
+  endpoint: string,
+  res: Response,
+  json: Record<string, unknown> | null,
+  rawText: string
+): string {
+  const jsonError = typeof json?.error === 'string' ? json.error.trim() : '';
+  if (jsonError) return jsonError;
+  const jsonMessage = typeof json?.message === 'string' ? json.message.trim() : '';
+  if (jsonMessage) return jsonMessage;
+  if (json && Object.keys(json).length > 0) {
+    try {
+      const compact = JSON.stringify(json);
+      if (compact && compact.length <= 300) {
+        return compact;
+      }
+    } catch {
+      // ignore stringify errors
+    }
+  }
+  const statusLabel = res.statusText ? ` ${res.statusText}` : '';
+  const trimmedText = rawText.trim();
+  if (trimmedText && !trimmedText.startsWith('<') && trimmedText.length <= 240) {
+    return `${endpoint} returned HTTP ${res.status}${statusLabel}: ${trimmedText}`;
+  }
+  if (trimmedText.startsWith('<') && res.status === 200) {
+    return `Endpoint ${endpoint} returned HTTP 200 HTML instead of JSON (Netlify function not deployed or redirected to index.html).`;
+  }
+  return `Endpoint ${endpoint} returned HTTP ${res.status}${statusLabel}.`;
+}
+
+function extractVerifiedTelegramUser(data: Record<string, unknown> | null): TelegramUserData | null {
+  if (!data) return null;
+  const candidate =
+    (data.user && typeof data.user === 'object' ? (data.user as Record<string, unknown>) : null) ||
+    (data.profile && typeof data.profile === 'object' ? (data.profile as Record<string, unknown>) : null) ||
+    (typeof data.id === 'number' || typeof data.id === 'string' ? data : null);
+  if (!candidate) return null;
+  const id = typeof candidate.id === 'number' ? candidate.id : Number(candidate.id);
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
+  const firstName =
+    typeof candidate.first_name === 'string'
+      ? candidate.first_name
+      : typeof candidate.fullName === 'string'
+      ? candidate.fullName
+      : '';
+  return {
+    id,
+    first_name: firstName || (typeof candidate.username === 'string' ? candidate.username : `Telegram ${id}`),
+    last_name: typeof candidate.last_name === 'string' ? candidate.last_name : undefined,
+    username: typeof candidate.username === 'string' ? candidate.username : undefined,
+    photo_url:
+      typeof candidate.photo_url === 'string'
+        ? candidate.photo_url
+        : typeof candidate.avatarUrl === 'string'
+        ? candidate.avatarUrl
+        : undefined,
+    auth_date: typeof candidate.auth_date === 'number' ? candidate.auth_date : undefined,
+  };
+}
+
+export async function fetchTelegramBotConfig(): Promise<TelegramBotConfig> {
+  const endpoint = '/api/telegram/config';
+  try {
+    const res = await fetch(endpoint, {
       method: 'GET',
       headers: { Accept: 'application/json' },
     });
+    const { json, rawText } = await parseResponseBodySafe(res);
     if (!res.ok) {
-      return { botUsername: TELEGRAM_BOT_USERNAME, configured: false };
+      return {
+        botUsername: TELEGRAM_BOT_USERNAME,
+        configured: false,
+        httpStatus: res.status,
+        error: buildHttpErrorDetail(endpoint, res, json, rawText),
+      };
     }
-    const data = (await res.json()) as Partial<TelegramBotConfig>;
+    const data = (json || {}) as Partial<TelegramBotConfig>;
     const botUsername =
       typeof data.botUsername === 'string' && data.botUsername.trim()
         ? data.botUsername.trim().replace(/^@+/, '')
@@ -163,22 +272,34 @@ export async function fetchTelegramBotConfig(): Promise<TelegramBotConfig> {
       botUsername,
       configured: Boolean(data.configured),
       botReachable: Boolean(data.botReachable),
+      httpStatus: res.status,
     };
-  } catch {
-    return { botUsername: TELEGRAM_BOT_USERNAME, configured: false };
+  } catch (err) {
+    return {
+      botUsername: TELEGRAM_BOT_USERNAME,
+      configured: false,
+      error:
+        err instanceof Error && err.message
+          ? `Network error calling ${endpoint}: ${err.message}`
+          : `Unable to reach ${endpoint}.`,
+    };
   }
 }
+
+export const TELEGRAM_AUTH_ENDPOINT = '/.netlify/functions/telegram-auth';
 
 export async function verifyTelegramWidgetPayload(
   user: TelegramUserData
 ): Promise<TelegramVerifyResult> {
+  const endpoint = TELEGRAM_AUTH_ENDPOINT;
   try {
-    const res = await fetch('/api/telegram/verify-widget', {
+    const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(user),
     });
-    const data = (await res.json()) as {
+    const { json, rawText } = await parseResponseBodySafe(res);
+    const data = (json || {}) as {
       ok?: boolean;
       configured?: boolean;
       role?: 'Developer' | 'Admin' | 'Student';
@@ -186,38 +307,49 @@ export async function verifyTelegramWidgetPayload(
       user?: TelegramUserData;
       error?: string;
     };
-    if (!res.ok || !data.ok || !data.user) {
+    const verifiedUser = extractVerifiedTelegramUser(json);
+    if (res.status !== 200 || data.ok === false || !verifiedUser) {
       return {
         ok: false,
         configured: data.configured,
-        error: data.error || 'Telegram verification failed.',
+        httpStatus: res.status,
+        error: buildHttpErrorDetail(endpoint, res, json, rawText),
       };
     }
-    const baseProfile = normalizeTelegramUser(data.user);
+    const baseProfile = normalizeTelegramUser(verifiedUser);
     return {
       ok: true,
       configured: true,
+      httpStatus: res.status,
       profile: {
         ...baseProfile,
         role: data.role || (data.isDeveloper ? 'Developer' : 'Student'),
         verifiedByServer: true,
       },
     };
-  } catch {
-    return { ok: false, error: 'Unable to reach Telegram verification server.' };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error && err.message
+          ? `Network error calling ${endpoint}: ${err.message}`
+          : `Unable to reach Telegram verification endpoint (${endpoint}).`,
+    };
   }
 }
 
 export async function verifyTelegramWebAppInitData(
   initData: string
 ): Promise<TelegramVerifyResult> {
+  const endpoint = TELEGRAM_AUTH_ENDPOINT;
   try {
-    const res = await fetch('/api/telegram/verify-webapp', {
+    const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ initData }),
     });
-    const data = (await res.json()) as {
+    const { json, rawText } = await parseResponseBodySafe(res);
+    const data = (json || {}) as {
       ok?: boolean;
       configured?: boolean;
       role?: 'Developer' | 'Admin' | 'Student';
@@ -225,25 +357,149 @@ export async function verifyTelegramWebAppInitData(
       user?: TelegramUserData;
       error?: string;
     };
-    if (!res.ok || !data.ok || !data.user) {
+    const verifiedUser = extractVerifiedTelegramUser(json);
+    if (res.status !== 200 || data.ok === false || !verifiedUser) {
       return {
         ok: false,
         configured: data.configured,
-        error: data.error || 'Telegram Mini App verification failed.',
+        httpStatus: res.status,
+        error: buildHttpErrorDetail(endpoint, res, json, rawText),
       };
     }
-    const baseProfile = normalizeTelegramUser(data.user);
+    const baseProfile = normalizeTelegramUser(verifiedUser);
     return {
       ok: true,
       configured: true,
+      httpStatus: res.status,
       profile: {
         ...baseProfile,
         role: data.role || (data.isDeveloper ? 'Developer' : 'Student'),
         verifiedByServer: true,
       },
     };
-  } catch {
-    return { ok: false, error: 'Unable to reach Telegram verification server.' };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error && err.message
+          ? `Network error calling ${endpoint}: ${err.message}`
+          : `Unable to reach Telegram verification endpoint (${endpoint}).`,
+    };
+  }
+}
+
+export const TELEGRAM_SEND_OTP_ENDPOINT = '/.netlify/functions/telegram-send-otp';
+export const TELEGRAM_VERIFY_OTP_ENDPOINT = '/.netlify/functions/telegram-verify-otp';
+
+export interface TelegramSendOtpResult {
+  ok: boolean;
+  sent?: boolean;
+  chatId?: string;
+  expiresAt?: number;
+  challenge?: string;
+  httpStatus?: number;
+  error?: string;
+}
+
+export async function sendTelegramOtp(chatIdOrUsername: string): Promise<TelegramSendOtpResult> {
+  const endpoint = TELEGRAM_SEND_OTP_ENDPOINT;
+  const trimmed = chatIdOrUsername.trim();
+  if (!trimmed) {
+    return {
+      ok: false,
+      httpStatus: 400,
+      error: 'Please enter your Telegram Chat ID or @username.',
+    };
+  }
+
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ chatId: trimmed }),
+    });
+    const { json, rawText } = await parseResponseBodySafe(res);
+    const data = (json || {}) as {
+      sent?: boolean;
+      chatId?: string;
+      expiresAt?: number;
+      challenge?: string;
+      error?: string;
+    };
+    if (res.status !== 200 || !data.sent || !data.challenge) {
+      return {
+        ok: false,
+        httpStatus: res.status,
+        error: buildHttpErrorDetail(endpoint, res, json, rawText),
+      };
+    }
+    return {
+      ok: true,
+      sent: true,
+      chatId: data.chatId || trimmed,
+      expiresAt: data.expiresAt,
+      challenge: data.challenge,
+      httpStatus: res.status,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error && err.message
+          ? `Network error calling ${endpoint}: ${err.message}`
+          : `Unable to reach Telegram OTP endpoint (${endpoint}).`,
+    };
+  }
+}
+
+export async function verifyTelegramOtp(
+  code: string,
+  challenge: string
+): Promise<TelegramVerifyResult> {
+  const endpoint = TELEGRAM_VERIFY_OTP_ENDPOINT;
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ code: code.trim(), challenge }),
+    });
+    const { json, rawText } = await parseResponseBodySafe(res);
+    const data = (json || {}) as {
+      ok?: boolean;
+      configured?: boolean;
+      role?: 'Developer' | 'Admin' | 'Student';
+      isDeveloper?: boolean;
+      user?: TelegramUserData;
+      error?: string;
+    };
+    const verifiedUser = extractVerifiedTelegramUser(json);
+    if (res.status !== 200 || data.ok === false || !verifiedUser) {
+      return {
+        ok: false,
+        configured: data.configured,
+        httpStatus: res.status,
+        error: buildHttpErrorDetail(endpoint, res, json, rawText),
+      };
+    }
+    const baseProfile = normalizeTelegramUser(verifiedUser);
+    return {
+      ok: true,
+      configured: true,
+      httpStatus: res.status,
+      profile: {
+        ...baseProfile,
+        role: data.role || (data.isDeveloper ? 'Developer' : 'Student'),
+        verifiedByServer: true,
+      },
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error && err.message
+          ? `Network error calling ${endpoint}: ${err.message}`
+          : `Unable to reach Telegram OTP verification endpoint (${endpoint}).`,
+    };
   }
 }
 

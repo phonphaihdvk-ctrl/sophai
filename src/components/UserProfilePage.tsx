@@ -86,6 +86,7 @@ import {
   getTelegramMiniAppInitData,
   verifyTelegramWebAppInitData,
   fetchTelegramBotConfig,
+  formatTelegramVerificationError,
 } from '../utils/telegramAuth';
 import { THEME_COLORS } from './ThemeAndFontSettingsModal';
 import { CoverCustomizerModal } from './CoverCustomizerModal';
@@ -686,9 +687,18 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
           applyLinkedTelegram(verified.profile);
           return;
         }
+        setLinkModalError(formatTelegramVerificationError(verified));
+        setLinkModalProvider('telegram');
+        return;
       }
-    } catch {
-      // Fall back to Telegram Login Widget modal
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Telegram Mini App verification failed.';
+      setLinkModalError(msg);
+      setLinkModalProvider('telegram');
+      return;
     }
     setLinkModalProvider('telegram');
   };
@@ -3831,9 +3841,9 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
 
             <div className="p-5 space-y-4">
               {linkModalError && (
-                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-semibold flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
-                  <span className={isEn ? 'font-sans' : 'font-khmer'}>{linkModalError}</span>
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-semibold flex items-start gap-2 break-words">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                  <span className={`min-w-0 break-words ${isEn ? 'font-sans' : 'font-khmer'}`}>{linkModalError}</span>
                 </div>
               )}
 
@@ -3843,6 +3853,8 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                     key={`profile-link-tg-${telegramBotUsername}`}
                     botUsername={telegramBotUsername}
                     isEn={isEn}
+                    showDetailedVerificationError={true}
+                    onVerificationError={(detail) => setLinkModalError(detail)}
                     onAuth={applyLinkedTelegram}
                   />
                   <button

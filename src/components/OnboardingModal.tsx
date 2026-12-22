@@ -64,6 +64,7 @@ import {
   getConfiguredTelegramBotUsername,
   getTelegramMiniAppInitData,
   verifyTelegramWebAppInitData,
+  formatTelegramVerificationError,
 } from '../utils/telegramAuth';
 import { playCorrectSound, playFanfareSound, playIncorrectSound } from '../utils/audio';
 
@@ -1396,9 +1397,22 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           });
           return;
         }
+        setQuickAuthError(formatTelegramVerificationError(verified));
+        setQuickAuthProvider('telegram');
+        setQuickFullName('');
+        setQuickContact('');
+        return;
       }
-    } catch {
-      // ignore Telegram Mini App verification errors and fall back to web widget
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Telegram Mini App verification failed.';
+      setQuickAuthError(msg);
+      setQuickAuthProvider('telegram');
+      setQuickFullName('');
+      setQuickContact('');
+      return;
     }
 
     // Telegram Web flow: open modal with official Telegram Login Widget
@@ -2806,8 +2820,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
                   <p className={`text-xs text-[#64748b] leading-relaxed ${isEn ? 'font-sans' : 'font-khmer'}`}>
                     {isEn
-                      ? 'Set a password for your account. An administrator will approve your access shortly.'
-                      : 'កំណត់ពាក្យសម្ងាត់សម្រាប់គណនីរបស់អ្នក។ អ្នកគ្រប់គ្រងនឹងអនុម័តការចូលប្រើប្រាស់របស់អ្នកឆាប់ៗនេះ។'}
+                      ? 'Set a password for your account to continue.'
+                      : 'កំណត់ពាក្យសម្ងាត់សម្រាប់គណនីរបស់អ្នកដើម្បីបន្ត។'}
                   </p>
 
                   {extPasswordError && (
@@ -2906,10 +2920,22 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                   {/* Official Live Telegram Login Widget (@AngkorEnglishAuth_bot) */}
                   {quickAuthProvider === 'telegram' && (
                     <div className="space-y-3">
+                      {quickAuthError && (
+                        <div
+                          id="telegram-auth-error-banner"
+                          className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-start gap-2 break-words"
+                        >
+                          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                          <span className="min-w-0 break-words">{quickAuthError}</span>
+                        </div>
+                      )}
+
                       <TelegramLoginWidgetButton
                         key={`telegram-widget-${telegramBotUsername}`}
                         botUsername={telegramBotUsername}
                         isEn={isEn}
+                        showDetailedVerificationError={true}
+                        onVerificationError={(detail) => setQuickAuthError(detail)}
                         onAuth={handleTelegramWidgetAuth}
                       />
 
@@ -2918,6 +2944,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                         onClick={() => {
                           setQuickAuthProvider(null);
                           setExternalSignupDraft(null);
+                          setQuickAuthError('');
                         }}
                         className={`w-full min-h-[40px] py-2 rounded-xl border border-[#cbd5e1] hover:bg-slate-50 text-[#334155] text-xs font-bold transition cursor-pointer touch-manipulation ${
                           isEn ? 'font-sans' : 'font-khmer'

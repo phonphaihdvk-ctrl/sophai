@@ -43,7 +43,7 @@ let lastGetUpdatesAt = 0;
 let webhookActive = false;
 
 function getBotToken(): string {
-  return (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+  return (process.env.TELEGRAM_BOT_TOKEN || '').trim().replace(/^['"]|['"]$/g, '');
 }
 
 function normalizeTelegramUsername(raw?: string): string {
@@ -282,12 +282,13 @@ function verifyTelegramLoginWidgetPayload(
     return { ok: false, error: 'Telegram authentication payload expired. Please try again.' };
   }
 
-  const allowedKeys = ['auth_date', 'first_name', 'id', 'last_name', 'photo_url', 'username'];
   const checkEntries: string[] = [];
-  for (const key of allowedKeys) {
-    const val = body[key];
-    if (val !== undefined && val !== null && String(val) !== '') {
-      checkEntries.push(`${key}=${String(val)}`);
+  for (const [key, val] of Object.entries(body)) {
+    if (key === 'hash' || val === undefined || val === null) continue;
+    if (typeof val === 'object') continue;
+    const strVal = String(val);
+    if (strVal !== '') {
+      checkEntries.push(`${key}=${strVal}`);
     }
   }
   checkEntries.sort();
@@ -297,7 +298,7 @@ function verifyTelegramLoginWidgetPayload(
   const expectedHash = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
 
   if (!timingSafeHexEqual(expectedHash, hash)) {
-    return { ok: false, error: 'Telegram signature verification failed.' };
+    return { ok: false, error: 'Invalid Telegram hash: signature verification failed.' };
   }
 
   return {
@@ -349,7 +350,7 @@ function verifyTelegramWebAppInitData(
   const expectedHash = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
 
   if (!timingSafeHexEqual(expectedHash, hash)) {
-    return { ok: false, error: 'Telegram Mini App signature verification failed.' };
+    return { ok: false, error: 'Invalid Telegram Mini App hash: signature verification failed.' };
   }
 
   try {
@@ -400,6 +401,244 @@ async function startServer() {
       configured,
       botReachable: configured ? info.botReachable : false,
     });
+  });
+
+  // Unified Telegram verification endpoint matching Netlify Functions path (/.netlify/functions/telegram-auth)
+  app.post('/.netlify/functions/telegram-auth', (req: Request, res: Response) => {
+    const token = getBotToken();
+    if (!token) {
+      res.status(503).json({
+        ok: false,
+        configured: false,
+        error: 'TELEGRAM_BOT_TOKEN is not configured on the server.',
+      });
+      return;
+    }
+
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const initData = typeof body.initData === 'string' ? body.initData.trim() : '';
+    const result = initData
+      ? verifyTelegramWebAppInitData(initData, token)
+      : verifyTelegramLoginWidgetPayload(body, token);
+
+    if ('error' in result) {
+      res.status(401).json({ ok: false, configured: true, error: result.error });
+      return;
+    }
+
+    const role = resolveTelegramRole(result.user);
+    res.json({ ok: true, verified: true, role, isDeveloper: role === 'Developer', user: result.user });
+  });
+
+  // 5-digit Telegram OTP send endpoint (matches /.netlify/functions/telegram-send-otp)
+  const otpFailedAttempts = new Map<string, { count: number; expiresAt: number }>();
+  const getOtpSecret = (botToken: string): string => {
+    const custom = (process.env.OTP_SIGNING_SECRET || '').trim().replace(/^['"]|['"]$/g, '');
+    return custom || botToken;
+  };
+  const signTelegramOtp = (chatId: string, code: string, expiresAt: number, secret: string): string =>
+    crypto.createHmac('sha256', secret).update(`${chatId}:${code}:${expiresAt}`).digest('hex');
+
+  app.post('/.netlify/functions/telegram-send-otp', async (req: Request, res: Response) => {
+    const token = getBotToken();
+    if (!token) {
+      res.status(503).json({ error: 'TELEGRAM_BOT_TOKEN is not configured.' });
+      return;
+    }
+
+    try {
+      const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const rawInput = String(body.chatId ?? body.username ?? '').trim();
+      if (!rawInput) {
+        res.status(400).json({
+          error: 'Missing Telegram chatId. Ask user to press Start on the bot first.',
+        });
+        return;
+      }
+
+      let resolvedChatId = '';
+      if (/^-?\d{4,20}$/.test(rawInput)) {
+        resolvedChatId = rawInput;
+      } else {
+        const targetUsername = rawInput.replace(/^@+/, '').toLowerCase();
+        const updatesRes = await callTelegramBotApi<Array<Record<string, unknown>>>('getUpdates', {
+          limit: 50,
+          timeout: 0,
+        });
+        if (updatesRes.ok && Array.isArray(updatesRes.result)) {
+          for (let i = updatesRes.result.length - 1; i >= 0; i -= 1) {
+            const upd = updatesRes.result[i];
+            const msg = (upd.message || upd.edited_message) as Record<string, unknown> | undefined;
+            const from = msg?.from as Record<string, unknown> | undefined;
+            const chat = msg?.chat as Record<string, unknown> | undefined;
+            const fromUser = typeof from?.username === 'string' ? from.username.trim().toLowerCase() : '';
+            const chatUser = typeof chat?.username === 'string' ? chat.username.trim().toLowerCase() : '';
+            if (fromUser === targetUsername || chatUser === targetUsername) {
+              const idCandidate = chat?.id ?? from?.id;
+              if (idCandidate !== undefined && Number.isSafeInteger(Number(idCandidate))) {
+                resolvedChatId = String(idCandidate);
+                break;
+              }
+            }
+          }
+        }
+        if (!resolvedChatId) {
+          res.status(400).json({
+            error:
+              'Could not find Telegram chat for that username. Please open @AngkorEnglishAuth_bot, press Start, or enter your numeric Telegram Chat ID.',
+          });
+          return;
+        }
+      }
+
+      const code = String(crypto.randomInt(10000, 100000));
+      const expiresAt = Math.floor(Date.now() / 1000) + 300;
+      const signature = signTelegramOtp(resolvedChatId, code, expiresAt, getOtpSecret(token));
+
+      const text =
+        `លេខកូដភ្ជាប់គណនី Angkor English៖ ${code}\n\n` +
+        `⚠️ កុំផ្ដល់លេខកូដនេះឱ្យអ្នកផ្សេង។\n` +
+        `លេខកូដនេះផុតកំណត់ក្នុងរយៈពេល 5 នាទី។`;
+
+      const tgRes = await callTelegramBotApi('sendMessage', {
+        chat_id: resolvedChatId,
+        text,
+      });
+
+      if (!tgRes.ok) {
+        res.status(400).json({
+          error:
+            tgRes.description ||
+            'Telegram could not send OTP. User may need to press Start on the bot.',
+        });
+        return;
+      }
+
+      res.json({
+        sent: true,
+        chatId: resolvedChatId,
+        expiresAt,
+        challenge: Buffer.from(
+          JSON.stringify({ chatId: resolvedChatId, expiresAt, signature })
+        ).toString('base64'),
+      });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Failed to send OTP',
+      });
+    }
+  });
+
+  // 5-digit Telegram OTP verify endpoint (matches /.netlify/functions/telegram-verify-otp)
+  app.post('/.netlify/functions/telegram-verify-otp', async (req: Request, res: Response) => {
+    const token = getBotToken();
+    if (!token) {
+      res.status(503).json({
+        ok: false,
+        configured: false,
+        error: 'TELEGRAM_BOT_TOKEN is not configured.',
+      });
+      return;
+    }
+
+    try {
+      const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const code = String(body.code ?? '').trim();
+      const challenge = String(body.challenge ?? '').trim();
+
+      if (!/^\d{5}$/.test(code)) {
+        res.status(400).json({ ok: false, error: 'Please enter the 5-digit OTP code.' });
+        return;
+      }
+      if (!challenge) {
+        res.status(400).json({ ok: false, error: 'Missing OTP challenge. Please request a new code.' });
+        return;
+      }
+
+      let decoded: Record<string, unknown>;
+      try {
+        decoded = JSON.parse(Buffer.from(challenge, 'base64').toString('utf8')) as Record<string, unknown>;
+      } catch {
+        res.status(400).json({ ok: false, error: 'Invalid OTP challenge token.' });
+        return;
+      }
+
+      const chatId = String(decoded.chatId ?? '').trim();
+      const expiresAt = Number(decoded.expiresAt);
+      const signature = typeof decoded.signature === 'string' ? decoded.signature.trim() : '';
+
+      if (!/^-?\d{4,20}$/.test(chatId) || !Number.isSafeInteger(expiresAt) || !signature) {
+        res.status(400).json({ ok: false, error: 'Malformed OTP challenge payload.' });
+        return;
+      }
+
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (nowSec > expiresAt) {
+        res.status(401).json({ ok: false, error: 'OTP code expired. Please request a new 5-digit code.' });
+        return;
+      }
+
+      for (const [sigKey, entry] of otpFailedAttempts.entries()) {
+        if (entry.expiresAt < nowSec) otpFailedAttempts.delete(sigKey);
+      }
+      const attempt = otpFailedAttempts.get(signature);
+      if (attempt && attempt.count >= 5) {
+        res.status(429).json({ ok: false, error: 'Too many invalid OTP attempts. Please request a new code.' });
+        return;
+      }
+
+      const expectedSignature = signTelegramOtp(chatId, code, expiresAt, getOtpSecret(token));
+      if (!timingSafeHexEqual(expectedSignature, signature)) {
+        otpFailedAttempts.set(signature, { count: (attempt?.count || 0) + 1, expiresAt });
+        res.status(401).json({
+          ok: false,
+          error: 'Invalid 5-digit OTP code. Please check Telegram and try again.',
+        });
+        return;
+      }
+
+      otpFailedAttempts.delete(signature);
+
+      let user: VerifiedTelegramUser = {
+        id: Number(chatId),
+        first_name: `Telegram ${chatId}`,
+        auth_date: nowSec,
+      };
+
+      const chatRes = await callTelegramBotApi<Record<string, unknown>>('getChat', {
+        chat_id: chatId,
+      });
+      if (chatRes.ok && chatRes.result) {
+        const tgChat = chatRes.result;
+        const resolvedId = Number(tgChat.id);
+        user = {
+          id: Number.isSafeInteger(resolvedId) && resolvedId > 0 ? resolvedId : Number(chatId),
+          first_name:
+            typeof tgChat.first_name === 'string' && tgChat.first_name.trim()
+              ? tgChat.first_name.trim().slice(0, 128)
+              : typeof tgChat.username === 'string' && tgChat.username.trim()
+              ? tgChat.username.trim().slice(0, 64)
+              : `Telegram ${chatId}`,
+          last_name:
+            typeof tgChat.last_name === 'string' && tgChat.last_name.trim()
+              ? tgChat.last_name.trim().slice(0, 128)
+              : undefined,
+          username:
+            typeof tgChat.username === 'string' && tgChat.username.trim()
+              ? tgChat.username.trim().slice(0, 64)
+              : undefined,
+          auth_date: nowSec,
+        };
+      }
+
+      const role = resolveTelegramRole(user);
+      res.json({ ok: true, verified: true, role, isDeveloper: role === 'Developer', user });
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Failed to verify OTP',
+      });
+    }
   });
 
   // Official Telegram Login Widget cryptographic verification
@@ -554,6 +793,14 @@ async function startServer() {
       processIncomingTelegramUpdate(req.body as Record<string, unknown>);
     }
     res.json({ ok: true });
+  });
+
+  // Return structured JSON 404 for any unmatched /api/* route instead of falling through to HTML
+  app.all('/api/*', (req: Request, res: Response) => {
+    res.status(404).json({
+      ok: false,
+      error: `Endpoint not found (${req.method} ${req.originalUrl}).`,
+    });
   });
 
   // Mount Vite middleware in development; serve compiled dist/ in production
