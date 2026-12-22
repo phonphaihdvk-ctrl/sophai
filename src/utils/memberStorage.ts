@@ -20,18 +20,50 @@ export const DEVELOPER_CREDENTIALS = {
   primaryPhone: '012889900',
   secondaryPhone: '012889977',
   backupPhone: '012888999',
+  telegramUsername: '@phai_EDU',
 };
+
+export const DEVELOPER_TELEGRAM_USERNAMES = ['phai_edu'];
+
+export function normalizeTelegramHandle(input?: string): string {
+  if (!input) return '';
+  return input.trim().replace(/^@+/, '').toLowerCase();
+}
+
+export function isDeveloperTelegramIdentity(params?: {
+  username?: string;
+  identifier?: string;
+  telegramId?: number;
+}): boolean {
+  if (!params) return false;
+  const normalizedUsername = normalizeTelegramHandle(params.username);
+  if (normalizedUsername && DEVELOPER_TELEGRAM_USERNAMES.includes(normalizedUsername)) {
+    return true;
+  }
+  const normalizedIdentifier = normalizeTelegramHandle(params.identifier);
+  if (normalizedIdentifier && DEVELOPER_TELEGRAM_USERNAMES.includes(normalizedIdentifier)) {
+    return true;
+  }
+  return false;
+}
 
 /**
  * Checks whether an identifier strictly matches the Master Developer Credentials:
  * 1) phonphaihdvk@gmail.com & sadfree130@gmail.com
  * 2) Primary Developer Phone: 012889900
  * 3) Secondary / Backup Developer Phone: 012889977 (and 012888999)
+ * 4) Developer Telegram handle: @phai_EDU
  */
 export function isDeveloperIdentifier(input?: string): boolean {
   if (!input) return false;
   const clean = input.trim().toLowerCase();
+  const normalizedHandle = normalizeTelegramHandle(input);
   const digits = input.replace(/[^0-9]/g, '');
+
+  // Master Developer Telegram Handle (@phai_EDU)
+  if (normalizedHandle && DEVELOPER_TELEGRAM_USERNAMES.includes(normalizedHandle)) {
+    return true;
+  }
 
   // Master Developer Emails
   if (

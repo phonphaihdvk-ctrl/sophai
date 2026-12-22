@@ -43,8 +43,8 @@ import {
   TwoFactorMethod 
 } from '../types';
 import { PI_BRAND, PiHomeScreenBrand } from './PiHomeScreenBrand';
-import { saveAccount, findAccountByCredentials, setActiveUserIdentifier, resetAccountPasswordWithDob, loadAccountProgress, getAccountApprovalStatus } from '../utils/storage';
-import { registerUserAsMember, isMasterAdmin, isDeveloperIdentifier } from '../utils/memberStorage';
+import { saveAccount, findAccountByCredentials, findAccountByLinkedProvider, resolveAccountLinkedProviders, normalizeTelegramIdentifier, setActiveUserIdentifier, resetAccountPasswordWithDob, loadAccountProgress, getAccountApprovalStatus } from '../utils/storage';
+import { registerUserAsMember, isMasterAdmin, isDeveloperIdentifier, isDeveloperTelegramIdentity } from '../utils/memberStorage';
 import { getStoredUserAvatar, saveAndSyncAvatar, sanitizeUserAvatarUrl } from '../utils/avatarUtils';
 import { QrLoginScanner } from './QrLoginScanner';
 import { TwoFactorVerifyModal } from './TwoFactorVerifyModal';
@@ -903,36 +903,119 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     onComplete(updated);
   };
 
-  // Shared helper: finalizes real OAuth or preview fallback submission for Gmail / Telegram
+  // Shared helper: finalizes real OAuth or server-verified Telegram auth with immediate access
   const finalizeExternalAuth = (params: {
     provider: 'gmail' | 'telegram';
     fullName: string;
     identifier: string;
     fetchedAvatarUrl?: string;
+    verifiedByServer?: boolean;
+    verifiedByOAuth?: boolean;
+    verifiedRole?: UserRole;
+    telegramUserId?: number;
+    telegramUsername?: string;
   }) => {
-    const { provider, fullName: rawName, identifier: normalizedContact, fetchedAvatarUrl } = params;
+    const {
+      provider,
+      fullName: rawName,
+      identifier: rawIdentifier,
+      fetchedAvatarUrl,
+      verifiedByServer = false,
+      verifiedByOAuth = false,
+      verifiedRole,
+      telegramUserId,
+      telegramUsername,
+    } = params;
+    const normalizedContact =
+      provider === 'telegram'
+        ? (normalizeTelegramIdentifier(telegramUsername || rawIdentifier, telegramUserId) || rawIdentifier.trim().toLowerCase())
+        : rawIdentifier.trim().toLowerCase();
     const cleanName = rawName.trim();
     const safeFetchedAvatar = sanitizeSafeAvatarUrl(fetchedAvatarUrl);
+    const nowIso = new Date().toISOString();
 
-    // Check if account already exists
-    const existingAccount = findAccountByCredentials(normalizedContact);
+    const isServerVerifiedTelegramDeveloper =
+      provider === 'telegram' &&
+      verifiedByServer &&
+      (verifiedRole === 'Developer' ||
+        verifiedRole === 'Admin' ||
+        isDeveloperTelegramIdentity({
+          username: telegramUsername,
+          identifier: normalizedContact,
+          telegramId: telegramUserId,
+        }));
+
+    // Server-verified Telegram Developer/Admin handle (@phai_EDU or verified Telegram user ID)
+    if (isServerVerifiedTelegramDeveloper) {
+      const devCleanId = 'phonphaihdvk@gmail.com';
+      setActiveUserIdentifier(devCleanId);
+      const savedProg = loadAccountProgress(devCleanId);
+      const existingDevAvatar = sanitizeUserAvatarUrl(
+        savedProg.avatarUrl || getStoredUserAvatar(devCleanId, savedProg.userName || 'Phon Phai')
+      );
+      // Preserve existing developer profile photo & name; only import on first-time setup
+      const resolvedDevName = savedProg.userName?.trim() || cleanName || 'Phon Phai';
+      const persistentAvatar = existingDevAvatar || safeFetchedAvatar || '';
+      const existingProviders = resolveAccountLinkedProviders(savedProg);
+      const mergedProviders = {
+        ...existingProviders,
+        gmail: existingProviders.gmail || { email: devCleanId, linkedAt: nowIso },
+        telegram: {
+          id: telegramUserId,
+          username: (telegramUsername || 'phai_EDU').replace(/^@+/, ''),
+          identifier: normalizedContact,
+          linkedAt: existingProviders.telegram?.linkedAt || nowIso,
+        },
+      };
+
+      if (!existingDevAvatar && persistentAvatar) {
+        saveAndSyncAvatar(persistentAvatar, devCleanId, resolvedDevName);
+      }
+
+      playFanfareSound();
+      try {
+        confetti({ particleCount: 45, spread: 60, origin: { y: 0.6 } });
+      } catch {
+        // ignore
+      }
+
+      setQuickAuthProvider(null);
+      setPendingProfileCard(null);
+      setPendingNotice(null);
+      onComplete({
+        userName: resolvedDevName,
+        email: savedProg.email || devCleanId,
+        phoneNumber: savedProg.phoneNumber,
+        authMethod: 'telegram',
+        userIdentifier: devCleanId,
+        linkedProviders: mergedProviders,
+        backupIdentifiers: Array.from(
+          new Set([
+            ...(savedProg.backupIdentifiers || []),
+            devCleanId,
+            normalizedContact,
+            ...(telegramUserId !== undefined ? [`tg:${telegramUserId}`] : []),
+          ])
+        ),
+        role: 'Developer',
+        qrToken: savedProg.qrToken || 'qr_master_admin_phonphai',
+        avatarUrl: persistentAvatar || undefined,
+        appLanguage: localLang,
+        hasCompletedOnboarding: true,
+        isAuthenticated: true,
+      });
+      return;
+    }
+
+    // Check if an existing account already owns or linked this Gmail / Telegram identity
+    const linkedMatch = findAccountByLinkedProvider(provider, normalizedContact, telegramUserId);
+    const credentialMatch = linkedMatch ? null : findAccountByCredentials(normalizedContact);
+    const existingAccount =
+      linkedMatch ||
+      (credentialMatch && credentialMatch.linkedProviders === undefined ? credentialMatch : null);
+
     if (existingAccount) {
       const approval = getAccountApprovalStatus(existingAccount);
-      if (approval === 'pending') {
-        setQuickAuthProvider(null);
-        setTabMode('signin');
-        setSignInSubTab('credentials');
-        setSignInInput(existingAccount.userIdentifier);
-        setPendingProfileCard({
-          provider,
-          fullName: cleanName || existingAccount.userName,
-          identifier: existingAccount.userIdentifier,
-          avatarUrl: safeFetchedAvatar || sanitizeSafeAvatarUrl(existingAccount.avatarUrl),
-        });
-        setPendingNotice(getPendingApprovalMsg());
-        playIncorrectSound();
-        return;
-      }
       if (approval === 'rejected') {
         setQuickAuthProvider(null);
         setTabMode('signin');
@@ -949,9 +1032,12 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         existingRole === 'developer' ||
         existingRole === 'admin' ||
         existingRole === 'teacher';
+      const isVerifiedProviderAuth =
+        (provider === 'telegram' && verifiedByServer) ||
+        (provider === 'gmail' && verifiedByOAuth);
 
-      // Never bypass password authentication for elevated accounts
-      if (isElevated) {
+      // Never allow unverified manual fallback to bypass password on elevated accounts
+      if (isElevated && !isVerifiedProviderAuth) {
         setQuickAuthProvider(null);
         setTabMode('signin');
         setSignInSubTab('credentials');
@@ -965,20 +1051,29 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         return;
       }
 
+      // Immediately approve any legacy pending Telegram/Gmail account so there is no approval gate
+      const existingProviders = resolveAccountLinkedProviders(existingAccount);
+      if (approval === 'pending' || !existingAccount.linkedProviders) {
+        saveAccount({
+          ...existingAccount,
+          status: 'approved',
+          approvalStatus: 'approved',
+          linkedProviders: existingProviders,
+        });
+      }
+
       const cleanId = existingAccount.userIdentifier.trim().toLowerCase();
       setActiveUserIdentifier(cleanId);
       const savedProg = loadAccountProgress(cleanId);
-      const cleanExistingAvatar = sanitizeUserAvatarUrl(existingAccount.avatarUrl);
-      const persistentAvatar = sanitizeUserAvatarUrl(
-        cleanExistingAvatar ||
-        safeFetchedAvatar ||
-        getStoredUserAvatar(cleanId, existingAccount.userName) ||
-        avatarUrl
-      );
 
-      if (persistentAvatar) {
-        saveAndSyncAvatar(persistentAvatar, cleanId, existingAccount.userName);
-      }
+      // STRICT EXISTING-USER RULE: Preserve existing profile name, photo, and role — do NOT overwrite or re-import!
+      const preservedName = (savedProg.userName || existingAccount.userName || '').trim() || cleanName || 'Learner';
+      const preservedAvatar = sanitizeUserAvatarUrl(
+        savedProg.avatarUrl ||
+          existingAccount.avatarUrl ||
+          getStoredUserAvatar(cleanId, preservedName)
+      );
+      const preservedRole = existingAccount.role || savedProg.role || 'Student';
 
       playFanfareSound();
       try {
@@ -989,15 +1084,18 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
       setQuickAuthProvider(null);
       setPendingProfileCard(null);
+      setPendingNotice(null);
       onComplete({
-        userName: existingAccount.userName || cleanName,
+        userName: preservedName,
         email: existingAccount.email,
         phoneNumber: existingAccount.phoneNumber,
         authMethod: existingAccount.authMethod,
         userIdentifier: existingAccount.userIdentifier,
-        role: existingAccount.role || savedProg.role || 'Student',
+        linkedProviders: existingProviders,
+        backupIdentifiers: existingAccount.backupIdentifiers,
+        role: preservedRole,
         qrToken: existingAccount.qrToken,
-        avatarUrl: persistentAvatar,
+        avatarUrl: preservedAvatar || undefined,
         appLanguage: localLang,
         hasCompletedOnboarding: true,
         isAuthenticated: true,
@@ -1005,7 +1103,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       return;
     }
 
-    // Block reserved Developer/Admin master identifiers from new quick-signup
+    // Block reserved Developer/Admin master identifiers from new unverified quick-signup
     if (isDeveloperIdentifier(normalizedContact) || isMasterAdmin(normalizedContact, cleanName)) {
       setQuickAuthProvider(null);
       setTabMode('signin');
@@ -1020,21 +1118,109 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       return;
     }
 
-    // New account: proceed to Set Password -> Pending Admin Approval step with pre-filled real profile
-    setQuickAuthProvider(provider);
-    setExternalSignupDraft({
-      provider,
-      fullName: cleanName,
-      identifier: normalizedContact,
-      avatarUrl: safeFetchedAvatar,
+    // Brand-new Telegram or Gmail user: automatically import photo, display name, and basic account info & grant immediate access
+    const fallbackDisplayName =
+      provider === 'gmail'
+        ? normalizedContact.split('@')[0]
+        : normalizedContact.replace(/^@+/, '');
+    const importedDisplayName = cleanName || fallbackDisplayName || 'Learner';
+    const qrToken = `qr_${Date.now()}_${Math.floor(1000 + Math.random() * 9000)}`;
+    const signupMethod = provider === 'gmail' ? 'Gmail' : 'Telegram';
+    const initialLinkedProviders =
+      provider === 'gmail'
+        ? {
+            gmail: {
+              email: normalizedContact,
+              linkedAt: nowIso,
+            },
+          }
+        : {
+            telegram: {
+              id: telegramUserId,
+              username: (telegramUsername || (normalizedContact.startsWith('@') ? normalizedContact.slice(1) : '')).replace(/^@+/, '') || undefined,
+              identifier: normalizedContact,
+              linkedAt: nowIso,
+            },
+          };
+    const initialBackups = Array.from(
+      new Set([
+        normalizedContact,
+        ...(provider === 'telegram' && telegramUserId !== undefined ? [`tg:${telegramUserId}`] : []),
+      ])
+    );
+
+    const newAccount: UserAccount = {
+      id: `acc-${Date.now()}`,
+      userName: importedDisplayName,
+      authMethod: provider,
+      userIdentifier: normalizedContact,
+      email: provider === 'gmail' ? normalizedContact : undefined,
+      phoneNumber: undefined,
+      backupIdentifiers: initialBackups,
+      linkedProviders: initialLinkedProviders,
+      passcode: '',
+      role: 'Student',
+      status: 'approved',
+      approvalStatus: 'approved',
+      signupMethod,
+      gender: 'unspecified',
+      country: isEn ? 'Cambodia' : 'កម្ពុជា (Cambodia)',
+      province: isEn ? 'Phnom Penh' : 'រាជធានីភ្នំពេញ (Phnom Penh)',
+      avatarUrl: safeFetchedAvatar || undefined,
+      qrToken,
+      learningGoal: goal,
+      dailyGoalMinutes: dailyMinutes,
+      level,
+      xp: 0,
+      totalStudySeconds: 0,
+      completedLessonIds: [],
+      masteredVocabIds: [],
+      lastActiveDate: nowIso.split('T')[0],
+      createdAt: nowIso,
+    };
+
+    saveAccount(newAccount);
+    setActiveUserIdentifier(normalizedContact);
+    if (safeFetchedAvatar) {
+      saveAndSyncAvatar(safeFetchedAvatar, normalizedContact, importedDisplayName);
+    }
+
+    playFanfareSound();
+    try {
+      confetti({ particleCount: 45, spread: 60, origin: { y: 0.6 } });
+    } catch {
+      // ignore
+    }
+
+    setExternalSignupDraft(null);
+    setQuickAuthProvider(null);
+    setQuickFullName('');
+    setQuickContact('');
+    setQuickFallbackNotice('');
+    setPendingProfileCard(null);
+    setPendingNotice(null);
+
+    onComplete({
+      userName: importedDisplayName,
+      email: newAccount.email,
+      phoneNumber: newAccount.phoneNumber,
+      authMethod: provider,
+      userIdentifier: normalizedContact,
+      linkedProviders: initialLinkedProviders,
+      backupIdentifiers: initialBackups,
+      role: 'Student',
+      qrToken,
+      gender: newAccount.gender,
+      country: newAccount.country,
+      province: newAccount.province,
+      learningGoal: goal,
+      dailyGoalMinutes: dailyMinutes,
+      currentLevel: level,
+      avatarUrl: safeFetchedAvatar || undefined,
+      appLanguage: localLang,
+      hasCompletedOnboarding: true,
+      isAuthenticated: true,
     });
-    setExtPassword('');
-    setExtConfirmPassword('');
-    setShowExtPassword(false);
-    setShowExtConfirmPassword(false);
-    setExtPasswordError('');
-    setQuickAuthError('');
-    playCorrectSound();
   };
 
   const handleSubmitExternalSetPassword = (e: React.FormEvent) => {
@@ -1071,24 +1257,31 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       saveAndSyncAvatar(safeDraftAvatar, normalizedContact, cleanName);
     }
 
+    const nowIso = new Date().toISOString();
     const qrToken = `qr_${Date.now()}_${Math.floor(1000 + Math.random() * 9000)}`;
     const signupMethod = provider === 'gmail' ? 'Gmail' : 'Telegram';
+    const initialLinkedProviders =
+      provider === 'gmail'
+        ? { gmail: { email: normalizedContact, linkedAt: nowIso } }
+        : { telegram: { identifier: normalizedContact, linkedAt: nowIso } };
     const newAccount: UserAccount = {
       id: `acc-${Date.now()}`,
       userName: cleanName,
       authMethod: provider,
       userIdentifier: normalizedContact,
       email: provider === 'gmail' ? normalizedContact : undefined,
-      phoneNumber: provider === 'telegram' ? normalizedContact : undefined,
+      phoneNumber: undefined,
+      linkedProviders: initialLinkedProviders,
+      backupIdentifiers: [normalizedContact],
       passcode: cleanPass,
-      role: tabMode === 'register' && regRole === 'teacher' ? 'Teacher' : 'Student',
-      status: 'pending',
-      approvalStatus: 'pending',
+      role: 'Student',
+      status: 'approved',
+      approvalStatus: 'approved',
       signupMethod,
       gender: 'unspecified',
       country: isEn ? 'Cambodia' : 'កម្ពុជា (Cambodia)',
       province: isEn ? 'Phnom Penh' : 'រាជធានីភ្នំពេញ (Phnom Penh)',
-      avatarUrl: safeDraftAvatar,
+      avatarUrl: safeDraftAvatar || undefined,
       qrToken,
       learningGoal: goal,
       dailyGoalMinutes: dailyMinutes,
@@ -1097,11 +1290,12 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       totalStudySeconds: 0,
       completedLessonIds: [],
       masteredVocabIds: [],
-      lastActiveDate: new Date().toISOString().split('T')[0],
-      createdAt: new Date().toISOString(),
+      lastActiveDate: nowIso.split('T')[0],
+      createdAt: nowIso,
     };
 
     saveAccount(newAccount);
+    setActiveUserIdentifier(normalizedContact);
     setExternalSignupDraft(null);
     setQuickAuthProvider(null);
     setQuickFullName('');
@@ -1109,18 +1303,23 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     setQuickFallbackNotice('');
     setExtPassword('');
     setExtConfirmPassword('');
-    setTabMode('signin');
-    setSignInSubTab('credentials');
-    setSignInInput(normalizedContact);
-    setSignInPassword('');
-    setPendingProfileCard({
-      provider,
-      fullName: cleanName,
-      identifier: normalizedContact,
-      avatarUrl: safeDraftAvatar,
+    setPendingProfileCard(null);
+    setPendingNotice(null);
+    playFanfareSound();
+    onComplete({
+      userName: cleanName,
+      email: newAccount.email,
+      authMethod: provider,
+      userIdentifier: normalizedContact,
+      linkedProviders: initialLinkedProviders,
+      backupIdentifiers: [normalizedContact],
+      role: 'Student',
+      qrToken,
+      avatarUrl: safeDraftAvatar || undefined,
+      appLanguage: localLang,
+      hasCompletedOnboarding: true,
+      isAuthenticated: true,
     });
-    setPendingNotice(getPendingApprovalMsg());
-    playCorrectSound();
   };
 
   // Open Gmail (real OAuth popup first, fallback modal on preview restriction) or Telegram Mini App / Widget flow
@@ -1153,6 +1352,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           fullName: outcome.profile.fullName,
           identifier: outcome.profile.email.toLowerCase(),
           fetchedAvatarUrl: outcome.profile.photoUrl,
+          verifiedByOAuth: true,
         });
         return;
       }
@@ -1172,8 +1372,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       setQuickContact('');
       setQuickFallbackNotice(
         isEn
-          ? 'Google sign-in popup is unavailable on this preview origin. Use the Google button or enter your Gmail details below to request access.'
-          : 'មិនអាចបើកផ្ទាំងចូល Google លើដែនសាកល្បងនេះបានទេ។ សូមប្រើប៊ូតុង Google ឬបញ្ចូលព័ត៌មាន Gmail ខាងក្រោមដើម្បីស្នើសុំចូលប្រើ។'
+          ? 'Google sign-in popup is unavailable on this preview origin. Use the Google button or enter your Gmail details below to continue immediately.'
+          : 'មិនអាចបើកផ្ទាំងចូល Google លើដែនសាកល្បងនេះបានទេ។ សូមប្រើប៊ូតុង Google ឬបញ្ចូលព័ត៌មាន Gmail ខាងក្រោមដើម្បីចូលប្រើភ្លាមៗ។'
       );
       return;
     }
@@ -1189,15 +1389,19 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             fullName: verified.profile.fullName,
             identifier: verified.profile.identifier,
             fetchedAvatarUrl: verified.profile.avatarUrl,
+            verifiedByServer: verified.profile.verifiedByServer,
+            verifiedRole: verified.profile.role,
+            telegramUserId: verified.profile.id,
+            telegramUsername: verified.profile.username,
           });
           return;
         }
       }
     } catch {
-      // ignore Telegram Mini App verification errors and fall back to web widget / bot deep-link
+      // ignore Telegram Mini App verification errors and fall back to web widget
     }
 
-    // Telegram Web flow: open modal with official Telegram Login Widget & Bot deep-link
+    // Telegram Web flow: open modal with official Telegram Login Widget
     setQuickAuthProvider('telegram');
     setQuickFullName('');
     setQuickContact('');
@@ -1209,6 +1413,10 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       fullName: tgProfile.fullName,
       identifier: tgProfile.identifier,
       fetchedAvatarUrl: tgProfile.avatarUrl,
+      verifiedByServer: tgProfile.verifiedByServer,
+      verifiedRole: tgProfile.role,
+      telegramUserId: tgProfile.id,
+      telegramUsername: tgProfile.username,
     });
   };
 
@@ -1229,6 +1437,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       fullName: profile.fullName,
       identifier: profile.email,
       fetchedAvatarUrl: profile.photoUrl,
+      verifiedByOAuth: true,
     });
   };
 
@@ -1258,12 +1467,12 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     }
     const normalizedContact = rawContact.toLowerCase();
 
-    const existingAccount = findAccountByCredentials(normalizedContact);
+    const existingAccount = findAccountByLinkedProvider('gmail', normalizedContact) || findAccountByCredentials(normalizedContact);
     if (!existingAccount && cleanName.length < 2) {
       setQuickAuthError(
         isEn
-          ? 'Please enter your full name to request access'
-          : 'សូមបញ្ចូលឈ្មោះពេញរបស់អ្នកដើម្បីស្នើសុំចូលប្រើប្រាស់'
+          ? 'Please enter your full name to continue'
+          : 'សូមបញ្ចូលឈ្មោះពេញរបស់អ្នកដើម្បីបន្ត'
       );
       playIncorrectSound();
       return;
@@ -1273,6 +1482,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       provider: 'gmail',
       fullName: cleanName || existingAccount?.userName || '',
       identifier: normalizedContact,
+      verifiedByOAuth: false,
     });
   };
 
@@ -2686,20 +2896,14 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                         isEn ? 'font-sans' : 'font-khmer'
                       }`}
                     >
-                      <span>{isEn ? 'Request Access' : 'ស្នើសុំចូលប្រើ'}</span>
+                      <span>{isEn ? 'Continue' : 'បន្ត'}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </form>
               ) : (
                 <div className="p-4 sm:p-5 space-y-4">
-                  <p className={`text-xs text-[#64748b] leading-relaxed ${isEn ? 'font-sans' : 'font-khmer'}`}>
-                    {isEn
-                      ? 'New accounts require admin approval before accessing lessons.'
-                      : 'គណនីថ្មីត្រូវការការអនុម័តពីអ្នកគ្រប់គ្រងជាមុនសិន ទើបអាចចូលប្រើប្រាស់បាន។'}
-                  </p>
-
-                  {/* Official Live Telegram Login Widget & Bot Deep-Link (@AngkorEnglishAuth_bot) */}
+                  {/* Official Live Telegram Login Widget (@AngkorEnglishAuth_bot) */}
                   {quickAuthProvider === 'telegram' && (
                     <div className="space-y-3">
                       <TelegramLoginWidgetButton

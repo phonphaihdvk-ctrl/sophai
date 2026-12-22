@@ -322,6 +322,23 @@ export interface AvatarCropConfig {
   zoom: number; // 1 to 2.2 (default 1)
 }
 
+export interface LinkedGmailAccount {
+  email: string;
+  linkedAt: string;
+}
+
+export interface LinkedTelegramAccount {
+  id?: number;
+  username?: string;
+  identifier: string;
+  linkedAt: string;
+}
+
+export interface LinkedProviders {
+  gmail?: LinkedGmailAccount;
+  telegram?: LinkedTelegramAccount;
+}
+
 export interface UserAccount {
   id: string;
   userName: string;
@@ -331,6 +348,7 @@ export interface UserAccount {
   phoneNumber?: string;
   secondaryContact?: string;
   backupIdentifiers?: string[];
+  linkedProviders?: LinkedProviders;
   passcode: string;
   role?: UserRole;
   status?: AccountApprovalStatus;
@@ -404,6 +422,7 @@ export interface UserProgress {
   phoneNumber?: string;
   secondaryContact?: string;
   backupIdentifiers?: string[];
+  linkedProviders?: LinkedProviders;
   role?: UserRole;
   authMethod?: AuthMethod;
   userIdentifier?: string;

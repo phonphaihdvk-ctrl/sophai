@@ -16,6 +16,8 @@ export interface TelegramNormalizedProfile {
   username?: string;
   identifier: string;
   avatarUrl?: string;
+  role?: 'Developer' | 'Admin' | 'Student';
+  verifiedByServer?: boolean;
 }
 
 export interface TelegramBotConfig {
@@ -179,6 +181,8 @@ export async function verifyTelegramWidgetPayload(
     const data = (await res.json()) as {
       ok?: boolean;
       configured?: boolean;
+      role?: 'Developer' | 'Admin' | 'Student';
+      isDeveloper?: boolean;
       user?: TelegramUserData;
       error?: string;
     };
@@ -189,10 +193,15 @@ export async function verifyTelegramWidgetPayload(
         error: data.error || 'Telegram verification failed.',
       };
     }
+    const baseProfile = normalizeTelegramUser(data.user);
     return {
       ok: true,
       configured: true,
-      profile: normalizeTelegramUser(data.user),
+      profile: {
+        ...baseProfile,
+        role: data.role || (data.isDeveloper ? 'Developer' : 'Student'),
+        verifiedByServer: true,
+      },
     };
   } catch {
     return { ok: false, error: 'Unable to reach Telegram verification server.' };
@@ -211,6 +220,8 @@ export async function verifyTelegramWebAppInitData(
     const data = (await res.json()) as {
       ok?: boolean;
       configured?: boolean;
+      role?: 'Developer' | 'Admin' | 'Student';
+      isDeveloper?: boolean;
       user?: TelegramUserData;
       error?: string;
     };
@@ -221,10 +232,15 @@ export async function verifyTelegramWebAppInitData(
         error: data.error || 'Telegram Mini App verification failed.',
       };
     }
+    const baseProfile = normalizeTelegramUser(data.user);
     return {
       ok: true,
       configured: true,
-      profile: normalizeTelegramUser(data.user),
+      profile: {
+        ...baseProfile,
+        role: data.role || (data.isDeveloper ? 'Developer' : 'Student'),
+        verifiedByServer: true,
+      },
     };
   } catch {
     return { ok: false, error: 'Unable to reach Telegram verification server.' };

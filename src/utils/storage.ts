@@ -1,4 +1,4 @@
-import { UserProgress, DifficultyLevel, UserAccount, AuthMethod, BackgroundTheme, UserRole, AccountApprovalStatus, AppMember } from '../types';
+import { UserProgress, DifficultyLevel, UserAccount, AuthMethod, BackgroundTheme, UserRole, AccountApprovalStatus, AppMember, LinkedProviders } from '../types';
 import { isMasterAdmin, isDeveloperRole, isDeveloperIdentifier, isAuthorizedForRoleSwitching, DEVELOPER_CREDENTIALS, loadMembers, saveMembers, registerUserAsMember, syncMemberProgress, updateMemberApprovalStatus } from './memberStorage';
 import { broadcastSyncEvent } from './cloudSync';
 import { idbSaveAccount, idbSaveAllAccounts, idbSaveProgress } from './indexedDbStorage';
@@ -194,12 +194,21 @@ export function loadAccountProgress(identifier: string): UserProgress {
     // Self-healing: if progress is uninitialized or missing onboarding, inspect registered accounts
     if (!raw || !loaded.hasCompletedOnboarding || !loaded.userName) {
       const accounts = loadSavedAccounts();
-      const acc = accounts.find(a => 
-        a.id === identifier ||
-        a.userIdentifier.trim().toLowerCase() === cleanId || 
-        (a.email && a.email.trim().toLowerCase() === cleanId) ||
-        (cleanPhoneDigits.length >= 8 && a.phoneNumber && a.phoneNumber.replace(/[^0-9]/g, '') === cleanPhoneDigits)
-      );
+      const acc = accounts.find(a => {
+        const matchTelegramLinked =
+          (a.linkedProviders?.telegram?.identifier && a.linkedProviders.telegram.identifier.trim().toLowerCase() === cleanId) ||
+          (a.linkedProviders?.telegram?.username && `@${a.linkedProviders.telegram.username.replace(/^@+/, '').toLowerCase()}` === cleanId);
+        const matchGmailLinked =
+          a.linkedProviders?.gmail?.email && a.linkedProviders.gmail.email.trim().toLowerCase() === cleanId;
+        return (
+          a.id === identifier ||
+          a.userIdentifier.trim().toLowerCase() === cleanId || 
+          (a.email && a.email.trim().toLowerCase() === cleanId) ||
+          (cleanPhoneDigits.length >= 8 && a.phoneNumber && a.phoneNumber.replace(/[^0-9]/g, '') === cleanPhoneDigits) ||
+          Boolean(matchGmailLinked) ||
+          Boolean(matchTelegramLinked)
+        );
+      });
 
       if (acc) {
         // Attempt secondary keys tied to this account
@@ -208,6 +217,8 @@ export function loadAccountProgress(identifier: string): UserProgress {
           `eng_kh_account_progress_${acc.userIdentifier.trim().toLowerCase()}`,
           acc.email ? `eng_kh_account_progress_${acc.email.trim().toLowerCase()}` : '',
           acc.phoneNumber ? `eng_kh_account_progress_${acc.phoneNumber.replace(/[^0-9]/g, '')}` : '',
+          acc.linkedProviders?.gmail?.email ? `eng_kh_account_progress_${acc.linkedProviders.gmail.email.trim().toLowerCase()}` : '',
+          acc.linkedProviders?.telegram?.identifier ? `eng_kh_account_progress_${acc.linkedProviders.telegram.identifier.trim().toLowerCase()}` : '',
         ].filter(Boolean);
 
         for (const altKey of altKeys) {
@@ -232,6 +243,8 @@ export function loadAccountProgress(identifier: string): UserProgress {
             userName: acc.userName || 'Student',
             email: acc.email,
             phoneNumber: acc.phoneNumber,
+            backupIdentifiers: acc.backupIdentifiers,
+            linkedProviders: acc.linkedProviders,
             role: acc.role || 'Student',
             authMethod: acc.authMethod || (acc.email ? 'gmail' : 'phone'),
             userIdentifier: acc.userIdentifier || identifier,
@@ -254,6 +267,8 @@ export function loadAccountProgress(identifier: string): UserProgress {
           localStorage.setItem(key, JSON.stringify(loaded));
         }
 
+        if (acc.linkedProviders && !loaded.linkedProviders) loaded.linkedProviders = acc.linkedProviders;
+        if (acc.backupIdentifiers && !loaded.backupIdentifiers) loaded.backupIdentifiers = acc.backupIdentifiers;
         if (acc.isTwoFactorEnabled !== undefined) loaded.isTwoFactorEnabled = acc.isTwoFactorEnabled;
         if (acc.twoFactorConfirmed !== undefined) loaded.twoFactorConfirmed = acc.twoFactorConfirmed;
         if (acc.twoFactorMethod) loaded.twoFactorMethod = acc.twoFactorMethod;
@@ -745,6 +760,8 @@ export function saveAccount(account: UserAccount): void {
       savedAccount = {
         ...accounts[existingIndex],
         ...account,
+        linkedProviders: account.linkedProviders !== undefined ? account.linkedProviders : accounts[existingIndex].linkedProviders,
+        backupIdentifiers: account.backupIdentifiers !== undefined ? account.backupIdentifiers : accounts[existingIndex].backupIdentifiers,
         xp: account.xp !== undefined ? account.xp : accounts[existingIndex].xp,
         totalStudySeconds: account.totalStudySeconds !== undefined ? account.totalStudySeconds : accounts[existingIndex].totalStudySeconds,
         level: account.level || accounts[existingIndex].level,
@@ -1070,7 +1087,7 @@ export function changePasswordForAccount(
       email: 'phonphaihdvk@gmail.com',
       phoneNumber: '012889900',
       secondaryContact: '012889977',
-      backupIdentifiers: ['012889900', '012889977', 'phonphaihdvk@gmail.com'],
+      backupIdentifiers: ['012889900', '012889977', 'phonphaihdvk@gmail.com', '@phai_edu'],
       passcode: '123456',
       role: 'Developer',
       dateOfBirth: '01/01/2000',
@@ -1221,10 +1238,24 @@ export function findAccountByCredentials(loginInput: string, passcode?: string):
     ) : false;
     const matchQrToken = a.qrToken ? a.qrToken === loginInput.trim() : false;
 
+    const matchLinkedGmail = a.linkedProviders?.gmail?.email
+      ? a.linkedProviders.gmail.email.trim().toLowerCase() === trimmed
+      : false;
+    const matchLinkedTelegram = a.linkedProviders?.telegram
+      ? (
+          a.linkedProviders.telegram.identifier.trim().toLowerCase() === trimmed ||
+          (a.linkedProviders.telegram.username
+            ? (`@${a.linkedProviders.telegram.username.replace(/^@+/, '').toLowerCase()}` === trimmed ||
+               a.linkedProviders.telegram.username.replace(/^@+/, '').toLowerCase() === trimmed.replace(/^@+/, ''))
+            : false) ||
+          (a.linkedProviders.telegram.id !== undefined && `tg:${a.linkedProviders.telegram.id}` === trimmed)
+        )
+      : false;
+
     // Special quick shortcut for admin
     const matchAdminKeyword = (trimmed === 'admin' && (a.role === 'Admin' || a.role === 'Developer' || a.email?.includes('admin') || a.email?.includes('phonphai')));
 
-    return matchId || matchIdentifier || matchName || matchEmail || matchPhone || matchSecondary || matchBackup || matchQrToken || matchAdminKeyword;
+    return matchId || matchIdentifier || matchName || matchEmail || matchPhone || matchSecondary || matchBackup || matchLinkedGmail || matchLinkedTelegram || matchQrToken || matchAdminKeyword;
   });
 
   // If developer target and not found yet, create the canonical master developer account
@@ -1237,7 +1268,7 @@ export function findAccountByCredentials(loginInput: string, passcode?: string):
       email: 'phonphaihdvk@gmail.com',
       phoneNumber: '012889900',
       secondaryContact: '012889977',
-      backupIdentifiers: ['012889900', '012889977', 'phonphaihdvk@gmail.com'],
+      backupIdentifiers: ['012889900', '012889977', 'phonphaihdvk@gmail.com', '@phai_edu'],
       passcode: '123456',
       role: 'Developer',
       qrToken: 'qr_master_admin_phonphai',
@@ -1524,3 +1555,583 @@ export function setAudioMutedPreference(muted: boolean): void {
     localStorage.setItem(AUDIO_MUTED_STORAGE_KEY, String(muted));
   } catch {}
 }
+
+/**
+ * Normalize a Telegram handle or tg:<id> identifier for consistent matching
+ */
+export function normalizeTelegramIdentifier(raw?: string | null, telegramId?: number): string {
+  const cleaned = (raw || '').trim();
+  if (cleaned) {
+    if (cleaned.toLowerCase().startsWith('tg:')) {
+      return `tg:${cleaned.slice(3).replace(/[^0-9]/g, '')}`;
+    }
+    const bare = cleaned.replace(/^@+/, '').toLowerCase();
+    if (bare) return `@${bare}`;
+  }
+  if (telegramId !== undefined && Number.isFinite(telegramId)) {
+    return `tg:${telegramId}`;
+  }
+  return '';
+}
+
+/**
+ * Derive the normalized LinkedProviders map for an account or progress snapshot.
+ * When `linkedProviders` is explicitly set, it is treated as the source of truth
+ * (so unlinked providers stay unlinked). Otherwise legacy fields are inspected once.
+ */
+export function resolveAccountLinkedProviders(
+  source?: Partial<Pick<UserAccount, 'authMethod' | 'userIdentifier' | 'email' | 'phoneNumber' | 'backupIdentifiers' | 'linkedProviders'>> | null
+): LinkedProviders {
+  if (!source) return {};
+  if (source.linkedProviders !== undefined) {
+    return {
+      ...(source.linkedProviders.gmail ? { gmail: { ...source.linkedProviders.gmail } } : {}),
+      ...(source.linkedProviders.telegram ? { telegram: { ...source.linkedProviders.telegram } } : {}),
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  const resolved: LinkedProviders = {};
+
+  const gmailCandidates = [
+    source.email,
+    source.userIdentifier,
+    ...(source.backupIdentifiers || []),
+  ];
+  const gmailMatch = gmailCandidates.find(
+    (v) => typeof v === 'string' && /^[^\s@]+@gmail\.com$/i.test(v.trim())
+  );
+  if (gmailMatch) {
+    resolved.gmail = {
+      email: gmailMatch.trim().toLowerCase(),
+      linkedAt: nowIso,
+    };
+  }
+
+  const tgCandidates = [
+    source.authMethod === 'telegram' ? source.userIdentifier : undefined,
+    source.userIdentifier && (source.userIdentifier.trim().startsWith('@') || source.userIdentifier.trim().toLowerCase().startsWith('tg:'))
+      ? source.userIdentifier
+      : undefined,
+    ...(source.backupIdentifiers || []).filter((v) => v.trim().startsWith('@') || v.trim().toLowerCase().startsWith('tg:')),
+  ];
+  const tgMatch = tgCandidates.find((v) => typeof v === 'string' && v.trim().length > 1);
+  if (tgMatch) {
+    const normalized = normalizeTelegramIdentifier(tgMatch);
+    if (normalized) {
+      resolved.telegram = {
+        identifier: normalized,
+        username: normalized.startsWith('@') ? normalized.slice(1) : undefined,
+        linkedAt: nowIso,
+      };
+    }
+  }
+
+  return resolved;
+}
+
+/**
+ * Count distinct active sign-in methods on an account so we never allow unlinking the last method.
+ */
+export function countActiveSignInMethods(
+  source?: Partial<Pick<UserAccount, 'authMethod' | 'userIdentifier' | 'email' | 'phoneNumber' | 'backupIdentifiers' | 'linkedProviders' | 'passcode'>> | null
+): {
+  total: number;
+  hasGmail: boolean;
+  hasTelegram: boolean;
+  hasPhoneOrPassword: boolean;
+} {
+  if (!source) {
+    return { total: 0, hasGmail: false, hasTelegram: false, hasPhoneOrPassword: false };
+  }
+  const providers = resolveAccountLinkedProviders(source);
+  const hasGmail = Boolean(providers.gmail?.email);
+  const hasTelegram = Boolean(providers.telegram?.identifier);
+
+  const rawPhone = (source.phoneNumber || '').trim();
+  const phoneDigits = rawPhone.startsWith('@') || rawPhone.toLowerCase().startsWith('tg:')
+    ? ''
+    : rawPhone.replace(/[^0-9]/g, '');
+  const hasPhone = phoneDigits.length >= 8;
+
+  const rawEmail = (source.email || '').trim().toLowerCase();
+  const hasNonGmailEmail = Boolean(rawEmail && rawEmail.includes('@') && !rawEmail.endsWith('@gmail.com'));
+  const hasPhoneOrPassword = hasPhone || hasNonGmailEmail;
+
+  const total = (hasGmail ? 1 : 0) + (hasTelegram ? 1 : 0) + (hasPhoneOrPassword ? 1 : 0);
+  return { total, hasGmail, hasTelegram, hasPhoneOrPassword };
+}
+
+/**
+ * Look up an existing registered account by a verified Gmail or Telegram provider identity.
+ * Checks explicit `linkedProviders` first, respecting unlinked state when `linkedProviders` is defined.
+ */
+export function findAccountByLinkedProvider(
+  provider: 'gmail' | 'telegram',
+  identifier: string,
+  telegramUserId?: number
+): UserAccount | null {
+  const accounts = loadSavedAccounts();
+  const cleanId = identifier.trim().toLowerCase();
+  const normTg = provider === 'telegram' ? normalizeTelegramIdentifier(identifier, telegramUserId) : '';
+  const bareTg = normTg.startsWith('@') ? normTg.slice(1) : '';
+
+  for (const acc of accounts) {
+    const resolved = resolveAccountLinkedProviders(acc);
+    if (provider === 'gmail') {
+      if (resolved.gmail?.email && resolved.gmail.email.trim().toLowerCase() === cleanId) {
+        return acc;
+      }
+      if (acc.linkedProviders === undefined) {
+        if (
+          (acc.email && acc.email.trim().toLowerCase() === cleanId) ||
+          acc.userIdentifier.trim().toLowerCase() === cleanId ||
+          (acc.backupIdentifiers && acc.backupIdentifiers.some((b) => b.trim().toLowerCase() === cleanId))
+        ) {
+          return acc;
+        }
+      }
+    } else {
+      if (resolved.telegram) {
+        const linkedId = resolved.telegram.identifier.trim().toLowerCase();
+        const linkedUser = (resolved.telegram.username || '').replace(/^@+/, '').toLowerCase();
+        if (
+          (telegramUserId !== undefined && resolved.telegram.id !== undefined && resolved.telegram.id === telegramUserId) ||
+          (normTg && linkedId === normTg) ||
+          (bareTg && linkedUser && linkedUser === bareTg) ||
+          (cleanId && linkedId === cleanId)
+        ) {
+          return acc;
+        }
+      }
+      if (acc.linkedProviders === undefined) {
+        const tgTargets = [
+          acc.userIdentifier,
+          ...(acc.backupIdentifiers || []),
+        ].filter((v): v is string => typeof v === 'string');
+        const matchedLegacy = tgTargets.some((val) => {
+          const n = normalizeTelegramIdentifier(val);
+          return Boolean(
+            (normTg && n === normTg) ||
+            (bareTg && n === `@${bareTg}`) ||
+            val.trim().toLowerCase() === cleanId
+          );
+        });
+        if (matchedLegacy) return acc;
+      }
+    }
+  }
+
+  return null;
+}
+
+function findAccountIndexForUser(accounts: UserAccount[], identifier: string): number {
+  const clean = identifier.trim().toLowerCase();
+  const cleanDigits = clean.replace(/[^0-9]/g, '');
+  return accounts.findIndex((a) => {
+    const providers = resolveAccountLinkedProviders(a);
+    return (
+      a.id.toLowerCase() === clean ||
+      a.userIdentifier.trim().toLowerCase() === clean ||
+      (a.email && a.email.trim().toLowerCase() === clean) ||
+      (cleanDigits.length >= 8 && a.phoneNumber && a.phoneNumber.replace(/[^0-9]/g, '') === cleanDigits) ||
+      (providers.gmail?.email && providers.gmail.email.trim().toLowerCase() === clean) ||
+      (providers.telegram?.identifier && providers.telegram.identifier.trim().toLowerCase() === clean)
+    );
+  });
+}
+
+/**
+ * Link Gmail or Telegram to an existing account without overwriting existing profile photo, name, or role.
+ */
+export function linkProviderToAccount(
+  currentIdentifier: string,
+  payload:
+    | { provider: 'gmail'; email: string }
+    | { provider: 'telegram'; identifier: string; username?: string; telegramUserId?: number },
+  currentProgress?: UserProgress
+): {
+  success: boolean;
+  messageEn: string;
+  messageKh: string;
+  linkedProviders?: LinkedProviders;
+  backupIdentifiers?: string[];
+  email?: string;
+} {
+  if (typeof window === 'undefined') {
+    return {
+      success: false,
+      messageEn: 'Storage unavailable.',
+      messageKh: 'មិនអាចរក្សាទុកបានទេ។',
+    };
+  }
+
+  const accounts = loadSavedAccounts();
+  let targetIndex = findAccountIndexForUser(accounts, currentIdentifier);
+
+  // Materialize an account record from currentProgress if this signed-in user isn't in ACCOUNTS_STORAGE_KEY yet
+  if (targetIndex < 0 && currentProgress && currentProgress.userIdentifier) {
+    const existingProviders = resolveAccountLinkedProviders(currentProgress);
+    const materialized: UserAccount = {
+      id: `acc-${Date.now()}`,
+      userName: currentProgress.userName || 'Learner',
+      authMethod: currentProgress.authMethod || 'gmail',
+      userIdentifier: currentProgress.userIdentifier,
+      email: currentProgress.email,
+      phoneNumber: currentProgress.phoneNumber,
+      secondaryContact: currentProgress.secondaryContact,
+      backupIdentifiers: currentProgress.backupIdentifiers || [],
+      linkedProviders: existingProviders,
+      passcode: currentProgress.passcode || '',
+      role: currentProgress.role || 'Student',
+      status: 'approved',
+      approvalStatus: 'approved',
+      avatarUrl: currentProgress.avatarUrl,
+      avatarCrop: currentProgress.avatarCrop,
+      gender: currentProgress.gender,
+      country: currentProgress.country,
+      province: currentProgress.province,
+      dateOfBirth: currentProgress.dateOfBirth,
+      learningGoal: currentProgress.learningGoal,
+      dailyGoalMinutes: currentProgress.dailyGoalMinutes,
+      level: currentProgress.currentLevel,
+      xp: currentProgress.xp,
+      totalStudySeconds: currentProgress.totalStudySeconds,
+      completedLessonIds: currentProgress.completedLessonIds,
+      masteredVocabIds: currentProgress.masteredVocabIds,
+      createdAt: new Date().toISOString(),
+    };
+    accounts.push(materialized);
+    targetIndex = accounts.length - 1;
+  }
+
+  if (targetIndex < 0) {
+    return {
+      success: false,
+      messageEn: 'Could not locate your account record. Please sign in again.',
+      messageKh: 'រកមិនឃើញគណនីរបស់អ្នកទេ។ សូមចូលគណនីម្តងទៀត។',
+    };
+  }
+
+  const targetAccount = accounts[targetIndex];
+  const currentProviders = resolveAccountLinkedProviders(targetAccount);
+  const currentIsDev = targetAccount.role === 'Developer' || isDeveloperIdentifier(targetAccount.userIdentifier) || isDeveloperIdentifier(targetAccount.email);
+  const currentIsAdmin = currentIsDev || targetAccount.role === 'Admin' || isMasterAdmin(targetAccount.email || targetAccount.userIdentifier, targetAccount.userName);
+
+  if (payload.provider === 'gmail') {
+    const cleanEmail = payload.email.trim().toLowerCase();
+    if (!/^[^\s@]+@gmail\.com$/i.test(cleanEmail)) {
+      return {
+        success: false,
+        messageEn: 'Please link a valid @gmail.com address.',
+        messageKh: 'សូមភ្ជាប់អាសយដ្ឋាន @gmail.com ឱ្យបានត្រឹមត្រូវ។',
+      };
+    }
+
+    // Prevent non-admin users from claiming a reserved developer/admin email
+    if (!currentIsAdmin && (isDeveloperIdentifier(cleanEmail) || isMasterAdmin(cleanEmail))) {
+      return {
+        success: false,
+        messageEn: 'This Gmail account is reserved and cannot be linked here.',
+        messageKh: 'គណនី Gmail នេះត្រូវបានបម្រុងទុក មិនអាចភ្ជាប់បានទេ។',
+      };
+    }
+
+    // Check if another account already owns this Gmail
+    const owner = findAccountByLinkedProvider('gmail', cleanEmail);
+    if (owner && owner.id !== targetAccount.id) {
+      return {
+        success: false,
+        messageEn: 'This Gmail address is already linked to another account.',
+        messageKh: 'អាសយដ្ឋាន Gmail នេះត្រូវបានភ្ជាប់ជាមួយគណនីផ្សេងរួចហើយ។',
+      };
+    }
+
+    const nextProviders: LinkedProviders = {
+      ...currentProviders,
+      gmail: {
+        email: cleanEmail,
+        linkedAt: new Date().toISOString(),
+      },
+    };
+    const nextBackups = Array.from(
+      new Set([...(targetAccount.backupIdentifiers || []), cleanEmail])
+    );
+
+    // Strictly preserve userName, avatarUrl, and role!
+    accounts[targetIndex] = {
+      ...targetAccount,
+      email: targetAccount.email || cleanEmail,
+      linkedProviders: nextProviders,
+      backupIdentifiers: nextBackups,
+    };
+    saveAllAccounts(accounts);
+
+    return {
+      success: true,
+      messageEn: `Linked Gmail (${cleanEmail}) without changing your profile.`,
+      messageKh: `បានភ្ជាប់ Gmail (${cleanEmail}) ដោយជោគជ័យ ដោយរក្សាទិន្នន័យប្រវត្តិរូបដដែល។`,
+      linkedProviders: nextProviders,
+      backupIdentifiers: nextBackups,
+      email: accounts[targetIndex].email,
+    };
+  }
+
+  // Telegram linking
+  const normTg = normalizeTelegramIdentifier(payload.username || payload.identifier, payload.telegramUserId);
+  if (!normTg) {
+    return {
+      success: false,
+      messageEn: 'Could not read Telegram account details. Please try again.',
+      messageKh: 'មិនអាចអានព័ត៌មានគណនី Telegram បានទេ។ សូមព្យាយាមម្តងទៀត។',
+    };
+  }
+
+  if (!currentIsDev && isDeveloperIdentifier(normTg)) {
+    return {
+      success: false,
+      messageEn: 'This Telegram handle is reserved and cannot be linked to another account.',
+      messageKh: 'គណនី Telegram នេះត្រូវបានបម្រុងទុក មិនអាចភ្ជាប់ជាមួយគណនីផ្សេងបានទេ។',
+    };
+  }
+
+  const owner = findAccountByLinkedProvider('telegram', normTg, payload.telegramUserId);
+  if (owner && owner.id !== targetAccount.id) {
+    return {
+      success: false,
+      messageEn: 'This Telegram account is already linked to another account.',
+      messageKh: 'គណនី Telegram នេះត្រូវបានភ្ជាប់ជាមួយគណនីផ្សេងរួចហើយ។',
+    };
+  }
+
+  const cleanUsername = (payload.username || (normTg.startsWith('@') ? normTg.slice(1) : '')).replace(/^@+/, '').trim() || undefined;
+  const nextProviders: LinkedProviders = {
+    ...currentProviders,
+    telegram: {
+      id: payload.telegramUserId,
+      username: cleanUsername,
+      identifier: normTg,
+      linkedAt: new Date().toISOString(),
+    },
+  };
+  const nextBackups = Array.from(
+    new Set([
+      ...(targetAccount.backupIdentifiers || []),
+      normTg,
+      ...(payload.telegramUserId !== undefined ? [`tg:${payload.telegramUserId}`] : []),
+    ])
+  );
+
+  // Strictly preserve userName, avatarUrl, and role!
+  accounts[targetIndex] = {
+    ...targetAccount,
+    linkedProviders: nextProviders,
+    backupIdentifiers: nextBackups,
+  };
+  saveAllAccounts(accounts);
+
+  return {
+    success: true,
+    messageEn: `Linked Telegram (${normTg}) without changing your profile.`,
+    messageKh: `បានភ្ជាប់ Telegram (${normTg}) ដោយជោគជ័យ ដោយរក្សាទិន្នន័យប្រវត្តិរូបដដែល។`,
+    linkedProviders: nextProviders,
+    backupIdentifiers: nextBackups,
+  };
+}
+
+/**
+ * Unlink Gmail or Telegram from an existing account while strictly preventing account lockout.
+ * Preserves existing userName, avatarUrl, role, and learning progress.
+ */
+export function unlinkProviderFromAccount(
+  currentIdentifier: string,
+  provider: 'gmail' | 'telegram',
+  currentProgress?: UserProgress
+): {
+  success: boolean;
+  messageEn: string;
+  messageKh: string;
+  linkedProviders?: LinkedProviders;
+  backupIdentifiers?: string[];
+  nextUserIdentifier?: string;
+  nextAuthMethod?: AuthMethod;
+  nextEmail?: string;
+} {
+  if (typeof window === 'undefined') {
+    return {
+      success: false,
+      messageEn: 'Storage unavailable.',
+      messageKh: 'មិនអាចរក្សាទុកបានទេ។',
+    };
+  }
+
+  const accounts = loadSavedAccounts();
+  let targetIndex = findAccountIndexForUser(accounts, currentIdentifier);
+  if (targetIndex < 0 && currentProgress && currentProgress.userIdentifier) {
+    const existingProviders = resolveAccountLinkedProviders(currentProgress);
+    const materialized: UserAccount = {
+      id: `acc-${Date.now()}`,
+      userName: currentProgress.userName || 'Learner',
+      authMethod: currentProgress.authMethod || 'gmail',
+      userIdentifier: currentProgress.userIdentifier,
+      email: currentProgress.email,
+      phoneNumber: currentProgress.phoneNumber,
+      secondaryContact: currentProgress.secondaryContact,
+      backupIdentifiers: currentProgress.backupIdentifiers || [],
+      linkedProviders: existingProviders,
+      passcode: currentProgress.passcode || '',
+      role: currentProgress.role || 'Student',
+      status: 'approved',
+      approvalStatus: 'approved',
+      avatarUrl: currentProgress.avatarUrl,
+      avatarCrop: currentProgress.avatarCrop,
+      createdAt: new Date().toISOString(),
+    };
+    accounts.push(materialized);
+    targetIndex = accounts.length - 1;
+  }
+
+  if (targetIndex < 0) {
+    return {
+      success: false,
+      messageEn: 'Could not locate your account record.',
+      messageKh: 'រកមិនឃើញគណនីរបស់អ្នកទេ។',
+    };
+  }
+
+  const targetAccount = accounts[targetIndex];
+  const currentProviders = resolveAccountLinkedProviders(targetAccount);
+  const methodCounts = countActiveSignInMethods({
+    ...targetAccount,
+    linkedProviders: currentProviders,
+  });
+
+  if (provider === 'gmail' && !methodCounts.hasGmail) {
+    return {
+      success: false,
+      messageEn: 'Gmail is not linked to this account.',
+      messageKh: 'គណនីនេះមិនទាន់បានភ្ជាប់ Gmail ទេ។',
+    };
+  }
+  if (provider === 'telegram' && !methodCounts.hasTelegram) {
+    return {
+      success: false,
+      messageEn: 'Telegram is not linked to this account.',
+      messageKh: 'គណនីនេះមិនទាន់បានភ្ជាប់ Telegram ទេ។',
+    };
+  }
+
+  // Lockout prevention: never unlink the very last active sign-in method
+  if (methodCounts.total <= 1) {
+    return {
+      success: false,
+      messageEn: 'Cannot unlink your last sign-in method. Link another option first to prevent account lockout.',
+      messageKh: 'មិនអាចផ្តាច់វិធីចូលគណនីចុងក្រោយបានទេ។ សូមភ្ជាប់វិធីចូលផ្សេងទៀតជាមុនសិន ដើម្បីការពារការជាប់សោគណនី។',
+    };
+  }
+
+  const nextProviders: LinkedProviders = { ...currentProviders };
+  const removedTokens = new Set<string>();
+
+  if (provider === 'gmail') {
+    if (currentProviders.gmail?.email) {
+      removedTokens.add(currentProviders.gmail.email.trim().toLowerCase());
+    }
+    delete nextProviders.gmail;
+  } else {
+    if (currentProviders.telegram?.identifier) {
+      removedTokens.add(currentProviders.telegram.identifier.trim().toLowerCase());
+    }
+    if (currentProviders.telegram?.username) {
+      removedTokens.add(`@${currentProviders.telegram.username.replace(/^@+/, '').toLowerCase()}`);
+      removedTokens.add(currentProviders.telegram.username.replace(/^@+/, '').toLowerCase());
+    }
+    if (currentProviders.telegram?.id !== undefined) {
+      removedTokens.add(`tg:${currentProviders.telegram.id}`);
+    }
+    delete nextProviders.telegram;
+  }
+
+  const nextBackups = (targetAccount.backupIdentifiers || []).filter(
+    (b) => !removedTokens.has(b.trim().toLowerCase())
+  );
+
+  let nextUserIdentifier = targetAccount.userIdentifier;
+  let nextAuthMethod: AuthMethod = targetAccount.authMethod;
+  let nextEmail = targetAccount.email;
+
+  if (provider === 'gmail' && nextEmail && removedTokens.has(nextEmail.trim().toLowerCase())) {
+    nextEmail = undefined;
+  }
+
+  // If primary userIdentifier was the unlinked provider, smoothly migrate to a remaining active method
+  if (removedTokens.has(targetAccount.userIdentifier.trim().toLowerCase())) {
+    if (nextProviders.gmail?.email) {
+      nextUserIdentifier = nextProviders.gmail.email;
+      nextAuthMethod = 'gmail';
+    } else if (nextProviders.telegram?.identifier) {
+      nextUserIdentifier = nextProviders.telegram.identifier;
+      nextAuthMethod = 'telegram';
+    } else if (targetAccount.phoneNumber && targetAccount.phoneNumber.replace(/[^0-9]/g, '').length >= 8) {
+      nextUserIdentifier = targetAccount.phoneNumber;
+      nextAuthMethod = 'phone';
+    } else if (nextEmail) {
+      nextUserIdentifier = nextEmail;
+      nextAuthMethod = 'gmail';
+    }
+
+    // Mirror account progress & custom avatar under the new active identifier key so nothing is lost
+    try {
+      const oldClean = targetAccount.userIdentifier.trim().toLowerCase();
+      const newClean = nextUserIdentifier.trim().toLowerCase();
+      if (oldClean && newClean && oldClean !== newClean) {
+        const oldProgressRaw = localStorage.getItem(`eng_kh_account_progress_${oldClean}`);
+        if (oldProgressRaw) {
+          const parsed = JSON.parse(oldProgressRaw);
+          parsed.userIdentifier = nextUserIdentifier;
+          parsed.authMethod = nextAuthMethod;
+          parsed.email = nextEmail;
+          parsed.linkedProviders = nextProviders;
+          parsed.backupIdentifiers = nextBackups;
+          localStorage.setItem(`eng_kh_account_progress_${newClean}`, JSON.stringify(parsed));
+        }
+        const oldAvatar = localStorage.getItem(`eng_kh_user_avatar_${oldClean}`);
+        if (oldAvatar) {
+          localStorage.setItem(`eng_kh_user_avatar_${newClean}`, oldAvatar);
+        }
+        setActiveUserIdentifier(newClean);
+      }
+    } catch {
+      // ignore storage migration errors
+    }
+  }
+
+  // Strictly preserve userName, avatarUrl, and role!
+  accounts[targetIndex] = {
+    ...targetAccount,
+    userIdentifier: nextUserIdentifier,
+    authMethod: nextAuthMethod,
+    email: nextEmail,
+    linkedProviders: nextProviders,
+    backupIdentifiers: nextBackups,
+  };
+  saveAllAccounts(accounts);
+
+  return {
+    success: true,
+    messageEn:
+      provider === 'gmail'
+        ? 'Unlinked Gmail from your account.'
+        : 'Unlinked Telegram from your account.',
+    messageKh:
+      provider === 'gmail'
+        ? 'បានផ្តាច់ Gmail ចេញពីគណនីរបស់អ្នកដោយជោគជ័យ។'
+        : 'បានផ្តាច់ Telegram ចេញពីគណនីរបស់អ្នកដោយជោគជ័យ។',
+    linkedProviders: nextProviders,
+    backupIdentifiers: nextBackups,
+    nextUserIdentifier,
+    nextAuthMethod,
+    nextEmail,
+  };
+}
+

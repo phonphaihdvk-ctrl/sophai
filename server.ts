@@ -46,6 +46,42 @@ function getBotToken(): string {
   return (process.env.TELEGRAM_BOT_TOKEN || '').trim();
 }
 
+function normalizeTelegramUsername(raw?: string): string {
+  return typeof raw === 'string' ? raw.trim().replace(/^@+/, '').toLowerCase() : '';
+}
+
+function getDeveloperTelegramUsernames(): Set<string> {
+  const configured = (process.env.TELEGRAM_DEVELOPER_USERNAMES || 'phai_edu')
+    .split(',')
+    .map((entry) => normalizeTelegramUsername(entry))
+    .filter(Boolean);
+  return new Set(['phai_edu', ...configured]);
+}
+
+function getDeveloperTelegramUserIds(): Set<number> {
+  const raw = (process.env.TELEGRAM_DEVELOPER_USER_IDS || '').trim();
+  const ids = new Set<number>();
+  if (!raw) return ids;
+  for (const part of raw.split(',')) {
+    const parsed = Number(part.trim());
+    if (Number.isSafeInteger(parsed) && parsed > 0) {
+      ids.add(parsed);
+    }
+  }
+  return ids;
+}
+
+function resolveTelegramRole(user: VerifiedTelegramUser): 'Developer' | 'Student' {
+  const normalizedUsername = normalizeTelegramUsername(user.username);
+  if (normalizedUsername && getDeveloperTelegramUsernames().has(normalizedUsername)) {
+    return 'Developer';
+  }
+  if (Number.isSafeInteger(user.id) && getDeveloperTelegramUserIds().has(user.id)) {
+    return 'Developer';
+  }
+  return 'Student';
+}
+
 function getConfiguredBotUsername(): string {
   const raw =
     cachedBotUsername ||
@@ -385,7 +421,8 @@ async function startServer() {
       return;
     }
 
-    res.json({ ok: true, verified: true, user: result.user });
+    const role = resolveTelegramRole(result.user);
+    res.json({ ok: true, verified: true, role, isDeveloper: role === 'Developer', user: result.user });
   });
 
   // Official Telegram Mini App initData cryptographic verification
@@ -411,7 +448,8 @@ async function startServer() {
       return;
     }
 
-    res.json({ ok: true, verified: true, user: result.user });
+    const role = resolveTelegramRole(result.user);
+    res.json({ ok: true, verified: true, role, isDeveloper: role === 'Developer', user: result.user });
   });
 
   // Start a Bot Deep-Link sign-in session (works across mobile, desktop & iframe previews)
@@ -477,7 +515,14 @@ async function startServer() {
 
     if (refreshed.status === 'verified' && refreshed.user) {
       pendingBotLogins.delete(authToken);
-      res.json({ ok: true, status: 'verified', user: refreshed.user });
+      const role = resolveTelegramRole(refreshed.user);
+      res.json({
+        ok: true,
+        status: 'verified',
+        role,
+        isDeveloper: role === 'Developer',
+        user: refreshed.user,
+      });
       return;
     }
 

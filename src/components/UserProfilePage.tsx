@@ -43,7 +43,11 @@ import {
   PenTool,
   Award,
   Crop,
-  ChevronDown
+  ChevronDown,
+  Link2,
+  Unlink,
+  Send,
+  Loader2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { UserProgress, UserRole, UserGender, LearningGoal, UserCoverConfig, CoverThemeType, TwoFactorMethod, AvatarCropConfig } from '../types';
@@ -59,7 +63,30 @@ import {
   saveAndSyncAvatarCrop,
   getStoredAvatarCrop,
 } from '../utils/avatarUtils';
-import { changePasswordForAccount, saveUserProgress, loadSavedAccounts, getDisplayUserId } from '../utils/storage';
+import {
+  changePasswordForAccount,
+  saveUserProgress,
+  loadSavedAccounts,
+  getDisplayUserId,
+  resolveAccountLinkedProviders,
+  countActiveSignInMethods,
+  linkProviderToAccount,
+  unlinkProviderFromAccount,
+} from '../utils/storage';
+import { TelegramLoginWidgetButton } from './TelegramLoginWidgetButton';
+import { GoogleSignInButton, isInAppBrowser } from './GoogleSignInButton';
+import {
+  signInWithGoogleAccount,
+  getConfiguredGoogleClientId,
+  parseGoogleIdTokenProfile,
+} from '../utils/googleAuth';
+import {
+  TelegramNormalizedProfile,
+  getConfiguredTelegramBotUsername,
+  getTelegramMiniAppInitData,
+  verifyTelegramWebAppInitData,
+  fetchTelegramBotConfig,
+} from '../utils/telegramAuth';
 import { THEME_COLORS } from './ThemeAndFontSettingsModal';
 import { CoverCustomizerModal } from './CoverCustomizerModal';
 import { SignatureModal, SignatureRole } from './SignatureModal';
@@ -487,6 +514,443 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
     msg: string;
   } | null>(null);
   const [isSubmittingPass, setIsSubmittingPass] = useState(false);
+
+  // Linked Accounts (Gmail & Telegram) State
+  const [linkModalProvider, setLinkModalProvider] = useState<'gmail' | 'telegram' | null>(null);
+  const [linkGmailInput, setLinkGmailInput] = useState('');
+  const [linkModalError, setLinkModalError] = useState('');
+  const [isLinkingGmailPopup, setIsLinkingGmailPopup] = useState(false);
+  const [linkedAccountFeedback, setLinkedAccountFeedback] = useState<{
+    type: 'success' | 'error';
+    msg: string;
+  } | null>(null);
+  const [telegramBotUsername, setTelegramBotUsername] = useState<string>(() =>
+    getConfiguredTelegramBotUsername()
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetchTelegramBotConfig()
+      .then((cfg) => {
+        if (active && cfg.botUsername) {
+          setTelegramBotUsername(cfg.botUsername);
+        }
+      })
+      .catch(() => {
+        // ignore config fetch errors
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const resolvedLinkedProviders = resolveAccountLinkedProviders(progress);
+  const activeSignInMethods = countActiveSignInMethods({
+    ...progress,
+    linkedProviders: resolvedLinkedProviders,
+  });
+  const isLastSignInMethod = activeSignInMethods.total <= 1;
+  const currentAccountLookupId =
+    progress.userIdentifier || progress.email || progress.phoneNumber || '';
+
+  const showLinkedFeedback = (type: 'success' | 'error', msg: string) => {
+    setLinkedAccountFeedback({ type, msg });
+    setTimeout(() => {
+      setLinkedAccountFeedback((prev) => (prev?.msg === msg ? null : prev));
+    }, 5000);
+  };
+
+  const applyLinkedGmail = (emailAddress: string) => {
+    const res = linkProviderToAccount(
+      currentAccountLookupId,
+      { provider: 'gmail', email: emailAddress },
+      progress
+    );
+    if (!res.success) {
+      setLinkModalError(isEn ? res.messageEn : res.messageKh);
+      showLinkedFeedback('error', isEn ? res.messageEn : res.messageKh);
+      return;
+    }
+
+    // Keep userName, avatarUrl, and role strictly untouched
+    const settingsUpdate: Partial<UserProgress> = {
+      linkedProviders: res.linkedProviders,
+      backupIdentifiers: res.backupIdentifiers,
+    };
+    if (!progress.email && res.email) {
+      settingsUpdate.email = res.email;
+      setFormData((prev) => ({ ...prev, email: prev.email || res.email || '' }));
+    }
+    onUpdateSettings(settingsUpdate);
+    setLinkModalProvider(null);
+    setLinkGmailInput('');
+    setLinkModalError('');
+    showLinkedFeedback('success', isEn ? res.messageEn : res.messageKh);
+  };
+
+  const handleLinkGmailClick = async () => {
+    setLinkModalError('');
+    if (isInAppBrowser()) {
+      setLinkModalProvider('gmail');
+      setLinkGmailInput('');
+      return;
+    }
+    if (isLinkingGmailPopup) return;
+    setIsLinkingGmailPopup(true);
+    const outcome = await signInWithGoogleAccount();
+    setIsLinkingGmailPopup(false);
+
+    if (outcome.status === 'success') {
+      applyLinkedGmail(outcome.profile.email);
+      return;
+    }
+    if (outcome.status === 'cancelled') {
+      showLinkedFeedback(
+        'error',
+        isEn
+          ? 'Google linking was cancelled.'
+          : 'ការភ្ជាប់គណនី Google ត្រូវបានបោះបង់។'
+      );
+      return;
+    }
+
+    // Popup unavailable on preview origin: open inline Gmail linking modal
+    setLinkModalProvider('gmail');
+    setLinkGmailInput('');
+  };
+
+  const handleGoogleLinkCredentialSuccess = (credential: string) => {
+    setLinkModalError('');
+    const clientId = getConfiguredGoogleClientId();
+    const profile = parseGoogleIdTokenProfile(credential, clientId || undefined);
+    if (!profile) {
+      setLinkModalError(
+        isEn
+          ? 'Could not verify Google account token. Please try again.'
+          : 'មិនអាចផ្ទៀងផ្ទាត់ Token ពី Google បានទេ។ សូមព្យាយាមម្តងទៀត។'
+      );
+      return;
+    }
+    applyLinkedGmail(profile.email);
+  };
+
+  const handleSubmitManualGmailLink = (e: React.FormEvent) => {
+    e.preventDefault();
+    setLinkModalError('');
+    const clean = linkGmailInput.trim().toLowerCase();
+    if (!/^[^\s@]+@gmail\.com$/i.test(clean)) {
+      setLinkModalError(
+        isEn
+          ? 'Please enter a valid @gmail.com address.'
+          : 'សូមបញ្ចូលអាសយដ្ឋាន @gmail.com ឱ្យបានត្រឹមត្រូវ។'
+      );
+      return;
+    }
+    applyLinkedGmail(clean);
+  };
+
+  const applyLinkedTelegram = (tgProfile: TelegramNormalizedProfile) => {
+    const res = linkProviderToAccount(
+      currentAccountLookupId,
+      {
+        provider: 'telegram',
+        identifier: tgProfile.identifier,
+        username: tgProfile.username,
+        telegramUserId: tgProfile.id,
+      },
+      progress
+    );
+    if (!res.success) {
+      setLinkModalError(isEn ? res.messageEn : res.messageKh);
+      showLinkedFeedback('error', isEn ? res.messageEn : res.messageKh);
+      return;
+    }
+
+    // Keep userName, avatarUrl, and role strictly untouched
+    onUpdateSettings({
+      linkedProviders: res.linkedProviders,
+      backupIdentifiers: res.backupIdentifiers,
+    });
+    setLinkModalProvider(null);
+    setLinkModalError('');
+    showLinkedFeedback('success', isEn ? res.messageEn : res.messageKh);
+  };
+
+  const handleLinkTelegramClick = async () => {
+    setLinkModalError('');
+    try {
+      const miniAppInitData = getTelegramMiniAppInitData();
+      if (miniAppInitData) {
+        const verified = await verifyTelegramWebAppInitData(miniAppInitData);
+        if (verified.ok && verified.profile) {
+          applyLinkedTelegram(verified.profile);
+          return;
+        }
+      }
+    } catch {
+      // Fall back to Telegram Login Widget modal
+    }
+    setLinkModalProvider('telegram');
+  };
+
+  const handleUnlinkProvider = (provider: 'gmail' | 'telegram') => {
+    if (isLastSignInMethod) {
+      showLinkedFeedback(
+        'error',
+        isEn
+          ? 'Cannot unlink your last sign-in method. Link another option first to prevent account lockout.'
+          : 'មិនអាចផ្តាច់វិធីចូលគណនីចុងក្រោយបានទេ។ សូមភ្ជាប់វិធីចូលផ្សេងទៀតជាមុនសិន ដើម្បីការពារការជាប់សោគណនី។'
+      );
+      return;
+    }
+
+    const res = unlinkProviderFromAccount(currentAccountLookupId, provider, progress);
+    if (!res.success) {
+      showLinkedFeedback('error', isEn ? res.messageEn : res.messageKh);
+      return;
+    }
+
+    // Strictly preserve userName, avatarUrl, and role while updating linked providers
+    const settingsUpdate: Partial<UserProgress> = {
+      linkedProviders: res.linkedProviders,
+      backupIdentifiers: res.backupIdentifiers,
+    };
+    if (res.nextUserIdentifier && res.nextUserIdentifier !== progress.userIdentifier) {
+      settingsUpdate.userIdentifier = res.nextUserIdentifier;
+    }
+    if (res.nextAuthMethod && res.nextAuthMethod !== progress.authMethod) {
+      settingsUpdate.authMethod = res.nextAuthMethod;
+    }
+    if (provider === 'gmail' && res.nextEmail !== progress.email) {
+      settingsUpdate.email = res.nextEmail || '';
+      setFormData((prev) => ({ ...prev, email: res.nextEmail || '' }));
+    }
+    onUpdateSettings(settingsUpdate);
+    showLinkedFeedback('success', isEn ? res.messageEn : res.messageKh);
+  };
+
+  const renderLinkedAccountsCard = () => {
+    const gmailLinked = resolvedLinkedProviders.gmail;
+    const telegramLinked = resolvedLinkedProviders.telegram;
+
+    return (
+      <div
+        id="profile-linked-accounts-section"
+        className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-slate-50 via-white to-indigo-50/40 dark:from-slate-800/80 dark:via-slate-900 dark:to-indigo-950/30 border border-slate-200/90 dark:border-slate-700/80 shadow-xs space-y-4"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/70 dark:border-slate-700/70">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-900/50 border border-indigo-200 dark:border-indigo-700/50 text-indigo-600 dark:text-indigo-300 flex items-center justify-center shrink-0">
+              <Link2 className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className={`text-base font-extrabold text-slate-900 dark:text-white ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                {isEn ? 'Linked Accounts' : 'គណនីដែលបានភ្ជាប់'}
+              </h3>
+              <p className={`text-xs text-slate-500 dark:text-slate-400 mt-0.5 ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                {isEn
+                  ? 'Link both Gmail and Telegram to sign in with either option. Linking keeps your profile name, photo, and role unchanged.'
+                  : 'ភ្ជាប់ទាំង Gmail និង Telegram ដើម្បីអាចចូលគណនីតាមជម្រើសណាមួយក៏បាន ដោយរក្សាឈ្មោះ រូបភាព និងតួនាទីរបស់អ្នកដដែល។'}
+              </p>
+            </div>
+          </div>
+
+          <span className="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold whitespace-nowrap">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>
+              {isEn
+                ? `${activeSignInMethods.total} ${activeSignInMethods.total === 1 ? 'sign-in method' : 'sign-in methods'}`
+                : `វិធីចូលគណនី ${activeSignInMethods.total}`}
+            </span>
+          </span>
+        </div>
+
+        {linkedAccountFeedback && (
+          <div
+            className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+              linkedAccountFeedback.type === 'success'
+                ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+            }`}
+          >
+            {linkedAccountFeedback.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
+            )}
+            <span className={isEn ? 'font-sans' : 'font-khmer'}>{linkedAccountFeedback.msg}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {/* Gmail Provider Row */}
+          <div className="p-4 rounded-2xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 flex flex-col justify-between gap-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0">
+                  <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+                  </svg>
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-bold text-slate-900 dark:text-white">Gmail</span>
+                    {gmailLinked ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                        <Check className="w-3 h-3" />
+                        <span>{isEn ? 'Linked' : 'បានភ្ជាប់'}</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 text-[10px] font-semibold">
+                        {isEn ? 'Not linked' : 'មិនទាន់ភ្ជាប់'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5 font-mono">
+                    {gmailLinked ? gmailLinked.email : isEn ? 'Sign in with Google account' : 'ចូលប្រើដោយប្រើគណនី Google'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              {gmailLinked ? (
+                <button
+                  type="button"
+                  id="btn-unlink-gmail"
+                  disabled={isLastSignInMethod}
+                  onClick={() => handleUnlinkProvider('gmail')}
+                  title={
+                    isLastSignInMethod
+                      ? isEn
+                        ? 'Link another sign-in method before unlinking Gmail'
+                        : 'សូមភ្ជាប់វិធីចូលផ្សេងទៀតជាមុនសិន មុនពេលផ្តាច់ Gmail'
+                      : isEn
+                      ? 'Unlink Gmail'
+                      : 'ផ្តាច់ Gmail'
+                  }
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+                    isLastSignInMethod
+                      ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 cursor-not-allowed'
+                      : 'bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 cursor-pointer'
+                  }`}
+                >
+                  <Unlink className="w-3.5 h-3.5" />
+                  <span className={isEn ? 'font-sans' : 'font-khmer'}>{isEn ? 'Unlink' : 'ផ្តាច់'}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  id="btn-link-gmail"
+                  disabled={isLinkingGmailPopup}
+                  onClick={handleLinkGmailClick}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-60"
+                >
+                  {isLinkingGmailPopup ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Link2 className="w-3.5 h-3.5" />
+                  )}
+                  <span className={isEn ? 'font-sans' : 'font-khmer'}>
+                    {isEn ? 'Link Gmail' : 'ភ្ជាប់ Gmail'}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Telegram Provider Row */}
+          <div className="p-4 rounded-2xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 flex flex-col justify-between gap-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                  <Send className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-bold text-slate-900 dark:text-white">Telegram</span>
+                    {telegramLinked ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                        <Check className="w-3 h-3" />
+                        <span>{isEn ? 'Linked' : 'បានភ្ជាប់'}</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 text-[10px] font-semibold">
+                        {isEn ? 'Not linked' : 'មិនទាន់ភ្ជាប់'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5 font-mono">
+                    {telegramLinked
+                      ? telegramLinked.username
+                        ? `@${telegramLinked.username.replace(/^@+/, '')}`
+                        : telegramLinked.identifier
+                      : isEn
+                      ? 'Sign in with Telegram'
+                      : 'ចូលប្រើដោយប្រើគណនី Telegram'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              {telegramLinked ? (
+                <button
+                  type="button"
+                  id="btn-unlink-telegram"
+                  disabled={isLastSignInMethod}
+                  onClick={() => handleUnlinkProvider('telegram')}
+                  title={
+                    isLastSignInMethod
+                      ? isEn
+                        ? 'Link another sign-in method before unlinking Telegram'
+                        : 'សូមភ្ជាប់វិធីចូលផ្សេងទៀតជាមុនសិន មុនពេលផ្តាច់ Telegram'
+                      : isEn
+                      ? 'Unlink Telegram'
+                      : 'ផ្តាច់ Telegram'
+                  }
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+                    isLastSignInMethod
+                      ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 cursor-not-allowed'
+                      : 'bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 cursor-pointer'
+                  }`}
+                >
+                  <Unlink className="w-3.5 h-3.5" />
+                  <span className={isEn ? 'font-sans' : 'font-khmer'}>{isEn ? 'Unlink' : 'ផ្តាច់'}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  id="btn-link-telegram"
+                  onClick={handleLinkTelegramClick}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                >
+                  <Link2 className="w-3.5 h-3.5" />
+                  <span className={isEn ? 'font-sans' : 'font-khmer'}>
+                    {isEn ? 'Link Telegram' : 'ភ្ជាប់ Telegram'}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {isLastSignInMethod && (
+          <div className="flex items-start gap-2 px-3.5 py-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-amber-800 dark:text-amber-200 text-xs">
+            <Lock className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+            <span className={isEn ? 'font-sans' : 'font-khmer'}>
+              {isEn
+                ? 'At least one sign-in method must stay linked to prevent account lockout. Link another provider first if you wish to unlink your current one.'
+                : 'យ៉ាងហោចណាស់ត្រូវមានវិធីចូលគណនីមួយនៅភ្ជាប់ ដើម្បីការពារការជាប់សោគណនី។ សូមភ្ជាប់ជម្រើសមួយទៀតជាមុនសិន ប្រសិនបើអ្នកចង់ផ្តាច់ជម្រើសបច្ចុប្បន្ន។'}
+            </span>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   // 2FA Security State (Restricted to Teacher, Admin, Developer)
   const normalizedRole = (effectiveRole || '').toLowerCase();
@@ -2030,6 +2494,12 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
           </form>
         )}
 
+        {activeTab === 'personal' && (
+          <div className="mt-6 pt-6 border-t border-slate-100 dark:border-slate-800">
+            {renderLinkedAccountsCard()}
+          </div>
+        )}
+
         {/* ====================================================
             TAB 2: ACCOUNT SECURITY & TWO-FACTOR AUTH (សុវត្ថិភាពពីរជាន់)
            ==================================================== */}
@@ -2056,6 +2526,9 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
                 </div>
               )}
             </div>
+
+            {/* Linked Accounts (Gmail & Telegram) */}
+            {renderLinkedAccountsCard()}
 
             {/* ====================================================
                 ROLE-RESTRICTED 2FA CARD (សុវត្ថិភាពពីរជាន់)
@@ -3303,6 +3776,146 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
         onCancel={() => setPendingCropImage(null)}
         onApply={handleApplyCroppedAvatar}
       />
+
+      {/* ========================================================
+          10. LINK ACCOUNT MODAL (GMAIL & TELEGRAM)
+         ======================================================== */}
+      {linkModalProvider && (
+        <div className="fixed inset-0 z-130 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                    linkModalProvider === 'telegram'
+                      ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400'
+                      : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400'
+                  }`}
+                >
+                  {linkModalProvider === 'telegram' ? (
+                    <Send className="w-4 h-4" />
+                  ) : (
+                    <Mail className="w-4 h-4" />
+                  )}
+                </div>
+                <div>
+                  <h3 className={`text-sm font-extrabold text-slate-900 dark:text-white ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                    {linkModalProvider === 'telegram'
+                      ? isEn
+                        ? 'Link Telegram Account'
+                        : 'ភ្ជាប់គណនី Telegram'
+                      : isEn
+                      ? 'Link Gmail Account'
+                      : 'ភ្ជាប់គណនី Gmail'}
+                  </h3>
+                  <p className={`text-[11px] text-slate-500 dark:text-slate-400 ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                    {isEn
+                      ? 'Your existing profile photo, name, and role will stay untouched.'
+                      : 'រូបភាព ឈ្មោះ និងតួនាទីបច្ចុប្បន្នរបស់អ្នកនឹងត្រូវរក្សាទុកដដែល។'}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                aria-label={isEn ? 'Close modal' : 'បិទផ្ទាំង'}
+                onClick={() => {
+                  setLinkModalProvider(null);
+                  setLinkModalError('');
+                }}
+                className="w-8 h-8 rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-sm transition cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4 stroke-[2.5]" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              {linkModalError && (
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                  <span className={isEn ? 'font-sans' : 'font-khmer'}>{linkModalError}</span>
+                </div>
+              )}
+
+              {linkModalProvider === 'telegram' ? (
+                <div className="space-y-3">
+                  <TelegramLoginWidgetButton
+                    key={`profile-link-tg-${telegramBotUsername}`}
+                    botUsername={telegramBotUsername}
+                    isEn={isEn}
+                    onAuth={applyLinkedTelegram}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLinkModalProvider(null);
+                      setLinkModalError('');
+                    }}
+                    className={`w-full py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition cursor-pointer ${
+                      isEn ? 'font-sans' : 'font-khmer'
+                    }`}
+                  >
+                    {isEn ? 'Cancel' : 'បោះបង់'}
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-3.5">
+                  <GoogleSignInButton
+                    clientId={getConfiguredGoogleClientId()}
+                    isEn={isEn}
+                    onSuccess={handleGoogleLinkCredentialSuccess}
+                    onError={(msg) => setLinkModalError(msg)}
+                  />
+
+                  <form onSubmit={handleSubmitManualGmailLink} className="space-y-3 pt-1">
+                    <div className="space-y-1">
+                      <label className={`block text-xs font-bold text-slate-700 dark:text-slate-300 ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                        {isEn ? 'Or enter your Gmail address' : 'ឬបញ្ចូលអាសយដ្ឋាន Gmail របស់អ្នក'}
+                      </label>
+                      <div className="relative">
+                        <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="email"
+                          required
+                          autoComplete="off"
+                          value={linkGmailInput}
+                          onChange={(e) => setLinkGmailInput(e.target.value)}
+                          placeholder="name@gmail.com"
+                          className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLinkModalProvider(null);
+                          setLinkModalError('');
+                        }}
+                        className={`flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition cursor-pointer ${
+                          isEn ? 'font-sans' : 'font-khmer'
+                        }`}
+                      >
+                        {isEn ? 'Cancel' : 'បោះបង់'}
+                      </button>
+                      <button
+                        type="submit"
+                        id="btn-confirm-link-gmail"
+                        className={`flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition cursor-pointer ${
+                          isEn ? 'font-sans' : 'font-khmer'
+                        }`}
+                      >
+                        {isEn ? 'Link Gmail' : 'ភ្ជាប់ Gmail'}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

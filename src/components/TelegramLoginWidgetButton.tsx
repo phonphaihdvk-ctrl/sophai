@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, ExternalLink, Loader2, RefreshCw, Send, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Loader2, RefreshCw, Send } from 'lucide-react';
 import {
   TELEGRAM_BOT_USERNAME,
   TelegramNormalizedProfile,
@@ -7,8 +7,6 @@ import {
   fetchTelegramBotConfig,
   getTelegramMiniAppInitData,
   getTelegramMiniAppUser,
-  pollTelegramBotAuthStatus,
-  startTelegramBotDeepLinkAuth,
   verifyTelegramWebAppInitData,
   verifyTelegramWidgetPayload,
 } from '../utils/telegramAuth';
@@ -26,15 +24,6 @@ interface TelegramLoginWidgetButtonProps {
   isEn: boolean;
   onAuth: (profile: TelegramNormalizedProfile) => void;
   onWidgetError?: () => void;
-}
-
-function isSafeTelegramDeepLink(url: string): boolean {
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'https:' && parsed.hostname === 't.me';
-  } catch {
-    return false;
-  }
 }
 
 function canAttemptTelegramWidget(): boolean {
@@ -72,25 +61,18 @@ export const TelegramLoginWidgetButton: React.FC<TelegramLoginWidgetButtonProps>
   const [resolvedBotUsername, setResolvedBotUsername] = useState(
     (botUsername || TELEGRAM_BOT_USERNAME).trim().replace(/^@+/, '') || TELEGRAM_BOT_USERNAME
   );
-  const [serverConfigured, setServerConfigured] = useState<boolean | null>(null);
   const [miniAppUser, setMiniAppUser] = useState<TelegramNormalizedProfile | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
   const [verifying, setVerifying] = useState(false);
   const [statusNotice, setStatusNotice] = useState('');
   const [reloadNonce, setReloadNonce] = useState(0);
 
-  // Bot Deep-Link sign-in state
-  const [deepLinkUrl, setDeepLinkUrl] = useState('');
-  const [deepLinkToken, setDeepLinkToken] = useState('');
-  const [deepLinkStarting, setDeepLinkStarting] = useState(false);
-  const [deepLinkWaiting, setDeepLinkWaiting] = useState(false);
-
   onAuthRef.current = onAuth;
   onWidgetErrorRef.current = onWidgetError;
 
   const getUnavailableNotice = () =>
     isEn
-      ? 'Telegram sign-in is temporarily unavailable. Please try again in a moment or sign in with Gmail / Email.'
+      ? 'Telegram sign-in is temporarily unavailable right now. Please try again shortly or sign in with Gmail / Email.'
       : 'ការចូលតាម Telegram មិនទាន់អាចប្រើបាននៅពេលនេះទេ។ សូមព្យាយាមម្តងទៀតពេលក្រោយ ឬចូលដោយប្រើ Gmail / អ៊ីមែល។';
 
   useEffect(() => {
@@ -100,54 +82,11 @@ export const TelegramLoginWidgetButton: React.FC<TelegramLoginWidgetButtonProps>
       if (cfg.botUsername) {
         setResolvedBotUsername(cfg.botUsername);
       }
-      setServerConfigured(cfg.configured);
     });
     return () => {
       active = false;
     };
   }, [reloadNonce]);
-
-  // Poll server while user completes /start in Telegram bot
-  useEffect(() => {
-    if (!deepLinkToken || !deepLinkWaiting) return undefined;
-
-    let active = true;
-    const poll = async () => {
-      const result = await pollTelegramBotAuthStatus(deepLinkToken);
-      if (!active) return;
-      if (result.status === 'verified' && result.profile) {
-        setDeepLinkWaiting(false);
-        setDeepLinkToken('');
-        setDeepLinkUrl('');
-        setStatusNotice('');
-        onAuthRef.current(result.profile);
-      } else if (result.status === 'expired' || result.status === 'invalid') {
-        setDeepLinkWaiting(false);
-        setDeepLinkToken('');
-        setDeepLinkUrl('');
-        setStatusNotice(
-          isEn
-            ? 'Telegram sign-in session expired. Please try again.'
-            : 'វគ្គចូល Telegram ផុតកំណត់ហើយ។ សូមព្យាយាមម្តងទៀត។'
-        );
-      } else if (result.status === 'unconfigured') {
-        setDeepLinkWaiting(false);
-        setDeepLinkToken('');
-        setDeepLinkUrl('');
-        setServerConfigured(false);
-        setStatusNotice(getUnavailableNotice());
-      }
-    };
-
-    const intervalId = window.setInterval(() => {
-      void poll();
-    }, 2500);
-
-    return () => {
-      active = false;
-      window.clearInterval(intervalId);
-    };
-  }, [deepLinkToken, deepLinkWaiting, isEn]);
 
   useEffect(() => {
     try {
@@ -158,8 +97,8 @@ export const TelegramLoginWidgetButton: React.FC<TelegramLoginWidgetButtonProps>
         return;
       }
 
-      // Skip mounting the official iframe widget on unregistered preview/local origins
-      // so Telegram's "Bot domain invalid" box is never displayed to users.
+      // Skip mounting the iframe on unregistered preview/local origins
+      // so Telegram's "Bot domain invalid" box never appears to users.
       if (!canAttemptTelegramWidget()) {
         setStatus('fallback');
         return;
@@ -196,7 +135,6 @@ export const TelegramLoginWidgetButton: React.FC<TelegramLoginWidgetButtonProps>
         }
 
         if (verified.configured === false) {
-          setServerConfigured(false);
           setStatusNotice(getUnavailableNotice());
           return;
         }
@@ -219,9 +157,8 @@ export const TelegramLoginWidgetButton: React.FC<TelegramLoginWidgetButtonProps>
       let mounted = true;
       let widgetConfirmedHealthy = false;
 
-      // Only reveal the Telegram iframe when oauth.telegram.org reports a real large button height
-      // (>= 34px). "Bot domain invalid" renders as a small single-line text iframe (~18-24px)
-      // and will remain hidden while falling back cleanly.
+      // Only reveal the Telegram iframe once oauth.telegram.org reports a real button height
+      // (>= 34px). Smaller text-only error frames remain hidden silently.
       const handleWidgetMessage = (event: MessageEvent) => {
         if (!mounted || event.origin !== 'https://oauth.telegram.org') return;
         try {
@@ -307,7 +244,6 @@ export const TelegramLoginWidgetButton: React.FC<TelegramLoginWidgetButtonProps>
     if (result.ok && result.profile) {
       onAuth(result.profile);
     } else if (result.configured === false) {
-      setServerConfigured(false);
       setStatusNotice(getUnavailableNotice());
     } else {
       setStatusNotice(
@@ -318,31 +254,13 @@ export const TelegramLoginWidgetButton: React.FC<TelegramLoginWidgetButtonProps>
     }
   };
 
-  const handleStartBotDeepLink = async () => {
-    setDeepLinkStarting(true);
-    setStatusNotice('');
-    const res = await startTelegramBotDeepLinkAuth();
-    setDeepLinkStarting(false);
-
-    if (!res.ok || !res.authToken || !res.deepLink || !isSafeTelegramDeepLink(res.deepLink)) {
-      if (res.configured === false) {
-        setServerConfigured(false);
-      }
-      setStatusNotice(getUnavailableNotice());
+  const handleFallbackLoginClick = () => {
+    if (canAttemptTelegramWidget()) {
+      setStatusNotice('');
+      setReloadNonce((n) => n + 1);
       return;
     }
-
-    setDeepLinkToken(res.authToken);
-    setDeepLinkUrl(res.deepLink);
-    setDeepLinkWaiting(true);
-  };
-
-  const handleRetry = () => {
-    setStatusNotice('');
-    setDeepLinkUrl('');
-    setDeepLinkToken('');
-    setDeepLinkWaiting(false);
-    setReloadNonce((n) => n + 1);
+    setStatusNotice(getUnavailableNotice());
   };
 
   if (miniAppUser) {
@@ -391,118 +309,57 @@ export const TelegramLoginWidgetButton: React.FC<TelegramLoginWidgetButtonProps>
 
   return (
     <div className="space-y-3">
-      {/* 1. Official Telegram Login Widget (revealed only when confirmed healthy; errors handled silently) */}
-      {status !== 'fallback' && (
-        <div className="min-h-[56px] rounded-xl border border-sky-200 bg-sky-50/60 px-3 py-3 flex flex-col items-center justify-center gap-2 relative overflow-hidden">
-          {status === 'loading' && (
-            <div className="flex items-center gap-2 text-xs font-semibold text-sky-700 py-1">
-              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-              <span className={isEn ? 'font-sans' : 'font-khmer'}>
-                {isEn ? 'Connecting to Telegram...' : 'កំពុងភ្ជាប់ទៅ Telegram...'}
-              </span>
-            </div>
-          )}
-
-          <div
-            ref={containerRef}
-            id="telegram-widget-container"
-            className={
-              status === 'ready'
-                ? 'flex items-center justify-center w-full min-h-[40px]'
-                : 'h-0 w-0 overflow-hidden opacity-0 pointer-events-none absolute'
-            }
-          />
-        </div>
-      )}
-
-      {/* 2. Clean Direct Bot Sign-In / Fallback Card */}
-      <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-            <Send className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+      {/* Official Telegram Login Widget (sole button when ready; silent fallback button otherwise) */}
+      <div className="min-h-[56px] rounded-xl border border-sky-200 bg-sky-50/60 px-3 py-3 flex flex-col items-center justify-center gap-2.5 relative overflow-hidden">
+        {status === 'loading' && (
+          <div className="flex items-center gap-2 text-xs font-semibold text-sky-700 py-1">
+            <Loader2 className="w-4 h-4 animate-spin shrink-0" />
             <span className={isEn ? 'font-sans' : 'font-khmer'}>
-              {isEn
-                ? `Continue via @${resolvedBotUsername}`
-                : `បន្តតាម Telegram (@${resolvedBotUsername})`}
+              {isEn ? 'Loading Telegram Login...' : 'កំពុងផ្ទុកផ្ទាំងចូល Telegram...'}
             </span>
-          </div>
-          {serverConfigured && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-              <ShieldCheck className="w-3 h-3" />
-              <span>{isEn ? 'Ready' : 'រួចរាល់'}</span>
-            </span>
-          )}
-        </div>
-
-        {!deepLinkUrl ? (
-          <button
-            type="button"
-            id="btn-telegram-bot-deeplink-start"
-            disabled={deepLinkStarting || verifying}
-            onClick={() => void handleStartBotDeepLink()}
-            className={`w-full min-h-[40px] py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 ${
-              isEn ? 'font-sans' : 'font-khmer'
-            }`}
-          >
-            {deepLinkStarting ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Send className="w-3.5 h-3.5" />
-            )}
-            <span>
-              {isEn
-                ? `Connect with @${resolvedBotUsername}`
-                : `ភ្ជាប់តាម @${resolvedBotUsername}`}
-            </span>
-          </button>
-        ) : (
-          <div className="space-y-2">
-            <a
-              href={deepLinkUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              id="link-telegram-bot-deeplink-open"
-              className={`w-full min-h-[40px] py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition flex items-center justify-center gap-2 ${
-                isEn ? 'font-sans' : 'font-khmer'
-              }`}
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>
-                {isEn
-                  ? `Open @${resolvedBotUsername} & Tap Start`
-                  : `បើក @${resolvedBotUsername} រួចចុច Start`}
-              </span>
-            </a>
-
-            {deepLinkWaiting && (
-              <div className="flex items-center justify-center gap-2 text-[11px] font-medium text-sky-700">
-                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                <span className={isEn ? 'font-sans' : 'font-khmer'}>
-                  {isEn
-                    ? 'Waiting for confirmation from Telegram...'
-                    : 'កំពុងរង់ចាំការបញ្ជាក់ពី Telegram...'}
-                </span>
-              </div>
-            )}
           </div>
         )}
 
+        <div
+          ref={containerRef}
+          id="telegram-widget-container"
+          className={
+            status === 'ready'
+              ? 'flex items-center justify-center w-full min-h-[40px]'
+              : 'h-0 w-0 overflow-hidden opacity-0 pointer-events-none absolute'
+          }
+        />
+
+        {status === 'fallback' && (
+          <button
+            type="button"
+            id="btn-telegram-login-fallback"
+            disabled={verifying}
+            onClick={handleFallbackLoginClick}
+            className="inline-flex items-center justify-center gap-2.5 px-6 py-2.5 rounded-xl bg-[#54a9eb] hover:bg-[#3f9be2] active:scale-[0.99] text-white text-sm font-semibold shadow-xs transition cursor-pointer disabled:opacity-60"
+          >
+            <Send className="w-4 h-4 shrink-0" />
+            <span>{isEn ? 'Log in with Telegram' : 'ចូលជាមួយ Telegram'}</span>
+          </button>
+        )}
+
         {statusNotice && (
-          <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 text-xs leading-relaxed flex flex-col gap-2">
+          <div className="w-full p-2.5 rounded-lg bg-white border border-slate-200 text-slate-600 text-xs leading-relaxed flex flex-col items-center gap-2 text-center">
             <span className={isEn ? 'font-sans' : 'font-khmer'}>{statusNotice}</span>
-            <div>
-              <button
-                type="button"
-                id="btn-telegram-widget-retry"
-                onClick={handleRetry}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold text-xs transition cursor-pointer ${
-                  isEn ? 'font-sans' : 'font-khmer'
-                }`}
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>{isEn ? 'Try Again' : 'ព្យាយាមម្តងទៀត'}</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              id="btn-telegram-widget-retry"
+              onClick={() => {
+                setStatusNotice('');
+                setReloadNonce((n) => n + 1);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-50 border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold text-xs transition cursor-pointer ${
+                isEn ? 'font-sans' : 'font-khmer'
+              }`}
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>{isEn ? 'Retry' : 'ព្យាយាមម្តងទៀត'}</span>
+            </button>
           </div>
         )}
       </div>
