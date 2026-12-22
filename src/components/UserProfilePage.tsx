@@ -83,10 +83,7 @@ import {
 import {
   TelegramNormalizedProfile,
   getConfiguredTelegramBotUsername,
-  getTelegramMiniAppInitData,
-  verifyTelegramWebAppInitData,
   fetchTelegramBotConfig,
-  formatTelegramVerificationError,
 } from '../utils/telegramAuth';
 import { THEME_COLORS } from './ThemeAndFontSettingsModal';
 import { CoverCustomizerModal } from './CoverCustomizerModal';
@@ -677,29 +674,8 @@ export const UserProfilePage: React.FC<UserProfilePageProps> = ({
     showLinkedFeedback('success', isEn ? res.messageEn : res.messageKh);
   };
 
-  const handleLinkTelegramClick = async () => {
+  const handleLinkTelegramClick = () => {
     setLinkModalError('');
-    try {
-      const miniAppInitData = getTelegramMiniAppInitData();
-      if (miniAppInitData) {
-        const verified = await verifyTelegramWebAppInitData(miniAppInitData);
-        if (verified.ok && verified.profile) {
-          applyLinkedTelegram(verified.profile);
-          return;
-        }
-        setLinkModalError(formatTelegramVerificationError(verified));
-        setLinkModalProvider('telegram');
-        return;
-      }
-    } catch (err) {
-      const msg =
-        err instanceof Error && err.message
-          ? err.message
-          : 'Telegram Mini App verification failed.';
-      setLinkModalError(msg);
-      setLinkModalProvider('telegram');
-      return;
-    }
     setLinkModalProvider('telegram');
   };
 

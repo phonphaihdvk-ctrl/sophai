@@ -430,7 +430,7 @@ async function startServer() {
     res.json({ ok: true, verified: true, role, isDeveloper: role === 'Developer', user: result.user });
   });
 
-  // 5-digit Telegram OTP send endpoint (matches /.netlify/functions/telegram-send-otp)
+  // 5-digit Telegram OTP endpoints matching Netlify Functions (/.netlify/functions/telegram-otp-send & telegram-otp-verify)
   const otpFailedAttempts = new Map<string, { count: number; expiresAt: number }>();
   const getOtpSecret = (botToken: string): string => {
     const custom = (process.env.OTP_SIGNING_SECRET || '').trim().replace(/^['"]|['"]$/g, '');
@@ -439,6 +439,131 @@ async function startServer() {
   const signTelegramOtp = (chatId: string, code: string, expiresAt: number, secret: string): string =>
     crypto.createHmac('sha256', secret).update(`${chatId}:${code}:${expiresAt}`).digest('hex');
 
+  app.post('/.netlify/functions/telegram-otp-send', async (req: Request, res: Response) => {
+    const token = getBotToken();
+    const otpSecret = getOtpSecret(token);
+    if (!token || !otpSecret) {
+      res.status(503).json({ error: 'Missing TELEGRAM_BOT_TOKEN' });
+      return;
+    }
+
+    try {
+      const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const cleanChatId = String(body.chatId ?? '').trim();
+      if (!/^-?\d{4,20}$/.test(cleanChatId)) {
+        res.status(400).json({ error: 'Invalid Chat ID.' });
+        return;
+      }
+
+      const code = String(crypto.randomInt(10000, 100000));
+      const expiresAt = Math.floor(Date.now() / 1000) + 300;
+      const signature = signTelegramOtp(cleanChatId, code, expiresAt, otpSecret);
+
+      const tgRes = await callTelegramBotApi('sendMessage', {
+        chat_id: cleanChatId,
+        text:
+          `🔐 *Angkor English OTP*\n\n` +
+          `លេខកូដ 5 ខ្ទង់របស់បងគឺ៖ *${code}*\n` +
+          `ផុតកំណត់ក្នុងរយៈពេល 5 នាទី។`,
+        parse_mode: 'Markdown',
+      });
+
+      if (!tgRes.ok) {
+        res.status(400).json({
+          error: tgRes.description || 'Failed to send Telegram OTP.',
+        });
+        return;
+      }
+
+      const challenge = Buffer.from(
+        JSON.stringify({ chatId: cleanChatId, expiresAt, signature })
+      ).toString('base64');
+
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        sent: true,
+        chatId: cleanChatId,
+        challenge,
+        expiresAt,
+        expiresIn: 300,
+      });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Server error.',
+      });
+    }
+  });
+
+  app.post('/.netlify/functions/telegram-otp-verify', (req: Request, res: Response) => {
+    const token = getBotToken();
+    const otpSecret = getOtpSecret(token);
+    if (!otpSecret) {
+      res.status(503).json({ error: 'Missing TELEGRAM_BOT_TOKEN' });
+      return;
+    }
+
+    try {
+      const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const challenge = typeof body.challenge === 'string' ? body.challenge.trim() : '';
+      const cleanCode = String(body.code ?? '').trim();
+
+      if (!challenge || !/^\d{5}$/.test(cleanCode)) {
+        res.status(400).json({ error: 'Invalid 5-digit code format.' });
+        return;
+      }
+
+      let decoded: Record<string, unknown>;
+      try {
+        decoded = JSON.parse(Buffer.from(challenge, 'base64').toString('utf8')) as Record<string, unknown>;
+      } catch {
+        res.status(400).json({ error: 'Invalid OTP challenge payload.' });
+        return;
+      }
+
+      const cleanChatId = String(decoded?.chatId ?? '').trim();
+      const expiresAt = Number(decoded?.expiresAt);
+      const signature = typeof decoded?.signature === 'string' ? decoded.signature.trim() : '';
+      const nowSec = Math.floor(Date.now() / 1000);
+
+      if (!/^-?\d{4,20}$/.test(cleanChatId) || !Number.isSafeInteger(expiresAt) || !/^[a-f0-9]{64}$/i.test(signature)) {
+        res.status(400).json({ error: 'Invalid OTP challenge payload.' });
+        return;
+      }
+
+      if (nowSec > expiresAt) {
+        res.status(400).json({ error: 'OTP code expired. Please request a new one.' });
+        return;
+      }
+
+      for (const [sigKey, entry] of otpFailedAttempts.entries()) {
+        if (entry.expiresAt < nowSec) otpFailedAttempts.delete(sigKey);
+      }
+      const attempt = otpFailedAttempts.get(signature);
+      if (attempt && attempt.count >= 5) {
+        res.status(429).json({
+          error: 'Too many incorrect attempts. Please request a new 5-digit OTP.',
+        });
+        return;
+      }
+
+      const expected = signTelegramOtp(cleanChatId, cleanCode, expiresAt, otpSecret);
+      if (!timingSafeHexEqual(expected, signature)) {
+        otpFailedAttempts.set(signature, { count: (attempt?.count || 0) + 1, expiresAt });
+        res.status(401).json({ error: 'Incorrect 5-digit code.' });
+        return;
+      }
+
+      otpFailedAttempts.delete(signature);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ ok: true, verified: true, chatId: cleanChatId });
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : 'Verification failed.',
+      });
+    }
+  });
+
+  // Legacy 5-digit Telegram OTP send endpoint alias (matches /.netlify/functions/telegram-send-otp)
   app.post('/.netlify/functions/telegram-send-otp', async (req: Request, res: Response) => {
     const token = getBotToken();
     if (!token) {

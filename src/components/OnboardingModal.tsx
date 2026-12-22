@@ -62,9 +62,6 @@ import {
 import {
   TelegramNormalizedProfile,
   getConfiguredTelegramBotUsername,
-  getTelegramMiniAppInitData,
-  verifyTelegramWebAppInitData,
-  formatTelegramVerificationError,
 } from '../utils/telegramAuth';
 import { playCorrectSound, playFanfareSound, playIncorrectSound } from '../utils/audio';
 
@@ -1379,43 +1376,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       return;
     }
 
-    // Telegram Mini App: verify signed initData on server before authenticating
-    try {
-      const miniAppInitData = getTelegramMiniAppInitData();
-      if (miniAppInitData) {
-        const verified = await verifyTelegramWebAppInitData(miniAppInitData);
-        if (verified.ok && verified.profile) {
-          finalizeExternalAuth({
-            provider: 'telegram',
-            fullName: verified.profile.fullName,
-            identifier: verified.profile.identifier,
-            fetchedAvatarUrl: verified.profile.avatarUrl,
-            verifiedByServer: verified.profile.verifiedByServer,
-            verifiedRole: verified.profile.role,
-            telegramUserId: verified.profile.id,
-            telegramUsername: verified.profile.username,
-          });
-          return;
-        }
-        setQuickAuthError(formatTelegramVerificationError(verified));
-        setQuickAuthProvider('telegram');
-        setQuickFullName('');
-        setQuickContact('');
-        return;
-      }
-    } catch (err) {
-      const msg =
-        err instanceof Error && err.message
-          ? err.message
-          : 'Telegram Mini App verification failed.';
-      setQuickAuthError(msg);
-      setQuickAuthProvider('telegram');
-      setQuickFullName('');
-      setQuickContact('');
-      return;
-    }
-
-    // Telegram Web flow: open modal with official Telegram Login Widget
+    // Always open the Continue with Telegram modal so both Telegram Login Widget
+    // and Telegram Mini App pass through mandatory 5-digit Telegram OTP verification.
     setQuickAuthProvider('telegram');
     setQuickFullName('');
     setQuickContact('');

@@ -1,5 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, CheckCircle2, ExternalLink, KeyRound, Loader2, RefreshCw, Send } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  ExternalLink,
+  KeyRound,
+  Loader2,
+  RefreshCw,
+  Send,
+  ShieldCheck,
+} from 'lucide-react';
 import {
   TELEGRAM_BOT_USERNAME,
   TelegramNormalizedProfile,
@@ -9,7 +19,7 @@ import {
   getTelegramMiniAppInitData,
   getTelegramMiniAppUser,
   sendTelegramOtp,
-  verifyTelegramOtp,
+  verifyTelegramOtpCode,
   verifyTelegramWebAppInitData,
   verifyTelegramWidgetPayload,
 } from '../utils/telegramAuth';
@@ -62,6 +72,7 @@ export const TelegramLoginWidgetButton: React.FC<TelegramLoginWidgetButtonProps>
   onVerificationError,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const otpInputRef = useRef<HTMLInputElement | null>(null);
   const onAuthRef = useRef(onAuth);
   const onWidgetErrorRef = useRef(onWidgetError);
   const onVerificationErrorRef = useRef(onVerificationError);
@@ -76,21 +87,35 @@ export const TelegramLoginWidgetButton: React.FC<TelegramLoginWidgetButtonProps>
   const [statusNotice, setStatusNotice] = useState('');
   const [reloadNonce, setReloadNonce] = useState(0);
 
-  // 5-digit Telegram Bot OTP state
-  const [showOtpPanel, setShowOtpPanel] = useState(false);
-  const [otpChatInput, setOtpChatInput] = useState('');
-  const [otpCodeInput, setOtpCodeInput] = useState('');
+  // Mandatory 5-digit Telegram OTP gate state (triggered after Telegram Login Widget / Mini App verification)
+  const [pendingProfile, setPendingProfile] = useState<TelegramNormalizedProfile | null>(null);
   const [otpChallenge, setOtpChallenge] = useState('');
+  const [otpCodeInput, setOtpCodeInput] = useState('');
   const [otpExpiresAt, setOtpExpiresAt] = useState<number | null>(null);
   const [otpRemainingSec, setOtpRemainingSec] = useState(0);
   const [otpSending, setOtpSending] = useState(false);
   const [otpVerifying, setOtpVerifying] = useState(false);
+  const [otpSendFailed, setOtpSendFailed] = useState(false);
   const [otpSuccessBanner, setOtpSuccessBanner] = useState('');
 
   onAuthRef.current = onAuth;
   onWidgetErrorRef.current = onWidgetError;
   onVerificationErrorRef.current = onVerificationError;
   showDetailedErrorRef.current = showDetailedVerificationError;
+
+  const reportDetailedError = (detail: string, httpStatus?: number) => {
+    if (onVerificationErrorRef.current) {
+      setStatusNotice('');
+      onVerificationErrorRef.current(detail, httpStatus);
+    } else {
+      setStatusNotice(detail);
+    }
+  };
+
+  const clearErrorBanner = () => {
+    setStatusNotice('');
+    onVerificationErrorRef.current?.('');
+  };
 
   useEffect(() => {
     if (!otpExpiresAt) {
@@ -106,14 +131,45 @@ export const TelegramLoginWidgetButton: React.FC<TelegramLoginWidgetButtonProps>
     return () => window.clearInterval(timer);
   }, [otpExpiresAt]);
 
-  const reportDetailedError = (detail: string, httpStatus?: number) => {
-    if (onVerificationErrorRef.current) {
-      setStatusNotice('');
-      onVerificationErrorRef.current(detail, httpStatus);
-    } else {
-      setStatusNotice(detail);
+  useEffect(() => {
+    if (pendingProfile && otpChallenge && !otpSending) {
+      window.setTimeout(() => {
+        otpInputRef.current?.focus();
+      }, 60);
     }
+  }, [pendingProfile, otpChallenge, otpSending]);
+
+  const dispatchOtpToVerifiedProfile = async (profile: TelegramNormalizedProfile) => {
+    setPendingProfile(profile);
+    setOtpSending(true);
+    setOtpSendFailed(false);
+    setOtpSuccessBanner('');
+    setOtpCodeInput('');
+    clearErrorBanner();
+
+    const otpRes = await sendTelegramOtp(profile.id);
+    setOtpSending(false);
+
+    if (!otpRes.ok || !otpRes.challenge) {
+      setOtpChallenge('');
+      setOtpExpiresAt(null);
+      setOtpSendFailed(true);
+      reportDetailedError(formatTelegramVerificationError(otpRes), otpRes.httpStatus);
+      return;
+    }
+
+    setOtpChallenge(otpRes.challenge);
+    setOtpExpiresAt(otpRes.expiresAt || Math.floor(Date.now() / 1000) + 300);
+    setOtpSendFailed(false);
+    setOtpSuccessBanner(
+      isEn
+        ? `5-digit OTP sent to your Telegram via @${resolvedBotUsername}.`
+        : `បានផ្ញើលេខកូដ OTP ៥ ខ្ទង់ទៅ Telegram របស់អ្នកតាម @${resolvedBotUsername} រួចហើយ។`
+    );
   };
+
+  const dispatchOtpRef = useRef(dispatchOtpToVerifiedProfile);
+  dispatchOtpRef.current = dispatchOtpToVerifiedProfile;
 
   useEffect(() => {
     const cleanProp = (botUsername || '').trim().replace(/^@+/, '');
@@ -144,26 +200,29 @@ export const TelegramLoginWidgetButton: React.FC<TelegramLoginWidgetButtonProps>
   }, [reloadNonce]);
 
   useEffect(() => {
+    // When on Step 2 (mandatory OTP verification), do not mount the widget script until user returns
+    if (pendingProfile) return undefined;
+
     try {
       const tgMiniUser = getTelegramMiniAppUser();
       if (tgMiniUser) {
         setMiniAppUser(tgMiniUser);
         setStatus('ready');
-        return;
+        return undefined;
       }
 
       // Skip mounting the iframe on unregistered preview/local origins
       // so Telegram's "Bot domain invalid" box never appears to users.
       if (!canAttemptTelegramWidget()) {
         setStatus('fallback');
-        return;
+        return undefined;
       }
 
       const container = containerRef.current;
       if (!container || typeof document === 'undefined' || typeof window === 'undefined') {
         setStatus('fallback');
         onWidgetErrorRef.current?.();
-        return;
+        return undefined;
       }
 
       setStatus('loading');
@@ -184,8 +243,7 @@ export const TelegramLoginWidgetButton: React.FC<TelegramLoginWidgetButtonProps>
           return;
         }
         setVerifying(true);
-        setStatusNotice('');
-        onVerificationErrorRef.current?.('');
+        clearErrorBanner();
         const verified = await verifyTelegramWidgetPayload({
           ...user,
           id: numericId,
@@ -193,7 +251,9 @@ export const TelegramLoginWidgetButton: React.FC<TelegramLoginWidgetButtonProps>
         setVerifying(false);
 
         if (verified.ok && verified.profile) {
-          onAuthRef.current(verified.profile);
+          // Mandatory 5-digit OTP gate: do NOT complete sign-in/linking directly.
+          // Send 5-digit OTP to this verified Telegram user's Chat ID and require verification.
+          await dispatchOtpRef.current(verified.profile);
           return;
         }
 
@@ -280,7 +340,7 @@ export const TelegramLoginWidgetButton: React.FC<TelegramLoginWidgetButtonProps>
       onWidgetErrorRef.current?.();
       return undefined;
     }
-  }, [resolvedBotUsername, reloadNonce]);
+  }, [resolvedBotUsername, reloadNonce, pendingProfile]);
 
   const handleMiniAppContinue = async () => {
     const initData = getTelegramMiniAppInitData();
@@ -289,12 +349,12 @@ export const TelegramLoginWidgetButton: React.FC<TelegramLoginWidgetButtonProps>
       return;
     }
     setVerifying(true);
-    setStatusNotice('');
-    onVerificationErrorRef.current?.('');
+    clearErrorBanner();
     const result = await verifyTelegramWebAppInitData(initData);
     setVerifying(false);
     if (result.ok && result.profile) {
-      onAuth(result.profile);
+      // Mandatory 5-digit OTP gate for Telegram Mini App too
+      await dispatchOtpToVerifiedProfile(result.profile);
       return;
     }
     const detail = formatTelegramVerificationError(result);
@@ -303,8 +363,7 @@ export const TelegramLoginWidgetButton: React.FC<TelegramLoginWidgetButtonProps>
 
   const handleFallbackLoginClick = async () => {
     if (canAttemptTelegramWidget()) {
-      setStatusNotice('');
-      onVerificationErrorRef.current?.('');
+      clearErrorBanner();
       setReloadNonce((n) => n + 1);
       return;
     }
@@ -315,6 +374,253 @@ export const TelegramLoginWidgetButton: React.FC<TelegramLoginWidgetButtonProps>
     );
   };
 
+  const handleVerifyOtpSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!pendingProfile) return;
+    if (!otpChallenge) {
+      reportDetailedError('Missing OTP challenge. Please tap Resend OTP.');
+      return;
+    }
+    if (otpCodeInput.length !== 5) {
+      reportDetailedError('Please enter the 5-digit OTP code from Telegram.');
+      return;
+    }
+
+    setOtpVerifying(true);
+    clearErrorBanner();
+    const otpResult = await verifyTelegramOtpCode(otpCodeInput, otpChallenge);
+    setOtpVerifying(false);
+
+    if (!otpResult.ok || !otpResult.verified) {
+      reportDetailedError(formatTelegramVerificationError(otpResult), otpResult.httpStatus);
+      return;
+    }
+
+    // Bind verified OTP chatId strictly to the verified Telegram profile ID
+    if (String(otpResult.chatId) !== String(pendingProfile.id)) {
+      reportDetailedError(
+        `OTP verification chat ID mismatch (expected ${pendingProfile.id}, received ${otpResult.chatId}). Please resend OTP.`
+      );
+      return;
+    }
+
+    const verifiedProfile = pendingProfile;
+    setPendingProfile(null);
+    setOtpChallenge('');
+    setOtpCodeInput('');
+    setOtpExpiresAt(null);
+    setOtpSuccessBanner('');
+    setOtpSendFailed(false);
+    onAuthRef.current(verifiedProfile);
+  };
+
+  const handleResetToWidget = () => {
+    setPendingProfile(null);
+    setOtpChallenge('');
+    setOtpCodeInput('');
+    setOtpExpiresAt(null);
+    setOtpSuccessBanner('');
+    setOtpSendFailed(false);
+    clearErrorBanner();
+  };
+
+  // STEP 2: Mandatory 5-digit Telegram OTP Verification View
+  if (pendingProfile) {
+    const isExpired = Boolean(otpChallenge && otpExpiresAt && otpRemainingSec <= 0);
+    return (
+      <div
+        id="telegram-mandatory-otp-step"
+        className="p-3.5 rounded-xl bg-slate-50 border border-sky-200 space-y-3"
+      >
+        {/* Verified Telegram account summary */}
+        <div className="flex items-center justify-between gap-2.5 pb-2.5 border-b border-slate-200/80">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {pendingProfile.avatarUrl ? (
+              <img
+                src={pendingProfile.avatarUrl}
+                alt={pendingProfile.fullName}
+                referrerPolicy="no-referrer"
+                className="w-9 h-9 rounded-full object-cover border border-sky-300 shrink-0"
+              />
+            ) : (
+              <div className="w-9 h-9 rounded-full bg-sky-600 text-white flex items-center justify-center shrink-0">
+                <Send className="w-4 h-4" />
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-slate-900 truncate">{pendingProfile.fullName}</div>
+              <div className="text-[11px] font-mono text-sky-700 truncate">{pendingProfile.identifier}</div>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[10px] font-bold shrink-0">
+            <ShieldCheck className="w-3 h-3" />
+            <span>OTP</span>
+          </span>
+        </div>
+
+        {otpSending ? (
+          <div className="py-4 flex flex-col items-center justify-center gap-2 text-center">
+            <Loader2 className="w-5 h-5 text-sky-600 animate-spin" />
+            <p className={`text-xs font-semibold text-slate-700 ${isEn ? 'font-sans' : 'font-khmer'}`}>
+              {isEn
+                ? `Sending 5-digit OTP to your Telegram...`
+                : `កំពុងផ្ញើលេខកូដ OTP ៥ ខ្ទង់ទៅ Telegram របស់អ្នក...`}
+            </p>
+          </div>
+        ) : otpChallenge ? (
+          <form onSubmit={(e) => void handleVerifyOtpSubmit(e)} className="space-y-2.5">
+            {otpSuccessBanner && (
+              <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span className={isEn ? 'font-sans' : 'font-khmer'}>{otpSuccessBanner}</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between text-[11px] text-slate-600">
+              <span className={`inline-flex items-center gap-1 font-semibold ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                <KeyRound className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                <span>{isEn ? 'Enter 5-digit Telegram OTP' : 'បញ្ចូលលេខកូដ OTP ៥ ខ្ទង់'}</span>
+              </span>
+              <span className={`font-mono font-bold ${isExpired ? 'text-rose-600' : 'text-sky-700'}`}>
+                {otpRemainingSec > 0
+                  ? `${Math.floor(otpRemainingSec / 60)}:${String(otpRemainingSec % 60).padStart(2, '0')}`
+                  : isEn
+                  ? 'Expired'
+                  : 'ផុតកំណត់'}
+              </span>
+            </div>
+
+            <input
+              ref={otpInputRef}
+              id="input-telegram-otp-code"
+              type="text"
+              inputMode="numeric"
+              maxLength={5}
+              autoComplete="one-time-code"
+              value={otpCodeInput}
+              onChange={(e) => setOtpCodeInput(e.target.value.replace(/[^0-9]/g, '').slice(0, 5))}
+              placeholder="12345"
+              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-center text-lg font-mono font-bold tracking-[0.45em] text-slate-900 placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            />
+
+            <button
+              type="submit"
+              id="btn-verify-telegram-otp"
+              disabled={otpVerifying || otpCodeInput.length !== 5 || isExpired}
+              className={`w-full py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer disabled:opacity-60 ${
+                isEn ? 'font-sans' : 'font-khmer'
+              }`}
+            >
+              {otpVerifying ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {otpVerifying
+                  ? isEn
+                    ? 'Verifying 5-Digit OTP...'
+                    : 'កំពុងផ្ទៀងផ្ទាត់លេខកូដ OTP...'
+                  : isEn
+                  ? 'Verify OTP & Continue'
+                  : 'ផ្ទៀងផ្ទាត់ OTP និងបន្ត'}
+              </span>
+            </button>
+
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <button
+                type="button"
+                id="btn-telegram-otp-back"
+                onClick={handleResetToWidget}
+                className={`inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer ${
+                  isEn ? 'font-sans' : 'font-khmer'
+                }`}
+              >
+                <ArrowLeft className="w-3 h-3" />
+                <span>{isEn ? 'Back' : 'ត្រឡប់'}</span>
+              </button>
+
+              <button
+                type="button"
+                id="btn-resend-telegram-otp"
+                disabled={otpSending || otpVerifying}
+                onClick={() => void dispatchOtpToVerifiedProfile(pendingProfile)}
+                className={`inline-flex items-center gap-1 text-[11px] font-bold text-sky-600 hover:text-sky-700 hover:underline cursor-pointer disabled:opacity-50 ${
+                  isEn ? 'font-sans' : 'font-khmer'
+                }`}
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>{isEn ? 'Resend OTP' : 'ផ្ញើលេខកូដម្តងទៀត'}</span>
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="space-y-2.5">
+            <p className={`text-[11px] text-slate-600 leading-relaxed ${isEn ? 'font-sans' : 'font-khmer'}`}>
+              {isEn
+                ? `To receive your mandatory 5-digit OTP, open @${resolvedBotUsername} in Telegram, press Start, then tap "Send 5-Digit OTP".`
+                : `ដើម្បីទទួលបានលេខកូដ OTP ៥ ខ្ទង់ សូមបើក @${resolvedBotUsername} ក្នុង Telegram ចុច Start រួចចុច "ផ្ញើលេខកូដ OTP ៥ ខ្ទង់"។`}
+            </p>
+
+            <a
+              href={`https://t.me/${resolvedBotUsername}?start=otp`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-2 px-3 rounded-xl border border-sky-300 bg-white hover:bg-sky-50 text-sky-700 text-xs font-bold flex items-center justify-center gap-1.5 transition"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>
+                {isEn
+                  ? `Open @${resolvedBotUsername} & Press Start`
+                  : `បើក @${resolvedBotUsername} ហើយចុច Start`}
+              </span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleResetToWidget}
+                className={`flex-1 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition cursor-pointer ${
+                  isEn ? 'font-sans' : 'font-khmer'
+                }`}
+              >
+                {isEn ? 'Back' : 'ត្រឡប់'}
+              </button>
+              <button
+                type="button"
+                id="btn-retry-send-telegram-otp"
+                disabled={otpSending}
+                onClick={() => void dispatchOtpToVerifiedProfile(pendingProfile)}
+                className={`flex-2 py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer disabled:opacity-60 ${
+                  isEn ? 'font-sans' : 'font-khmer'
+                }`}
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>
+                  {otpSendFailed
+                    ? isEn
+                      ? 'Send 5-Digit OTP'
+                      : 'ផ្ញើលេខកូដ OTP ៥ ខ្ទង់'
+                    : isEn
+                    ? 'Retry OTP'
+                    : 'ព្យាយាមម្តងទៀត'}
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {statusNotice && (
+          <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs leading-relaxed break-words">
+            <span className={isEn ? 'font-sans' : 'font-khmer'}>{statusNotice}</span>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // STEP 1 (Mini App): Telegram Mini App account button -> triggers telegram-auth + mandatory 5-digit OTP
   if (miniAppUser) {
     return (
       <div className="space-y-2.5">
@@ -359,9 +665,9 @@ export const TelegramLoginWidgetButton: React.FC<TelegramLoginWidgetButtonProps>
     );
   }
 
+  // STEP 1 (Web): Official Telegram Login Widget (sole primary button -> triggers mandatory 5-digit OTP)
   return (
     <div className="space-y-3">
-      {/* Official Telegram Login Widget (sole button when ready; silent fallback button otherwise) */}
       <div className="min-h-[56px] rounded-xl border border-sky-200 bg-sky-50/60 px-3 py-3 flex flex-col items-center justify-center gap-2.5 relative overflow-hidden">
         {status === 'loading' && (
           <div className="flex items-center gap-2 text-xs font-semibold text-sky-700 py-1">
@@ -424,206 +730,6 @@ export const TelegramLoginWidgetButton: React.FC<TelegramLoginWidgetButtonProps>
           </span>
         </div>
       )}
-
-      {/* Clean 5-Digit Telegram Bot OTP Option */}
-      <div className="pt-1 border-t border-slate-200/80">
-        {!showOtpPanel ? (
-          <button
-            type="button"
-            id="btn-toggle-telegram-otp"
-            onClick={() => {
-              setShowOtpPanel(true);
-              setStatusNotice('');
-              onVerificationErrorRef.current?.('');
-            }}
-            className={`w-full py-2 px-3 rounded-xl border border-slate-200 hover:border-sky-300 bg-white hover:bg-sky-50/50 text-slate-700 hover:text-sky-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-              isEn ? 'font-sans' : 'font-khmer'
-            }`}
-          >
-            <KeyRound className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-            <span>
-              {isEn ? 'Or verify with 5-digit Telegram OTP' : 'ឬផ្ទៀងផ្ទាត់ដោយលេខកូដ OTP ៥ ខ្ទង់តាម Telegram'}
-            </span>
-          </button>
-        ) : (
-          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                <KeyRound className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-                <span className={isEn ? 'font-sans' : 'font-khmer'}>
-                  {isEn ? '5-Digit Telegram OTP' : 'លេខកូដ OTP ៥ ខ្ទង់តាម Telegram'}
-                </span>
-              </div>
-              <a
-                href={`https://t.me/${resolvedBotUsername}?start=otp`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-600 hover:text-sky-700 hover:underline"
-              >
-                <span>@{resolvedBotUsername}</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            </div>
-
-            {!otpChallenge ? (
-              <div className="space-y-2.5">
-                <p className={`text-[11px] text-slate-600 leading-relaxed ${isEn ? 'font-sans' : 'font-khmer'}`}>
-                  {isEn
-                    ? `1) Open @${resolvedBotUsername} and press Start. 2) Enter your Telegram Chat ID (or @username) to receive your 5-digit OTP.`
-                    : `១) បើក @${resolvedBotUsername} ហើយចុច Start។ ២) បញ្ចូល Telegram Chat ID (ឬ @username) ដើម្បីទទួលលេខកូដ OTP ៥ ខ្ទង់។`}
-                </p>
-
-                <input
-                  id="input-telegram-otp-chatid"
-                  type="text"
-                  autoComplete="off"
-                  value={otpChatInput}
-                  onChange={(e) => setOtpChatInput(e.target.value)}
-                  placeholder={isEn ? 'Telegram Chat ID or @username' : 'Telegram Chat ID ឬ @username'}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                />
-
-                <button
-                  type="button"
-                  id="btn-send-telegram-otp"
-                  disabled={otpSending}
-                  onClick={async () => {
-                    setOtpSending(true);
-                    setOtpSuccessBanner('');
-                    setStatusNotice('');
-                    onVerificationErrorRef.current?.('');
-                    const res = await sendTelegramOtp(otpChatInput);
-                    setOtpSending(false);
-                    if (!res.ok || !res.challenge) {
-                      reportDetailedError(formatTelegramVerificationError(res), res.httpStatus);
-                      return;
-                    }
-                    setOtpChallenge(res.challenge);
-                    setOtpExpiresAt(res.expiresAt || Math.floor(Date.now() / 1000) + 300);
-                    setOtpCodeInput('');
-                    setOtpSuccessBanner(
-                      isEn
-                        ? '5-digit OTP sent to your Telegram! Enter it below.'
-                        : 'បានផ្ញើលេខកូដ OTP ៥ ខ្ទង់ទៅ Telegram របស់អ្នករួចហើយ! សូមបញ្ចូលខាងក្រោម។'
-                    );
-                  }}
-                  className={`w-full py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer disabled:opacity-60 ${
-                    isEn ? 'font-sans' : 'font-khmer'
-                  }`}
-                >
-                  {otpSending ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Send className="w-3.5 h-3.5" />
-                  )}
-                  <span>
-                    {otpSending
-                      ? isEn
-                        ? 'Sending OTP...'
-                        : 'កំពុងផ្ញើ OTP...'
-                      : isEn
-                      ? 'Send 5-Digit OTP'
-                      : 'ផ្ញើលេខកូដ OTP ៥ ខ្ទង់'}
-                  </span>
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {otpSuccessBanner && (
-                  <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span className={isEn ? 'font-sans' : 'font-khmer'}>{otpSuccessBanner}</span>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between text-[11px] text-slate-600">
-                  <span className={isEn ? 'font-sans' : 'font-khmer'}>
-                    {isEn ? 'Enter 5-digit code' : 'បញ្ចូលលេខកូដ ៥ ខ្ទង់'}
-                  </span>
-                  <span className="font-mono font-bold text-sky-700">
-                    {otpRemainingSec > 0
-                      ? `${Math.floor(otpRemainingSec / 60)}:${String(otpRemainingSec % 60).padStart(2, '0')}`
-                      : isEn
-                      ? 'Expired'
-                      : 'ផុតកំណត់'}
-                  </span>
-                </div>
-
-                <input
-                  id="input-telegram-otp-code"
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={5}
-                  autoComplete="one-time-code"
-                  value={otpCodeInput}
-                  onChange={(e) => setOtpCodeInput(e.target.value.replace(/[^0-9]/g, '').slice(0, 5))}
-                  placeholder="12345"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-center text-base font-mono font-bold tracking-[0.4em] text-slate-900 placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                />
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOtpChallenge('');
-                      setOtpExpiresAt(null);
-                      setOtpCodeInput('');
-                      setOtpSuccessBanner('');
-                      onVerificationErrorRef.current?.('');
-                    }}
-                    className={`flex-1 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold transition cursor-pointer ${
-                      isEn ? 'font-sans' : 'font-khmer'
-                    }`}
-                  >
-                    {isEn ? 'Back' : 'ត្រឡប់'}
-                  </button>
-                  <button
-                    type="button"
-                    id="btn-verify-telegram-otp"
-                    disabled={otpVerifying || otpCodeInput.length !== 5}
-                    onClick={async () => {
-                      setOtpVerifying(true);
-                      setStatusNotice('');
-                      onVerificationErrorRef.current?.('');
-                      const verified = await verifyTelegramOtp(otpCodeInput, otpChallenge);
-                      setOtpVerifying(false);
-                      if (verified.ok && verified.profile) {
-                        setOtpChallenge('');
-                        setOtpCodeInput('');
-                        setOtpExpiresAt(null);
-                        onAuthRef.current(verified.profile);
-                        return;
-                      }
-                      reportDetailedError(
-                        formatTelegramVerificationError(verified),
-                        verified.httpStatus
-                      );
-                    }}
-                    className={`flex-2 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer disabled:opacity-60 ${
-                      isEn ? 'font-sans' : 'font-khmer'
-                    }`}
-                  >
-                    {otpVerifying ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                    )}
-                    <span>
-                      {otpVerifying
-                        ? isEn
-                          ? 'Verifying...'
-                          : 'កំពុងផ្ទៀងផ្ទាត់...'
-                        : isEn
-                        ? 'Verify OTP'
-                        : 'ផ្ទៀងផ្ទាត់ OTP'}
-                    </span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
     </div>
   );
 };

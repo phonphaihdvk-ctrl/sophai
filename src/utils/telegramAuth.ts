@@ -388,27 +388,36 @@ export async function verifyTelegramWebAppInitData(
   }
 }
 
-export const TELEGRAM_SEND_OTP_ENDPOINT = '/.netlify/functions/telegram-send-otp';
-export const TELEGRAM_VERIFY_OTP_ENDPOINT = '/.netlify/functions/telegram-verify-otp';
+export const TELEGRAM_SEND_OTP_ENDPOINT = '/.netlify/functions/telegram-otp-send';
+export const TELEGRAM_VERIFY_OTP_ENDPOINT = '/.netlify/functions/telegram-otp-verify';
 
 export interface TelegramSendOtpResult {
   ok: boolean;
   sent?: boolean;
   chatId?: string;
   expiresAt?: number;
+  expiresIn?: number;
   challenge?: string;
   httpStatus?: number;
   error?: string;
 }
 
-export async function sendTelegramOtp(chatIdOrUsername: string): Promise<TelegramSendOtpResult> {
+export interface TelegramOtpVerifyResult {
+  ok: boolean;
+  verified?: boolean;
+  chatId?: string;
+  httpStatus?: number;
+  error?: string;
+}
+
+export async function sendTelegramOtp(chatId: string | number): Promise<TelegramSendOtpResult> {
   const endpoint = TELEGRAM_SEND_OTP_ENDPOINT;
-  const trimmed = chatIdOrUsername.trim();
+  const trimmed = String(chatId ?? '').trim();
   if (!trimmed) {
     return {
       ok: false,
       httpStatus: 400,
-      error: 'Please enter your Telegram Chat ID or @username.',
+      error: 'Missing Telegram Chat ID.',
     };
   }
 
@@ -423,6 +432,7 @@ export async function sendTelegramOtp(chatIdOrUsername: string): Promise<Telegra
       sent?: boolean;
       chatId?: string;
       expiresAt?: number;
+      expiresIn?: number;
       challenge?: string;
       error?: string;
     };
@@ -433,11 +443,20 @@ export async function sendTelegramOtp(chatIdOrUsername: string): Promise<Telegra
         error: buildHttpErrorDetail(endpoint, res, json, rawText),
       };
     }
+    const expiresInSec =
+      typeof data.expiresIn === 'number' && Number.isFinite(data.expiresIn) && data.expiresIn > 0
+        ? Math.floor(data.expiresIn)
+        : 300;
+    const resolvedExpiresAt =
+      typeof data.expiresAt === 'number' && Number.isFinite(data.expiresAt)
+        ? Math.floor(data.expiresAt)
+        : Math.floor(Date.now() / 1000) + expiresInSec;
     return {
       ok: true,
       sent: true,
-      chatId: data.chatId || trimmed,
-      expiresAt: data.expiresAt,
+      chatId: data.chatId ? String(data.chatId) : trimmed,
+      expiresAt: resolvedExpiresAt,
+      expiresIn: expiresInSec,
       challenge: data.challenge,
       httpStatus: res.status,
     };
@@ -452,45 +471,54 @@ export async function sendTelegramOtp(chatIdOrUsername: string): Promise<Telegra
   }
 }
 
-export async function verifyTelegramOtp(
+export async function verifyTelegramOtpCode(
   code: string,
   challenge: string
-): Promise<TelegramVerifyResult> {
+): Promise<TelegramOtpVerifyResult> {
   const endpoint = TELEGRAM_VERIFY_OTP_ENDPOINT;
+  const cleanCode = String(code ?? '').trim();
+  if (!/^\d{5}$/.test(cleanCode)) {
+    return {
+      ok: false,
+      httpStatus: 400,
+      error: 'Please enter a valid 5-digit OTP code.',
+    };
+  }
+  if (!challenge) {
+    return {
+      ok: false,
+      httpStatus: 400,
+      error: 'Missing OTP challenge. Please resend the 5-digit code.',
+    };
+  }
+
   try {
     const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ code: code.trim(), challenge }),
+      body: JSON.stringify({ challenge, code: cleanCode }),
     });
     const { json, rawText } = await parseResponseBodySafe(res);
     const data = (json || {}) as {
       ok?: boolean;
-      configured?: boolean;
-      role?: 'Developer' | 'Admin' | 'Student';
-      isDeveloper?: boolean;
-      user?: TelegramUserData;
+      verified?: boolean;
+      chatId?: string | number;
       error?: string;
     };
-    const verifiedUser = extractVerifiedTelegramUser(json);
-    if (res.status !== 200 || data.ok === false || !verifiedUser) {
+    const verifiedChatId =
+      data.chatId !== undefined && data.chatId !== null ? String(data.chatId).trim() : '';
+    if (res.status !== 200 || data.verified !== true || !verifiedChatId) {
       return {
         ok: false,
-        configured: data.configured,
         httpStatus: res.status,
         error: buildHttpErrorDetail(endpoint, res, json, rawText),
       };
     }
-    const baseProfile = normalizeTelegramUser(verifiedUser);
     return {
       ok: true,
-      configured: true,
+      verified: true,
+      chatId: verifiedChatId,
       httpStatus: res.status,
-      profile: {
-        ...baseProfile,
-        role: data.role || (data.isDeveloper ? 'Developer' : 'Student'),
-        verifiedByServer: true,
-      },
     };
   } catch (err) {
     return {
@@ -501,6 +529,13 @@ export async function verifyTelegramOtp(
           : `Unable to reach Telegram OTP verification endpoint (${endpoint}).`,
     };
   }
+}
+
+export async function verifyTelegramOtp(
+  code: string,
+  challenge: string
+): Promise<TelegramOtpVerifyResult> {
+  return verifyTelegramOtpCode(code, challenge);
 }
 
 export async function startTelegramBotDeepLinkAuth(): Promise<TelegramDeepLinkStartResult> {
