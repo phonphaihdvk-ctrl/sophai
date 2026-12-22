@@ -108,6 +108,7 @@ import { STANDARD_PHONETIC_BY_ID } from '../data/phoneticsLessons';
 import { ALPHABET_SOUND_BY_VOCAB_ID } from '../data/alphabetFoundationLesson';
 import { RedCloseCircleButton } from './RedCloseCircleButton';
 import { VERIFIED_ANIMAL_IMAGE_MAP, TENSES_GUIDE_NEW_ICON } from '../utils/verifiedLessonVisuals';
+import { WhatIsAnObjectLessonView } from './WhatIsAnObjectLessonView';
 
 interface LessonViewProps {
   progress: UserProgress;
@@ -229,6 +230,8 @@ export const getDynamicLessonMetadata = (lesson: Lesson, index: number) => {
       ? (cls = 'w-4 h-4') => <Award className={cls} />
       : lesson.id === 'foundation-az-level-1' || lesson.id.includes('-phonetics-')
       ? (cls = 'w-4 h-4') => <Volume2 className={cls} />
+      : lesson.id === 'lesson-what-is-an-object'
+      ? (cls = 'w-4 h-4') => <BookOpen className={cls} />
       : null;
 
   // 1. Item 01: Cyan/Sky theme
@@ -1067,11 +1070,8 @@ export const LessonView: React.FC<LessonViewProps> = ({
             {isEn ? `Unit ${String(lesson.order).padStart(2, '0')}` : `មេរៀនទី ${String(lesson.order).padStart(2, '0')} (Unit ${lesson.order})`}
           </div>
 
-          {/* Title in English & Khmer with tiny SVG icon inline before each title */}
-          <h3 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base mb-0.5 leading-snug flex items-center gap-1.5">
-            <span className={`inline-flex shrink-0 ${isUnlocked ? meta.textAccentClass : 'text-slate-400'}`}>
-              {meta.icon('w-4 h-4')}
-            </span>
+          {/* Title in English & Khmer */}
+          <h3 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base mb-0.5 leading-snug">
             <span className="line-clamp-1">{lesson.titleEn}</span>
           </h3>
           {!isEn && (
@@ -1090,7 +1090,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
               <span className="line-clamp-2">
                 {isEn
                   ? (lockStatus.reasonEn || `Locked - Complete Lesson ${String(prevLesson?.order || 1).padStart(2, '0')} first`)
-                  : (lockStatus.reasonKh || `បានចាក់សោ 🔒 - ត្រូវរៀនចប់មេរៀនទី ${prevLesson?.order || 1} ជាមុនសិន`)}
+                  : (lockStatus.reasonKh || `បានចាក់សោ - ត្រូវរៀនចប់មេរៀនទី ${prevLesson?.order || 1} ជាមុនសិន`)}
               </span>
             </div>
           )}
@@ -1168,7 +1168,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
             </div>
             <div>
               <p className="text-xs sm:text-sm font-black">
-                {isEn ? 'Lesson Completed!' : '🎉 មេរៀនត្រូវបានបញ្ចប់!'}
+                {isEn ? 'Lesson Completed!' : 'មេរៀនត្រូវបានបញ្ចប់!'}
               </p>
               <p className="text-[11px] text-emerald-100 font-medium">
                 {isEn ? lessonSuccessToast.titleEn : (lessonSuccessToast.titleKh || lessonSuccessToast.titleEn)} • +{lessonSuccessToast.xpReward} XP
@@ -1785,7 +1785,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                   {!intUnlocked ? (
                     <>
                       <Lock className="w-4 h-4 shrink-0 text-slate-400" />
-                      <span>{isEn ? '🔒 Intermediate Locked' : '🔒 កម្រិតមធ្យមជាប់សោ'}</span>
+                      <span>{isEn ? 'Intermediate Locked' : 'កម្រិតមធ្យមជាប់សោ'}</span>
                     </>
                   ) : (
                     <span>{isEn ? '🧭 Select Lessons & Quiz' : '🧭 ជ្រើសរើសមេរៀន និង Quiz'}</span>
@@ -2007,7 +2007,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                   {!advUnlocked ? (
                     <>
                       <Lock className="w-4 h-4 shrink-0 text-slate-400" />
-                      <span>{isEn ? '🔒 Advanced Locked' : '🔒 កម្រិតខ្ពស់ជាប់សោ'}</span>
+                      <span>{isEn ? 'Advanced Locked' : 'កម្រិតខ្ពស់ជាប់សោ'}</span>
                     </>
                   ) : (
                     <span>{isEn ? '👑 Select Lessons & Quiz' : '👑 ជ្រើសរើសមេរៀន និង Quiz'}</span>
@@ -2370,8 +2370,8 @@ export const LessonView: React.FC<LessonViewProps> = ({
                           setShowExitConfirmation(false);
                           setSelectedLevelForModal(targetLevel);
                         }}
-                        currentIndex={activeVocabIndex}
-                        totalCount={activeVocabularyList.length}
+                        currentIndex={selectedLesson.id === 'lesson-what-is-an-object' ? 0 : activeVocabIndex}
+                        totalCount={selectedLesson.id === 'lesson-what-is-an-object' ? 1 : activeVocabularyList.length}
                         userIdentifier={progress.userIdentifier}
                         questionId="246635"
                         timerMode="count-up"
@@ -2506,8 +2506,25 @@ export const LessonView: React.FC<LessonViewProps> = ({
 
               {/* Scrollable Lesson Study Body (Transparent wrapper; inner lesson card carries bg-white/95 dark:bg-slate-900/95) */}
               <div className="flex-1 overflow-y-auto min-h-0 flex flex-col bg-transparent">
+              {selectedLesson.id === 'lesson-what-is-an-object' && (
+                <WhatIsAnObjectLessonView
+                  isKh={showKhmerTranslation}
+                  speechRate={speechRate}
+                  isCompleted={progress.completedLessonIds.includes(selectedLesson.id)}
+                  onCompleteLesson={() => {
+                    setHasFinishedReading(true);
+                    playFanfareSound();
+                    onCompleteLesson(selectedLesson.id, selectedLesson.xpReward);
+                    setCompletionChoiceModal({
+                      lesson: selectedLesson,
+                      quizTargetId: selectedLesson.id,
+                      subCategoryLabel: '',
+                    });
+                  }}
+                />
+              )}
               {/* Modal Body: Active Tab Content (Based on Image 41) */}
-              {activeModalTab === 'vocab' && (
+              {selectedLesson.id !== 'lesson-what-is-an-object' && activeModalTab === 'vocab' && (
                 <div className="p-3 sm:p-5 flex-1 flex flex-col items-center justify-start max-w-4xl mx-auto w-full space-y-3">
                   {activeVocabularyList && activeVocabularyList[activeVocabIndex] && (() => {
                     const item = activeVocabularyList[activeVocabIndex];
@@ -2607,7 +2624,6 @@ export const LessonView: React.FC<LessonViewProps> = ({
 
                                       <div className="inline-flex flex-col items-start">
                                         <span className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-amber-200 dark:border-amber-700/60 bg-amber-50/75 dark:bg-amber-950/50 px-3 py-1.5 font-sans text-sm font-semibold text-slate-900 dark:text-amber-100">
-                                          <span aria-hidden="true">{alphabetEntry.icon}</span>
                                           {displayItemKhmer && alphabetEntry.khMeaning && (
                                             <>
                                               <span className="font-khmer rounded-lg bg-amber-100/90 dark:bg-amber-900/60 px-2 py-0.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
@@ -2662,7 +2678,6 @@ export const LessonView: React.FC<LessonViewProps> = ({
 
                                         <div className="inline-flex flex-col items-start">
                                           <span className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-amber-200 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/50 px-3 py-1.5 text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100">
-                                            <span aria-hidden="true">{phoneticEntry.icon}</span>
                                             {displayItemKhmer && phoneticEntry.khMeaning && (
                                               <>
                                                 <span className="font-khmer rounded-lg bg-amber-100/90 dark:bg-amber-900/60 px-2 py-0.5 text-xs sm:text-sm font-semibold text-amber-900 dark:text-amber-200">
@@ -3253,7 +3268,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
               )}
 
               {/* Modal Body: Dialogue Tab */}
-              {activeModalTab === 'dialogue' && selectedLesson.dialogue && (
+              {selectedLesson.id !== 'lesson-what-is-an-object' && activeModalTab === 'dialogue' && selectedLesson.dialogue && (
                 <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4">
                   <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                     <div className="font-khmer text-xs text-slate-500 dark:text-slate-400">
@@ -3315,7 +3330,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
               )}
 
               {/* Modal Body: Grammar Tab */}
-              {activeModalTab === 'grammar' && selectedLesson.grammar && (
+              {selectedLesson.id !== 'lesson-what-is-an-object' && activeModalTab === 'grammar' && selectedLesson.grammar && (
                 <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4">
                   <div className="flex items-center justify-between gap-3 bg-sky-50 dark:bg-slate-900/90 border border-sky-200/80 dark:border-sky-800/70 rounded-2xl px-4 py-3">
                     <div className="text-xs text-sky-900 dark:text-sky-200 font-medium">
@@ -3407,56 +3422,10 @@ export const LessonView: React.FC<LessonViewProps> = ({
                 </div>
               )}
 
-              {activeModalTab === 'vocab' &&
-                activeVocabularyList.length > 0 &&
-                activeVocabIndex === activeVocabularyList.length - 1 &&
-                (() => {
-                  const structuredTime = STRUCTURED_TIME_BY_LESSON_ID[selectedLesson.id];
-                  if (structuredTime && structuredTime.subLessons.length >= 2) {
-                    const part2Id = structuredTime.subLessons[1].id;
-                    const isOnPart2 = activeTimeSubLessonId === part2Id;
-                    const isPart2Completed =
-                      progress.completedLessonIds.includes(selectedLesson.id) ||
-                      completedSubTypeIds.includes(part2Id);
-                    return isOnPart2 || isPart2Completed;
-                  }
-                  return (
-                    progress.completedLessonIds.includes(selectedLesson.id) ||
-                    hasFinishedReading ||
-                    selectedLesson.category === 'pronunciation' ||
-                    selectedLesson.id.includes('-phonetics-')
-                  );
-                })() && (
-                <div className="px-3 sm:px-5 pb-4 max-w-4xl mx-auto w-full">
-                  <button
-                    type="button"
-                    id="btn-lesson-bottom-start-quiz"
-                    onClick={() => {
-                      const targetId =
-                        selectedLesson.id === 'beg-5' || selectedLesson.titleEn.toLowerCase().includes('animal')
-                          ? `beg-5-${animalSubCategory}`
-                          : selectedLesson.id === 'beg-4' && selectedSubTypeFilter
-                          ? selectedSubTypeFilter
-                          : selectedLesson.id === 'beg-3' && selectedSubTypeFilter === 'sub-lesson-03-routine-time'
-                          ? 'beg-2'
-                          : selectedLesson.id;
-                      setSelectedLesson(null);
-                      onStartQuizForLesson(targetId);
-                    }}
-                    className="mt-4 w-full py-3 px-4 rounded-xl font-bold text-white bg-blue-600 hover:bg-blue-700 active:scale-[0.99] transition shadow-sm cursor-pointer flex items-center justify-center gap-2 font-khmer"
-                  >
-                    <span>
-                      {isEn || selectedLesson.id.includes('-time-')
-                        ? `Start ${selectedLesson.titleEn} Quiz →`
-                        : `ចាប់ផ្តើម Quiz: ${selectedLesson.titleEn} →`}
-                    </span>
-                  </button>
-                </div>
-              )}
-
               </div>
 
               {/* PINNED FOOTER NAVIGATION: Always stays visible at the bottom of the screen */}
+              {selectedLesson.id !== 'lesson-what-is-an-object' && (
               <div 
                 id="lesson-exercise-footer"
                 className="shrink-0 sticky bottom-0 z-30 px-4 sm:px-6 py-3 sm:py-3.5 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] text-slate-900 dark:text-slate-100"
@@ -3609,6 +3578,7 @@ export const LessonView: React.FC<LessonViewProps> = ({
                   </button>
                 )}
               </div>
+              )}
 
             </div>
 

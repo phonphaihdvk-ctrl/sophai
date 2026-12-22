@@ -40,7 +40,7 @@ export const useGameAudio = ({ isPlaying }: UseGameAudioOptions) => {
   const ensureContext = useCallback((): AudioContext | null => {
     if (typeof window === 'undefined') return null;
 
-    if (!ctxRef.current) {
+    if (!ctxRef.current || (ctxRef.current.state as string) === 'closed') {
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -58,7 +58,8 @@ export const useGameAudio = ({ isPlaying }: UseGameAudioOptions) => {
       musicGainRef.current = musicGain;
     }
 
-    if (ctxRef.current.state === 'suspended') {
+    const state = ctxRef.current.state as string;
+    if (state === 'suspended' || state === 'interrupted') {
       ctxRef.current.resume().catch(() => {});
     }
 
@@ -66,7 +67,21 @@ export const useGameAudio = ({ isPlaying }: UseGameAudioOptions) => {
   }, []);
 
   const unlockAudio = useCallback(() => {
-    ensureContext();
+    const ctx = ensureContext();
+    if (!ctx) return;
+    const state = ctx.state as string;
+    if (state === 'suspended' || state === 'interrupted') {
+      ctx.resume().catch(() => {});
+    }
+    try {
+      const buffer = ctx.createBuffer(1, 1, 22050);
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch {
+      // ignore silent unlock errors
+    }
   }, [ensureContext]);
 
   const restoreMusic = useCallback(() => {
@@ -113,7 +128,13 @@ export const useGameAudio = ({ isPlaying }: UseGameAudioOptions) => {
       if (isMutedRef.current) return;
       const ctx = ctxRef.current;
       const musicGain = musicGainRef.current;
-      if (!ctx || !musicGain || ctx.state !== 'running') return;
+      if (!ctx || !musicGain) return;
+      const state = ctx.state as string;
+      if (state === 'suspended' || state === 'interrupted') {
+        ctx.resume().catch(() => {});
+        return;
+      }
+      if (state !== 'running') return;
 
       try {
         const now = ctx.currentTime;
@@ -138,6 +159,28 @@ export const useGameAudio = ({ isPlaying }: UseGameAudioOptions) => {
     },
     []
   );
+
+  // Re-unlock game AudioContext on user taps or returning from screen lock / background on iOS
+  useEffect(() => {
+    if (typeof window === 'undefined' || !isPlaying) return;
+    const handleTapOrResume = () => {
+      const ctx = ctxRef.current;
+      if (!ctx || (ctx.state as string) !== 'running') {
+        unlockAudio();
+      }
+    };
+    window.addEventListener('touchstart', handleTapOrResume, { passive: true, capture: true });
+    window.addEventListener('pointerdown', handleTapOrResume, { passive: true, capture: true });
+    window.addEventListener('pageshow', handleTapOrResume);
+    document.addEventListener('visibilitychange', handleTapOrResume);
+
+    return () => {
+      window.removeEventListener('touchstart', handleTapOrResume, { capture: true });
+      window.removeEventListener('pointerdown', handleTapOrResume, { capture: true });
+      window.removeEventListener('pageshow', handleTapOrResume);
+      document.removeEventListener('visibilitychange', handleTapOrResume);
+    };
+  }, [isPlaying, unlockAudio]);
 
   // Manage background loop lifecycle: plays while active & unmuted; stops cleanly on Game Over / Pause / Exit
   useEffect(() => {

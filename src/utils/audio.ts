@@ -2,17 +2,59 @@
 
 let audioCtx: AudioContext | null = null;
 
+let needsGestureSilentPulse = true;
+let audioContextLifecycleBound = false;
+
+function isContextInactive(ctx: AudioContext | null): boolean {
+  if (!ctx) return true;
+  const state = ctx.state as string;
+  return state === 'suspended' || state === 'interrupted';
+}
+
+function playSilentUnlockPulse(ctx: AudioContext): void {
+  try {
+    const buffer = ctx.createBuffer(1, 1, 22050);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start(0);
+    needsGestureSilentPulse = false;
+  } catch {
+    // ignore Web Audio buffer pulse errors
+  }
+}
+
+function bindAudioContextLifecycle(ctx: AudioContext): void {
+  if (audioContextLifecycleBound) return;
+  audioContextLifecycleBound = true;
+  try {
+    ctx.addEventListener('statechange', () => {
+      const state = ctx.state as string;
+      if (state === 'suspended' || state === 'interrupted') {
+        needsGestureSilentPulse = true;
+      }
+    });
+  } catch {
+    // ignore listener errors
+  }
+}
+
 export function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   try {
-    if (!audioCtx) {
-      const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!audioCtx || (audioCtx.state as string) === 'closed') {
+      const AudioContextClass =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (AudioContextClass) {
         audioCtx = new AudioContextClass();
+        audioContextLifecycleBound = false;
+        needsGestureSilentPulse = true;
+        bindAudioContextLifecycle(audioCtx);
         (window as unknown as { audioCtx?: AudioContext }).audioCtx = audioCtx;
       }
     }
-    if (audioCtx && audioCtx.state === 'suspended') {
+    if (audioCtx && isContextInactive(audioCtx)) {
       audioCtx.resume().catch(() => {});
     }
     return audioCtx;
@@ -21,34 +63,92 @@ export function getAudioContext(): AudioContext | null {
   }
 }
 
+async function getReadyAudioContext(): Promise<AudioContext | null> {
+  const ctx = getAudioContext();
+  if (!ctx) return null;
+  if (isContextInactive(ctx)) {
+    try {
+      await ctx.resume();
+    } catch {
+      // ignore resume failure outside user gesture
+    }
+  }
+  return ctx;
+}
+
 /**
- * Unlock Web Audio Context for iOS Safari and mobile browsers on user interaction
+ * Unlock Web Audio Context & SpeechSynthesis for iOS Safari / WebKit on user interaction
+ * (safe to call repeatedly across multi-hour sessions whenever Safari suspends/interrupts audio).
  */
 export function unlockAudioContext(): void {
   if (typeof window === 'undefined') return;
   try {
     const ctx = getAudioContext();
-    if (ctx && ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
+    if (ctx) {
+      const inactive = isContextInactive(ctx);
+      if (inactive) {
+        needsGestureSilentPulse = true;
+        ctx
+          .resume()
+          .then(() => {
+            if (needsGestureSilentPulse && ctx.state === 'running') {
+              playSilentUnlockPulse(ctx);
+            }
+          })
+          .catch(() => {});
+      }
+      if (needsGestureSilentPulse) {
+        playSilentUnlockPulse(ctx);
+      }
     }
     const win = window as unknown as { audioCtx?: AudioContext };
-    if (win.audioCtx && win.audioCtx.state === 'suspended') {
+    if (win.audioCtx && win.audioCtx !== ctx && isContextInactive(win.audioCtx)) {
       win.audioCtx.resume().catch(() => {});
+    }
+    if ('speechSynthesis' in window && window.speechSynthesis) {
+      try {
+        if (window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+        }
+        refreshVoiceCache();
+      } catch {
+        // ignore speechSynthesis resume errors
+      }
     }
   } catch {
     // ignore Web Audio unlock errors
   }
 }
 
-// Global user interaction listener to proactively unlock audio on iPhone / iPad / Android
+// Persistent interaction & lifecycle listeners so iPhone Safari recovers cleanly even after hours or screen locks
 if (typeof window !== 'undefined') {
   try {
     const handleUserUnlock = () => {
+      if (!audioCtx || isContextInactive(audioCtx) || needsGestureSilentPulse) {
+        unlockAudioContext();
+      } else if ('speechSynthesis' in window && window.speechSynthesis?.paused) {
+        try {
+          window.speechSynthesis.resume();
+        } catch {
+          // ignore
+        }
+      }
+    };
+    window.addEventListener('touchstart', handleUserUnlock, { passive: true, capture: true });
+    window.addEventListener('touchend', handleUserUnlock, { passive: true, capture: true });
+    window.addEventListener('pointerdown', handleUserUnlock, { passive: true, capture: true });
+    window.addEventListener('click', handleUserUnlock, { passive: true, capture: true });
+    window.addEventListener('keydown', handleUserUnlock, { passive: true, capture: true });
+
+    const handleVisibilityOrPageRestore = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      needsGestureSilentPulse = true;
       unlockAudioContext();
     };
-    window.addEventListener('touchstart', handleUserUnlock, { once: true, passive: true });
-    window.addEventListener('touchend', handleUserUnlock, { once: true, passive: true });
-    window.addEventListener('click', handleUserUnlock, { once: true, passive: true });
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityOrPageRestore);
+    }
+    window.addEventListener('pageshow', handleVisibilityOrPageRestore);
   } catch {
     // ignore listener errors
   }
@@ -551,20 +651,28 @@ async function playFallbackTtsChunks(
   return playedAny;
 }
 
+export interface SpeakEnglishOptions {
+  pitchOverride?: number;
+  onStart?: () => void;
+  onEnd?: () => void;
+}
+
 /**
  * Pronounce English text reliably using native browser SpeechSynthesis,
- * with Chromium cancel/pause guards and automatic HTML5 TTS audio fallback.
+ * with iOS Safari long-session guards, Chromium cancel/pause guards, and HTML5 TTS audio fallback.
  */
 export function speakEnglish(
   text: string,
   rate?: number,
-  voice?: VoiceType
+  voice?: VoiceType,
+  options?: SpeakEnglishOptions
 ): Promise<void> {
   unlockAudioContext();
 
   const normalizedText = (text || '').replace(/_{2,}/g, ', blank, ').replace(/\s+/g, ' ').trim();
   if (!normalizedText || typeof window === 'undefined') {
     stopSpeaking();
+    options?.onEnd?.();
     return Promise.resolve();
   }
 
@@ -596,6 +704,7 @@ export function speakEnglish(
   }
 
   notifyAudioState(true, normalizedText);
+  options?.onStart?.();
 
   const trySpeechSynthesis = (useMatchedVoice: boolean): Promise<boolean> => {
     return new Promise((resolve) => {
@@ -623,7 +732,9 @@ export function speakEnglish(
         utterance.lang = matchedVoice?.lang || 'en-US';
         utterance.rate = safeRate;
         utterance.pitch =
-          activeVoice === 'child'
+          options?.pitchOverride !== undefined
+            ? options.pitchOverride
+            : activeVoice === 'child'
             ? activeGender === 'male'
               ? 1.36
               : 1.44
@@ -684,14 +795,14 @@ export function speakEnglish(
         );
         safetyTimer = window.setTimeout(() => finish(didStart), estimatedMaxMs);
 
-        // If browser fails to start SpeechSynthesis within 1.4s (common in sandboxed/mute WebViews), allow fallback
+        // If iOS Safari / WebKit fails to start SpeechSynthesis within 1.2s (common after long idle), trigger HTML5 fallback
         startWatchdog = window.setTimeout(() => {
           if (!didStart && !synth.speaking && !synth.pending) {
             finish(false);
           }
-        }, 1400);
+        }, 1200);
 
-        // Work around Chrome pausing long SpeechSynthesis utterances
+        // Work around Chrome / iOS pausing long SpeechSynthesis utterances
         resumePulse = window.setInterval(() => {
           try {
             if (runId !== activePlaybackRunId) {
@@ -704,7 +815,7 @@ export function speakEnglish(
           } catch {
             // ignore
           }
-        }, 2500);
+        }, 2000);
 
         const triggerSpeak = () => {
           if (runId !== activePlaybackRunId || isFinished) {
@@ -712,6 +823,9 @@ export function speakEnglish(
             return;
           }
           try {
+            if (synth.paused) {
+              synth.resume();
+            }
             synth.speak(utterance);
             if (synth.paused) {
               synth.resume();
@@ -722,7 +836,7 @@ export function speakEnglish(
         };
 
         if (wasBusy) {
-          window.setTimeout(triggerSpeak, 45);
+          window.setTimeout(triggerSpeak, 60);
         } else {
           triggerSpeak();
         }
@@ -747,9 +861,29 @@ export function speakEnglish(
       if (runId === activePlaybackRunId) {
         activeUtteranceRef = null;
         notifyAudioState(false);
+        options?.onEnd?.();
       }
     }
   })();
+}
+
+/**
+ * Convenience wrapper for arcade games so vocabulary speech gets the exact same iPhone recovery & fallback.
+ */
+export function speakGameWord(
+  text: string,
+  opts?: {
+    rate?: number;
+    pitch?: number;
+    onStart?: () => void;
+    onEnd?: () => void;
+  }
+): Promise<void> {
+  return speakEnglish(text, opts?.rate ?? 0.95, undefined, {
+    pitchOverride: opts?.pitch,
+    onStart: opts?.onStart,
+    onEnd: opts?.onEnd,
+  });
 }
 
 let audioMuted = false;
@@ -785,81 +919,90 @@ export function setAudioMuted(muted: boolean): void {
 export function playCorrectSound(_language?: 'en' | 'km') {
   if (isAudioMuted()) return;
 
-  // Immediately cancel any previous speech synthesis queue
+  unlockAudioContext();
   stopSpeaking();
-  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    try {
-      window.speechSynthesis.cancel();
-      if (window.speechSynthesis.paused) {
-        window.speechSynthesis.resume();
-      }
-    } catch {}
-  }
 
   // 1. Web Audio API Chime: bright, cheerful sine wave starting at 587Hz (D5) sliding up to 880Hz (A5)
-  try {
-    const ctx = getAudioContext();
-    if (ctx) {
-      if (ctx.state === 'suspended') {
-        ctx.resume().catch(() => {});
+  getReadyAudioContext()
+    .then((ctx) => {
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.18);
+
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.43);
+      } catch {
+        // Graceful fallback if Web Audio is blocked
       }
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(587, now);
-      osc.frequency.exponentialRampToValueAtTime(880, now + 0.18);
-
-      gain.gain.setValueAtTime(0.24, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-
-      osc.start(now);
-      osc.stop(now + 0.43);
-    }
-  } catch {
-    // Graceful fallback if Web Audio is blocked
-  }
+    })
+    .catch(() => {});
 
   // 2. Unified High-Quality Boy Voice for Correct Answer ("Correct!"):
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
-      window.speechSynthesis.cancel();
-      if (window.speechSynthesis.paused) {
-        window.speechSynthesis.resume();
+      const synth = window.speechSynthesis;
+      const wasBusy = synth.speaking || synth.pending;
+      if (wasBusy) {
+        synth.cancel();
+      }
+      if (synth.paused) {
+        synth.resume();
       }
 
-      const utter = new SpeechSynthesisUtterance("Correct!");
+      const utter = new SpeechSynthesisUtterance('Correct!');
       utter.lang = 'en-US';
       utter.pitch = 1.45; // Energetic boy tone
       utter.rate = 1.05;
 
-      const voices = window.speechSynthesis.getVoices();
-      const boyVoice = voices.find((v) => {
-        const name = v.name.toLowerCase();
-        return (
-          v.lang.toLowerCase().startsWith('en') &&
-          (name.includes('boy') ||
-            name.includes('junior') ||
-            name.includes('child') ||
-            name.includes('david') ||
-            name.includes('alex') ||
-            name.includes('male') ||
-            name.includes('samantha') ||
-            name.includes('daniel'))
-        );
-      }) || voices.find((v) => v.lang.toLowerCase().startsWith('en'));
+      const voices = refreshVoiceCache();
+      const boyVoice =
+        voices.find((v) => {
+          const name = v.name.toLowerCase();
+          return (
+            v.lang.toLowerCase().startsWith('en') &&
+            (name.includes('boy') ||
+              name.includes('junior') ||
+              name.includes('child') ||
+              name.includes('david') ||
+              name.includes('alex') ||
+              name.includes('male') ||
+              name.includes('samantha') ||
+              name.includes('daniel'))
+          );
+        }) || voices.find((v) => v.lang.toLowerCase().startsWith('en'));
 
       if (boyVoice) {
         utter.voice = boyVoice;
       }
 
-      window.speechSynthesis.speak(utter);
+      const triggerSpeak = () => {
+        try {
+          if (synth.paused) synth.resume();
+          synth.speak(utter);
+        } catch {
+          // ignore
+        }
+      };
+
+      if (wasBusy) {
+        window.setTimeout(triggerSpeak, 45);
+      } else {
+        triggerSpeak();
+      }
     } catch (e) {
-      console.log("Speech synthesis error:", e);
+      console.log('Speech synthesis error:', e);
     }
   }
 }
@@ -868,86 +1011,86 @@ export function playCorrectSound(_language?: 'en' | 'km') {
  * On INCORRECT Answer:
  * - Strictly NO human voice speech (do NOT speak "incorrect" or "ត្រឹមត្រូវ").
  * - Play the pleasant 2-tone melodic error sound via Web Audio API.
- * - Resumes suspended AudioContext so it plays loudly and clearly on iPhone (iOS Safari).
+ * - Resumes suspended/interrupted AudioContext so it plays loudly and clearly on iPhone (iOS Safari).
  */
 export function playIncorrectSound() {
   // Strictly cancel any active SpeechSynthesis immediately so NO human voice plays
   stopSpeaking();
-  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    try {
-      window.speechSynthesis.cancel();
-    } catch {}
-  }
 
   if (isAudioMuted()) return;
+  unlockAudioContext();
 
-  try {
-    const ctx = getAudioContext();
-    if (!ctx) return;
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
+  getReadyAudioContext()
+    .then((ctx) => {
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
 
-    const now = ctx.currentTime;
+        // Tone 1: 330 Hz (E4) for 0.15s
+        const osc1 = ctx.createOscillator();
+        const gain1 = ctx.createGain();
+        osc1.type = 'triangle';
+        osc1.frequency.setValueAtTime(330, now);
+        gain1.gain.setValueAtTime(0.32, now);
+        gain1.gain.exponentialRampToValueAtTime(0.04, now + 0.14);
+        gain1.gain.linearRampToValueAtTime(0.001, now + 0.15);
+        osc1.connect(gain1);
+        gain1.connect(ctx.destination);
+        osc1.start(now);
+        osc1.stop(now + 0.15);
 
-    // Tone 1: 330 Hz (E4) for 0.15s
-    const osc1 = ctx.createOscillator();
-    const gain1 = ctx.createGain();
-    osc1.type = 'triangle';
-    osc1.frequency.setValueAtTime(330, now);
-    gain1.gain.setValueAtTime(0.32, now);
-    gain1.gain.exponentialRampToValueAtTime(0.04, now + 0.14);
-    gain1.gain.linearRampToValueAtTime(0.001, now + 0.15);
-    osc1.connect(gain1);
-    gain1.connect(ctx.destination);
-    osc1.start(now);
-    osc1.stop(now + 0.15);
-
-    // Tone 2: 220 Hz (A3) smoothly following Tone 1 and fading gently over 0.35s
-    const osc2 = ctx.createOscillator();
-    const gain2 = ctx.createGain();
-    osc2.type = 'triangle';
-    osc2.frequency.setValueAtTime(220, now + 0.14);
-    gain2.gain.setValueAtTime(0.30, now + 0.14);
-    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.49);
-    osc2.connect(gain2);
-    gain2.connect(ctx.destination);
-    osc2.start(now + 0.14);
-    osc2.stop(now + 0.50);
-  } catch {
-    // Graceful fallback
-  }
+        // Tone 2: 220 Hz (A3) smoothly following Tone 1 and fading gently over 0.35s
+        const osc2 = ctx.createOscillator();
+        const gain2 = ctx.createGain();
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(220, now + 0.14);
+        gain2.gain.setValueAtTime(0.30, now + 0.14);
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.49);
+        osc2.connect(gain2);
+        gain2.connect(ctx.destination);
+        osc2.start(now + 0.14);
+        osc2.stop(now + 0.50);
+      } catch {
+        // Graceful fallback
+      }
+    })
+    .catch(() => {});
 }
 
 /**
  * Play a celebratory fanfare for quiz victory or level advancement
  */
 export function playFanfareSound() {
-  try {
-    const ctx = getAudioContext();
-    if (!ctx) return;
+  if (isAudioMuted()) return;
+  unlockAudioContext();
 
-    const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
-    notes.forEach((freq, idx) => {
-      const startTime = ctx.currentTime + idx * 0.1;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
+  getReadyAudioContext()
+    .then((ctx) => {
+      if (!ctx) return;
+      try {
+        const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
+        notes.forEach((freq, idx) => {
+          const startTime = ctx.currentTime + idx * 0.1;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
 
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, startTime);
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, startTime);
 
-      gain.gain.setValueAtTime(0.15, startTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.28);
+          gain.gain.setValueAtTime(0.15, startTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.28);
 
-      osc.connect(gain);
-      gain.connect(ctx.destination);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
 
-      osc.start(startTime);
-      osc.stop(startTime + 0.3);
-    });
-  } catch {
-    // Graceful fallback
-  }
+          osc.start(startTime);
+          osc.stop(startTime + 0.3);
+        });
+      } catch {
+        // Graceful fallback
+      }
+    })
+    .catch(() => {});
 }
 
 /**

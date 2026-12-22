@@ -23,6 +23,7 @@ import {
 import confetti from 'canvas-confetti';
 import { UserProgress } from '../types';
 import { useGameAudio } from '../hooks/useGameAudio';
+import { speakGameWord, unlockAudioContext } from '../utils/audio';
 
 export interface SkyGliderGameProps {
   progress?: UserProgress;
@@ -186,22 +187,18 @@ export const SkyGliderGame: React.FC<SkyGliderGameProps> = ({
     }
   };
 
-  // Web Speech API English Speaker with smooth background music ducking
+  // Web Speech API English Speaker with smooth background music ducking & iOS recovery
   const speakCurrentEnglish = useCallback((wordToSpeak?: string) => {
-    if (isMusicMutedRef.current || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      const text = wordToSpeak || currentPrompt?.english;
-      if (!text) return;
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'en-US';
-      utterance.rate = 0.95;
-      utterance.pitch = 1.15;
-      utterance.onstart = () => audioRef.current.duckForSpeech();
-      utterance.onend = () => audioRef.current.restoreMusic();
-      utterance.onerror = () => audioRef.current.restoreMusic();
-      window.speechSynthesis.speak(utterance);
-    } catch {}
+    if (isMusicMutedRef.current) return;
+    const text = wordToSpeak || currentPrompt?.english;
+    if (!text) return;
+    unlockAudioContext();
+    speakGameWord(text, {
+      rate: 0.95,
+      pitch: 1.15,
+      onStart: () => audioRef.current.duckForSpeech(),
+      onEnd: () => audioRef.current.restoreMusic(),
+    });
   }, [currentPrompt]);
 
   // Get next unique vocab prompt

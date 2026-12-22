@@ -41,6 +41,7 @@ import {
   ADVANCED_PHONETICS_01_QUIZ,
 } from './quiz/phoneticsQuizzes';
 import { BEGINNER_ALPHABET_QUIZ } from './quiz/alphabetFoundationQuiz';
+import { BEGINNER_OBJECT_QUIZ } from './whatIsAnObjectLesson';
 import { GENERAL_STANDARDIZED_QUESTIONS } from './generalStandardizedQuizzes';
 
 export { GENERAL_STANDARDIZED_QUESTIONS };
@@ -62,6 +63,7 @@ const ALL_RAW_QUESTIONS: QuizQuestion[] = [
   ...BEGINNER_LESSON_6_QUIZ,
   ...BEGINNER_LESSON_7_QUIZ,
   ...BEGINNER_TIME_09_QUIZ,
+  ...BEGINNER_OBJECT_QUIZ,
   ...INTERMEDIATE_PHONETICS_01_QUIZ,
   ...INTERMEDIATE_LESSON_1_QUIZ,
   ...INTERMEDIATE_LESSON_2_QUIZ,
@@ -111,6 +113,7 @@ export const STRUCTURED_LESSON_QUIZZES: Record<string, QuizQuestion[]> = {
   'beg-6': BEGINNER_LESSON_6_QUIZ,
   'beg-7': BEGINNER_LESSON_7_QUIZ,
   'beg-time-09': BEGINNER_TIME_09_QUIZ,
+  'lesson-what-is-an-object': BEGINNER_OBJECT_QUIZ,
   'int-phonetics-01': INTERMEDIATE_PHONETICS_01_QUIZ,
   'int-1': INTERMEDIATE_LESSON_1_QUIZ,
   'int-2': INTERMEDIATE_LESSON_2_QUIZ,

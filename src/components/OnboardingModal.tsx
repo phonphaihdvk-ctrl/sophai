@@ -62,7 +62,8 @@ import {
 import {
   TelegramNormalizedProfile,
   getConfiguredTelegramBotUsername,
-  getTelegramMiniAppUser,
+  getTelegramMiniAppInitData,
+  verifyTelegramWebAppInitData,
 } from '../utils/telegramAuth';
 import { playCorrectSound, playFanfareSound, playIncorrectSound } from '../utils/audio';
 
@@ -1177,23 +1178,26 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       return;
     }
 
-    // Telegram Mini App: auto-read real user from window.Telegram.WebApp.initDataUnsafe.user
+    // Telegram Mini App: verify signed initData on server before authenticating
     try {
-      const miniAppUser = getTelegramMiniAppUser();
-      if (miniAppUser) {
-        finalizeExternalAuth({
-          provider: 'telegram',
-          fullName: miniAppUser.fullName,
-          identifier: miniAppUser.identifier,
-          fetchedAvatarUrl: miniAppUser.avatarUrl,
-        });
-        return;
+      const miniAppInitData = getTelegramMiniAppInitData();
+      if (miniAppInitData) {
+        const verified = await verifyTelegramWebAppInitData(miniAppInitData);
+        if (verified.ok && verified.profile) {
+          finalizeExternalAuth({
+            provider: 'telegram',
+            fullName: verified.profile.fullName,
+            identifier: verified.profile.identifier,
+            fetchedAvatarUrl: verified.profile.avatarUrl,
+          });
+          return;
+        }
       }
     } catch {
-      // ignore Telegram Mini App read errors and fall back to web widget
+      // ignore Telegram Mini App verification errors and fall back to web widget / bot deep-link
     }
 
-    // Telegram Web flow: open modal with empty state containing only the live Telegram Login Widget
+    // Telegram Web flow: open modal with official Telegram Login Widget & Bot deep-link
     setQuickAuthProvider('telegram');
     setQuickFullName('');
     setQuickContact('');
@@ -2695,11 +2699,11 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                       : 'គណនីថ្មីត្រូវការការអនុម័តពីអ្នកគ្រប់គ្រងជាមុនសិន ទើបអាចចូលប្រើប្រាស់បាន។'}
                   </p>
 
-                  {/* Official Live Telegram Login Widget (AngkoreEnglishAuth_bot) */}
+                  {/* Official Live Telegram Login Widget & Bot Deep-Link (@AngkorEnglishAuth_bot) */}
                   {quickAuthProvider === 'telegram' && (
                     <div className="space-y-3">
                       <TelegramLoginWidgetButton
-                        key="telegram-widget-AngkoreEnglishAuth_bot"
+                        key={`telegram-widget-${telegramBotUsername}`}
                         botUsername={telegramBotUsername}
                         isEn={isEn}
                         onAuth={handleTelegramWidgetAuth}

@@ -88,6 +88,11 @@ export function getComprehensiveQuizForLesson(lessonId: string, animalSubCategor
     }
   }
 
+  // Text-only grammar quiz for "What Is an Object?" (never attach side illustrations)
+  if (lessonId === 'lesson-what-is-an-object' && structuredQuizzes[lessonId]?.length) {
+    return [...structuredQuizzes[lessonId]];
+  }
+
   // If we have a dedicated handcrafted 20-question structured quiz for this unit, use it!
   if (structuredQuizzes[lessonId] && structuredQuizzes[lessonId].length > 0) {
     return assignUniqueQuizIllustrations([...structuredQuizzes[lessonId]]);

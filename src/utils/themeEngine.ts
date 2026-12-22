@@ -635,6 +635,26 @@ export function applyHeaderOpacityGlobally(opacityPercent?: number): number {
   return safePercent;
 }
 
+const DEFAULT_LIGHT_MIGRATION_KEY = 'eng_kh_theme_default_light_v1';
+
+/**
+ * Ensures initial app loads default cleanly to soft Light mode
+ * (clearing any stale pre-existing dark cache once, while preserving subsequent user choices).
+ */
+export function ensureDefaultLightMigration(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (localStorage.getItem(DEFAULT_LIGHT_MIGRATION_KEY) !== '1') {
+      localStorage.setItem('eng_kh_theme_brightness', 'light');
+      localStorage.setItem(DEFAULT_LIGHT_MIGRATION_KEY, '1');
+      return true;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return false;
+}
+
 /**
  * Load initial theme from localStorage on application startup
  * Defaults strictly to Light mode and default multi-color theme
@@ -643,22 +663,29 @@ export function getStoredThemeConfig(): {
   color: ThemeColorId;
   brightness: ThemeBrightness;
   headerOpacity: number;
+  didMigrateDefaultLight: boolean;
 } {
   const headerOpacity = getStoredHeaderOpacity();
   if (typeof window === 'undefined') {
-    return { color: 'default', brightness: 'light', headerOpacity };
+    return { color: 'default', brightness: 'light', headerOpacity, didMigrateDefaultLight: false };
   }
 
   try {
+    const didMigrateDefaultLight = ensureDefaultLightMigration();
     const savedColor = localStorage.getItem('eng_kh_theme_color') as ThemeColorId | null;
     const savedBrightness = localStorage.getItem('eng_kh_theme_brightness') as ThemeBrightness | null;
 
     const validBrightness: ThemeBrightness[] = ['light', 'dark', 'warm'];
-    const brightness = savedBrightness && validBrightness.includes(savedBrightness) ? savedBrightness : 'light';
+    const brightness: ThemeBrightness =
+      didMigrateDefaultLight
+        ? 'light'
+        : savedBrightness && validBrightness.includes(savedBrightness)
+        ? savedBrightness
+        : 'light';
 
     if (savedColor) {
       if (savedColor.startsWith('#') || savedColor in THEME_COLOR_MAP) {
-        return { color: savedColor, brightness, headerOpacity };
+        return { color: savedColor, brightness, headerOpacity, didMigrateDefaultLight };
       }
     }
 
@@ -666,8 +693,9 @@ export function getStoredThemeConfig(): {
       color: 'default',
       brightness,
       headerOpacity,
+      didMigrateDefaultLight,
     };
   } catch {
-    return { color: 'default', brightness: 'light', headerOpacity };
+    return { color: 'default', brightness: 'light', headerOpacity, didMigrateDefaultLight: false };
   }
 }

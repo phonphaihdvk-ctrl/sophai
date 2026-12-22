@@ -483,6 +483,7 @@ export function loadUserProgress(): UserProgress {
           isAuthenticated: true,
           unlockedLevels: parsed.unlockedLevels || ['beginner'],
           totalStudySeconds: parsed.totalStudySeconds || 0,
+          themeBrightness: parsed.themeBrightness || 'light',
           backgroundTheme: parsed.backgroundTheme || 'light',
         };
       }

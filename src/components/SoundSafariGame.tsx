@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { UserProgress } from "../types";
+import { speakGameWord, unlockAudioContext } from "../utils/audio";
 
 export type Item = {
   id: string;
@@ -992,12 +993,8 @@ const saveSafariProgress = (data: SafariProgressData) => {
 const shuffle = <T,>(arr: T[]): T[] => [...arr].sort(() => Math.random() - 0.5);
 
 function speak(text: string, rate = 0.88) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = "en-US";
-  u.rate = rate;
-  window.speechSynthesis.speak(u);
+  unlockAudioContext();
+  speakGameWord(text, { rate });
 }
 
 export interface SoundSafariGameProps {

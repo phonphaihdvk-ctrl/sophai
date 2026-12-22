@@ -164,7 +164,14 @@ function AppContent() {
       const p = loadUserProgress();
       const storedTheme = getStoredThemeConfig();
       const effectiveColor = p.themeColor || storedTheme.color;
-      const effectiveBrightness = p.themeBrightness || storedTheme.brightness;
+      const effectiveBrightness = storedTheme.didMigrateDefaultLight
+        ? 'light'
+        : p.themeBrightness || storedTheme.brightness || 'light';
+      const effectiveBackgroundTheme = storedTheme.didMigrateDefaultLight
+        ? 'light'
+        : effectiveBrightness === 'dark'
+        ? 'dark'
+        : 'light';
       const effectiveHeaderOpacity = clampHeaderOpacity(
         typeof p.headerOpacity === 'number' ? p.headerOpacity : storedTheme.headerOpacity
       );
@@ -178,6 +185,7 @@ function AppContent() {
         ...p,
         themeColor: effectiveColor,
         themeBrightness: effectiveBrightness,
+        backgroundTheme: effectiveBackgroundTheme,
         headerOpacity: effectiveHeaderOpacity,
       };
     } catch {

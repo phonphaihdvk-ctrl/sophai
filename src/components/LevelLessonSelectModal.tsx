@@ -21,7 +21,8 @@ import {
   Award,
   TrendingUp,
   Volume2,
-  Type
+  Type,
+  BookOpen
 } from 'lucide-react';
 import { DifficultyLevel, Lesson, UserProgress } from '../types';
 import { LESSONS } from '../data/curriculum';
@@ -195,6 +196,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
     'beg-6': 'Counting numbers 0 to 40 and pronunciation.',
     'beg-7': 'Days of the week and everyday time words.',
     'beg-time-09': 'Telling exact hours, AM/PM, and half past.',
+    'lesson-what-is-an-object': 'Understand objects, compare nouns vs. objects, and complements.',
     'int-phonetics-01': 'Key English consonant sounds and pairs.',
     'int-1': 'Airport check-in, boarding, and travel.',
     'int-2': 'Workplace communication and team meetings.',
@@ -224,6 +226,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
     'beg-6': 'ការរាប់លេខ ០ ដល់ ៤០ និងការបញ្ចេញសំឡេង។',
     'beg-7': 'ថ្ងៃទាំង ៧ ក្នុងសប្ដាហ៍ និងពាក្យពេលវេលា។',
     'beg-time-09': 'ការប្រាប់ម៉ោងគត់ AM/PM និងម៉ោងកន្លះ។',
+    'lesson-what-is-an-object': 'ស្វែងយល់ពី Object (កម្មបទ), Noun vs. Object និង Complement (C)។',
     'int-phonetics-01': 'សំឡេងព្យញ្ជនៈអង់គ្លេសសំខាន់ៗ។',
     'int-1': 'ការធ្វើដំណើរ និងការឆ្លងកាត់ព្រលានយន្តហោះ។',
     'int-2': 'ការប្រាស្រ័យទាក់ទង និងកិច្ចប្រជុំការងារ។',
@@ -254,6 +257,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
       'beg-6': 'CEFR A2 · Numbers (0–40) & "-teen" vs "-ty" Stress',
       'beg-7': 'CEFR A2 · All 7 Days (Mon–Sun) & "on" Time Rules',
       'beg-time-09': "CEFR A2 · Exact Hours (7–11 o'clock), Half Past & Oh-Minutes",
+      'lesson-what-is-an-object': 'CEFR A1–A2 · Sub + Verb + Object, Linking Verbs & Complements',
       'int-phonetics-01': 'CEFR B1 · Essential Consonants (/p/, /tʃ/, /dʒ/, /θ/, /ð/)',
       'int-1': 'CEFR B1 · Modals (Can / Could) & Polite Requests',
       'int-2': 'CEFR B1 · Present Perfect (have / has + V3)',
@@ -282,6 +286,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
       'beg-6': 'CEFR A2 · លេខ (០–៤០) និងការសង្កត់សំឡេង "-teen/-ty"',
       'beg-7': 'CEFR A2 · ថ្ងៃទាំង ៧ (ចន្ទ–អាទិត្យ) និងធ្នាក់ "on"',
       'beg-time-09': "CEFR A2 · Exact Hours (7–11 o'clock), Half Past & Oh-Minutes",
+      'lesson-what-is-an-object': 'CEFR A1–A2 · Sub + Verb + Object, កិរិយាសព្ទភ្ជាប់ និង Complement',
       'int-phonetics-01': 'CEFR B1 · ព្យញ្ជនៈសំខាន់ៗ (/p/, /tʃ/, /dʒ/, /θ/, /ð/)',
       'int-1': 'CEFR B1 · កិរិយាសព្ទជំនួយ (Can / Could)',
       'int-2': 'CEFR B1 · Present Perfect (have / has + V3)',
@@ -668,6 +673,8 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
                 iconNode = <Type className={`w-4 h-4 ${textAccent}`} />;
               } else if (lesson.id.includes('-phonetics-')) {
                 iconNode = <Volume2 className={`w-4 h-4 ${textAccent}`} />;
+              } else if (lesson.id === 'lesson-what-is-an-object') {
+                iconNode = <BookOpen className={`w-4 h-4 ${textAccent}`} />;
               }
 
               const activeOpenLessonGradientClass = needsStudyFirst
@@ -712,6 +719,8 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
                             <Type className="w-6 h-6 text-white drop-shadow-xs" />
                           ) : lesson.id.includes('-phonetics-') ? (
                             <Volume2 className="w-6 h-6 text-white drop-shadow-xs" />
+                          ) : lesson.id === 'lesson-what-is-an-object' ? (
+                            <BookOpen className="w-6 h-6 text-white drop-shadow-xs" />
                           ) : level === 'beginner' ? (
                             <Sprout className="w-6 h-6 text-emerald-100 drop-shadow-xs" />
                           ) : level === 'intermediate' ? (
@@ -762,8 +771,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
                           ) : null}
                         </div>
 
-                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                          <span className="shrink-0">{iconNode}</span>
+                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
                           <span>{lesson.titleEn}</span>
                         </h3>
                         
@@ -790,7 +798,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
                             <span>
                               {isEn
                                 ? (lockStatus.reasonEn || `Locked - Complete Lesson ${String(prevLesson?.order || 1).padStart(2, '0')} first to unlock.`)
-                                : (lockStatus.reasonKh || `បានចាក់សោ 🔒 - ត្រូវរៀនបញ្ចប់មេរៀនទី ${prevLesson?.order || 1} ជាមុនសិន។`)}
+                                : (lockStatus.reasonKh || `បានចាក់សោ - ត្រូវរៀនបញ្ចប់មេរៀនទី ${prevLesson?.order || 1} ជាមុនសិន។`)}
                             </span>
                           </p>
                         )}

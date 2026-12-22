@@ -34,6 +34,7 @@ import {
 import confetti from 'canvas-confetti';
 import { UserProgress } from '../types';
 import { useGameAudio } from '../hooks/useGameAudio';
+import { speakGameWord, unlockAudioContext } from '../utils/audio';
 
 export interface EnglishRunnerGameProps {
   progress?: UserProgress;
@@ -568,19 +569,17 @@ export const EnglishRunnerGame: React.FC<EnglishRunnerGameProps> = ({
     livesRef.current = lives;
   }, [lives]);
 
-  // Text-To-Speech for target vocabulary with smooth background music ducking
+  // Text-To-Speech for target vocabulary with smooth background music ducking & iOS recovery
   const speakCurrentTarget = useCallback((customText?: string) => {
     if (isMusicMutedRef.current) return;
     const wordToSpeak = customText || currentPrompt?.targetEn;
-    if (!wordToSpeak || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(wordToSpeak);
-    utterance.lang = 'en-US';
-    utterance.rate = 0.95;
-    utterance.onstart = () => audioRef.current.duckForSpeech();
-    utterance.onend = () => audioRef.current.restoreMusic();
-    utterance.onerror = () => audioRef.current.restoreMusic();
-    window.speechSynthesis.speak(utterance);
+    if (!wordToSpeak) return;
+    unlockAudioContext();
+    speakGameWord(wordToSpeak, {
+      rate: 0.92,
+      onStart: () => audioRef.current.duckForSpeech(),
+      onEnd: () => audioRef.current.restoreMusic(),
+    });
   }, [currentPrompt]);
 
   // Shuffle & Queue Stage Vocabulary
@@ -617,7 +616,7 @@ export const EnglishRunnerGame: React.FC<EnglishRunnerGameProps> = ({
     ];
 
     activeWavesRef.current = [{
-      x: width + 80,
+      x: width + 130,
       width: 144,
       prompt,
       banners,
@@ -824,7 +823,7 @@ export const EnglishRunnerGame: React.FC<EnglishRunnerGameProps> = ({
     powerUpItemsRef.current = [];
     particlesRef.current = [];
     popupsRef.current = [];
-    cooldownTimerRef.current = 1.0;
+    cooldownTimerRef.current = 1.6;
     coinSpawnTimerRef.current = 0.8;
     powerUpSpawnTimerRef.current = 8.0;
 
@@ -902,9 +901,9 @@ export const EnglishRunnerGame: React.FC<EnglishRunnerGameProps> = ({
       const isMagnetActive = activePowerUpRef.current?.type === 'magnet';
       const isShieldActive = activePowerUpRef.current?.type === 'shield';
 
-      // Speed multiplier (2x during Lightning Dash)
-      const baseMult = speedLevel === 'turbo' ? 1.4 : 1.0;
-      const speedMult = isDashActive ? baseMult * 1.9 : baseMult;
+      // Balanced running speed so learners have ample time to read English + Khmer and react
+      const baseMult = speedLevel === 'turbo' ? 1.2 : 1.0;
+      const speedMult = isDashActive ? baseMult * 1.45 : baseMult;
 
       // High-DPI Scaling
       const rect = canvas.getBoundingClientRect();
@@ -955,8 +954,8 @@ export const EnglishRunnerGame: React.FC<EnglishRunnerGameProps> = ({
 
       strideCycleRef.current += (speedMult * 0.24) * fpsRatio;
 
-      // Parallax Scenery Offsets & Distance Tracker
-      const baseRunSpeed = 5.2 * speedMult * fpsRatio;
+      // Parallax Scenery Offsets & Distance Tracker (comfortably paced for fair reading & reaction)
+      const baseRunSpeed = 3.35 * speedMult * fpsRatio;
       distanceRef.current += baseRunSpeed;
       bgMountainsOffsetRef.current = (bgMountainsOffsetRef.current + baseRunSpeed * 0.08) % (width * 2);
       bgFoothillsOffsetRef.current = (bgFoothillsOffsetRef.current + baseRunSpeed * 0.18) % (width * 2);
@@ -2164,7 +2163,7 @@ export const EnglishRunnerGame: React.FC<EnglishRunnerGameProps> = ({
         const isOffscreen = wave.x < -160;
         if (isPastRunner || isOffscreen) {
           activeWavesRef.current.splice(w, 1);
-          cooldownTimerRef.current = 2.2;
+          cooldownTimerRef.current = 3.0;
         }
       }
 
@@ -3159,11 +3158,14 @@ export const EnglishRunnerGame: React.FC<EnglishRunnerGameProps> = ({
                 <Volume2 className="w-4 h-4" />
               </button>
             </div>
-            {!isEn && (
-              <div className="text-base sm:text-lg font-bold text-amber-300 font-khmer mt-0.5 leading-snug">
-                {currentPrompt.khmer}
-              </div>
-            )}
+            <div className="text-base sm:text-lg font-bold text-amber-300 font-khmer mt-0.5 leading-snug">
+              {currentPrompt.khmer}
+            </div>
+            <div className="text-[11px] font-medium text-slate-300 mt-0.5">
+              {isEn
+                ? 'Match the Khmer meaning — Jump (↑) or Slide (↓) to the English word'
+                : 'ផ្គូផ្គងន័យខ្មែរ — លោត (↑) ឬ រអិល (↓) ទៅរកពាក្យអង់គ្លេសត្រឹមត្រូវ'}
+            </div>
           </div>
         </div>
       )}
@@ -3217,6 +3219,11 @@ export const EnglishRunnerGame: React.FC<EnglishRunnerGameProps> = ({
                   រត់ប្រណាំងពាក្យ
                 </p>
               )}
+              <p className="text-xs sm:text-sm text-slate-300 mt-1.5 max-w-md mx-auto leading-relaxed">
+                {isEn
+                  ? 'Goal: Read the Khmer meaning cue and collect the matching English word by jumping (↑) or sliding (↓).'
+                  : 'គោលដៅ៖ អានន័យភាសាខ្មែរ រួចលោត (↑) ឬ រអិល (↓) ចាប់យកពាក្យអង់គ្លេសដែលត្រូវគ្នា។'}
+              </p>
             </div>
 
             {/* Privileged Access Notice */}
@@ -3352,7 +3359,7 @@ export const EnglishRunnerGame: React.FC<EnglishRunnerGameProps> = ({
                       : 'bg-slate-800/60 border-slate-700 text-slate-400'
                   }`}
                 >
-                  Nitro Sprint (1.4x) 🔥
+                  Fast Sprint (1.2x)
                 </button>
               </div>
             </div>

@@ -1,62 +1,569 @@
-import express, { Request, Response } from 'express';
+import 'dotenv/config';
+import crypto from 'crypto';
+import express from 'express';
+import type { Request, Response } from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import fs from 'fs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const HOST = '0.0.0.0';
-
 const distDir = path.resolve(__dirname, 'dist');
 const publicDir = path.resolve(__dirname, 'public');
 
-// Health check endpoint for Cloud Run
-app.get('/healthz', (_req: Request, res: Response) => {
-  res.status(200).send('OK');
-});
+const DEFAULT_BOT_USERNAME = 'AngkorEnglishAuth_bot';
+const AUTH_MAX_AGE_SECONDS = 86400; // 24 hours
+const PENDING_LOGIN_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const MAX_PENDING_LOGINS = 500;
+const TELEGRAM_API_ORIGIN = 'https://api.telegram.org';
 
-// Serve static assets from dist
-app.use(express.static(distDir, {
-  maxAge: '1h',
-  setHeaders: (res, filePath) => {
-    if (filePath.endsWith('sw.js') || filePath.endsWith('manifest.webmanifest') || filePath.endsWith('registerSW.js')) {
-      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    }
-  }
-}));
-
-// Fallback to public folder if needed
-if (fs.existsSync(publicDir)) {
-  app.use(express.static(publicDir));
+interface VerifiedTelegramUser {
+  id: number;
+  first_name: string;
+  last_name?: string;
+  username?: string;
+  photo_url?: string;
+  auth_date: number;
 }
 
-// SPA fallback: All non-file GET requests go to dist/index.html
-app.get('*', (_req: Request, res: Response) => {
-  const indexPath = path.join(distDir, 'index.html');
-  if (fs.existsSync(indexPath)) {
-    res.sendFile(indexPath);
-  } else {
-    res.status(404).send('Application build not found. Please run npm run build.');
+interface PendingBotLogin {
+  createdAt: number;
+  status: 'pending' | 'verified';
+  user?: VerifiedTelegramUser;
+}
+
+const pendingBotLogins = new Map<string, PendingBotLogin>();
+let lastUpdateOffset = 0;
+let cachedBotUsername: string | null = null;
+let lastGetMeCheckedAt = 0;
+let lastGetUpdatesAt = 0;
+let webhookActive = false;
+
+function getBotToken(): string {
+  return (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+}
+
+function getConfiguredBotUsername(): string {
+  const raw =
+    cachedBotUsername ||
+    process.env.TELEGRAM_BOT_USERNAME ||
+    process.env.VITE_TELEGRAM_BOT_USERNAME ||
+    DEFAULT_BOT_USERNAME;
+  const cleaned = raw.trim().replace(/^@+/, '');
+  return cleaned || DEFAULT_BOT_USERNAME;
+}
+
+function sanitizeHttpsUrl(url: unknown): string | undefined {
+  if (typeof url !== 'string') return undefined;
+  const trimmed = url.trim();
+  if (!trimmed) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+  } catch {
+    return undefined;
   }
-});
+  return undefined;
+}
 
-const server = app.listen(PORT, HOST, () => {
-  console.log(`Server started and listening on http://${HOST}:${PORT}`);
-});
+function timingSafeHexEqual(a: string, b: string): boolean {
+  if (!/^[a-f0-9]+$/i.test(a) || !/^[a-f0-9]+$/i.test(b) || a.length !== b.length) {
+    return false;
+  }
+  const bufA = Buffer.from(a.toLowerCase(), 'hex');
+  const bufB = Buffer.from(b.toLowerCase(), 'hex');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
-process.on('SIGTERM', () => {
-  console.log('SIGTERM signal received: closing HTTP server');
-  server.close(() => {
-    console.log('HTTP server closed');
+function getExpectedWebhookSecret(token: string): string {
+  const explicit = (process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
+  if (explicit) return explicit;
+  return crypto
+    .createHmac('sha256', token)
+    .update('angkor-telegram-webhook-secret')
+    .digest('hex')
+    .slice(0, 48);
+}
+
+function prunePendingLogins(): void {
+  const now = Date.now();
+  for (const [token, entry] of pendingBotLogins.entries()) {
+    if (now - entry.createdAt > PENDING_LOGIN_TTL_MS) {
+      pendingBotLogins.delete(token);
+    }
+  }
+  if (pendingBotLogins.size > MAX_PENDING_LOGINS) {
+    const entries = Array.from(pendingBotLogins.entries()).sort(
+      (a, b) => a[1].createdAt - b[1].createdAt
+    );
+    const removeCount = pendingBotLogins.size - MAX_PENDING_LOGINS;
+    for (let i = 0; i < removeCount; i += 1) {
+      pendingBotLogins.delete(entries[i][0]);
+    }
+  }
+}
+
+async function callTelegramBotApi<T = unknown>(
+  method: string,
+  payload?: Record<string, unknown>
+): Promise<{ ok: boolean; result?: T; description?: string; error_code?: number }> {
+  const token = getBotToken();
+  if (!token) {
+    return { ok: false, description: 'TELEGRAM_BOT_TOKEN is not configured' };
+  }
+  if (!/^[a-zA-Z]+$/.test(method)) {
+    return { ok: false, description: 'Invalid Telegram API method' };
+  }
+
+  try {
+    const response = await fetch(`${TELEGRAM_API_ORIGIN}/bot${token}/${method}`, {
+      method: payload ? 'POST' : 'GET',
+      headers: payload ? { 'Content-Type': 'application/json' } : undefined,
+      body: payload ? JSON.stringify(payload) : undefined,
+    });
+    const data = (await response.json()) as {
+      ok?: boolean;
+      result?: T;
+      description?: string;
+      error_code?: number;
+    };
+    return {
+      ok: Boolean(data.ok),
+      result: data.result,
+      description: data.description,
+      error_code: data.error_code,
+    };
+  } catch {
+    return { ok: false, description: 'Unable to reach Telegram API' };
+  }
+}
+
+async function resolveBotInfoIfNeeded(): Promise<{ username: string; botReachable: boolean }> {
+  const token = getBotToken();
+  if (!token) {
+    return { username: getConfiguredBotUsername(), botReachable: false };
+  }
+  const now = Date.now();
+  if (cachedBotUsername && now - lastGetMeCheckedAt < 5 * 60 * 1000) {
+    return { username: cachedBotUsername, botReachable: true };
+  }
+  const res = await callTelegramBotApi<{ username?: string }>('getMe');
+  lastGetMeCheckedAt = now;
+  if (res.ok && res.result?.username) {
+    cachedBotUsername = res.result.username.trim().replace(/^@+/, '');
+    return { username: cachedBotUsername, botReachable: true };
+  }
+  return { username: getConfiguredBotUsername(), botReachable: false };
+}
+
+function processIncomingTelegramUpdate(update: Record<string, unknown>): void {
+  const message = update.message as Record<string, unknown> | undefined;
+  if (!message || typeof message !== 'object') return;
+
+  const text = typeof message.text === 'string' ? message.text.trim() : '';
+  const from = message.from as Record<string, unknown> | undefined;
+  const chat = message.chat as Record<string, unknown> | undefined;
+  if (!from || typeof from.id !== 'number') return;
+
+  const match = text.match(/^\/start(?:@[A-Za-z0-9_]+)?\s+auth_([a-f0-9]{48})$/i);
+  if (!match) return;
+
+  const authToken = match[1].toLowerCase();
+  const pending = pendingBotLogins.get(authToken);
+  if (!pending || Date.now() - pending.createdAt > PENDING_LOGIN_TTL_MS) {
+    return;
+  }
+
+  pending.status = 'verified';
+  pending.user = {
+    id: from.id,
+    first_name: typeof from.first_name === 'string' ? from.first_name.slice(0, 128) : 'Telegram User',
+    last_name: typeof from.last_name === 'string' ? from.last_name.slice(0, 128) : undefined,
+    username: typeof from.username === 'string' ? from.username.slice(0, 64) : undefined,
+    auth_date: Math.floor(Date.now() / 1000),
+  };
+
+  if (chat && typeof chat.id === 'number') {
+    void callTelegramBotApi('sendMessage', {
+      chat_id: chat.id,
+      text: '✅ Verified! You are now signed in to Angkor English. You may return to the app.',
+    });
+  }
+}
+
+async function pollBotUpdatesIfNeeded(): Promise<void> {
+  if (webhookActive || !getBotToken()) return;
+  const now = Date.now();
+  if (now - lastGetUpdatesAt < 1500) return;
+  lastGetUpdatesAt = now;
+
+  const res = await callTelegramBotApi<Array<Record<string, unknown>>>('getUpdates', {
+    offset: lastUpdateOffset > 0 ? lastUpdateOffset : undefined,
+    limit: 25,
+    timeout: 0,
+    allowed_updates: ['message'],
   });
-});
 
-process.on('SIGINT', () => {
-  console.log('SIGINT signal received: closing HTTP server');
-  server.close(() => {
-    console.log('HTTP server closed');
+  if (!res.ok) {
+    // Error 409 means a webhook is currently configured on this bot; stop calling getUpdates
+    if (res.error_code === 409) {
+      webhookActive = true;
+    }
+    return;
+  }
+
+  const updates = Array.isArray(res.result) ? res.result : [];
+  for (const update of updates) {
+    const updateId = typeof update.update_id === 'number' ? update.update_id : 0;
+    if (updateId >= lastUpdateOffset) {
+      lastUpdateOffset = updateId + 1;
+    }
+    processIncomingTelegramUpdate(update);
+  }
+}
+
+function verifyTelegramLoginWidgetPayload(
+  body: Record<string, unknown>,
+  botToken: string
+): { ok: true; user: VerifiedTelegramUser } | { ok: false; error: string } {
+  const hash = typeof body.hash === 'string' ? body.hash.trim() : '';
+  const id = typeof body.id === 'number' ? body.id : Number(body.id);
+  const authDate = typeof body.auth_date === 'number' ? body.auth_date : Number(body.auth_date);
+  const firstName = typeof body.first_name === 'string' ? body.first_name.trim() : '';
+
+  if (!hash || !Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(authDate) || !firstName) {
+    return { ok: false, error: 'Invalid Telegram login payload.' };
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (nowSec - authDate > AUTH_MAX_AGE_SECONDS || authDate - nowSec > 300) {
+    return { ok: false, error: 'Telegram authentication payload expired. Please try again.' };
+  }
+
+  const allowedKeys = ['auth_date', 'first_name', 'id', 'last_name', 'photo_url', 'username'];
+  const checkEntries: string[] = [];
+  for (const key of allowedKeys) {
+    const val = body[key];
+    if (val !== undefined && val !== null && String(val) !== '') {
+      checkEntries.push(`${key}=${String(val)}`);
+    }
+  }
+  checkEntries.sort();
+  const dataCheckString = checkEntries.join('\n');
+
+  const secretKey = crypto.createHash('sha256').update(botToken).digest();
+  const expectedHash = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
+
+  if (!timingSafeHexEqual(expectedHash, hash)) {
+    return { ok: false, error: 'Telegram signature verification failed.' };
+  }
+
+  return {
+    ok: true,
+    user: {
+      id,
+      first_name: firstName.slice(0, 128),
+      last_name: typeof body.last_name === 'string' ? body.last_name.trim().slice(0, 128) : undefined,
+      username: typeof body.username === 'string' ? body.username.trim().slice(0, 64) : undefined,
+      photo_url: sanitizeHttpsUrl(body.photo_url),
+      auth_date: authDate,
+    },
+  };
+}
+
+function verifyTelegramWebAppInitData(
+  initData: string,
+  botToken: string
+): { ok: true; user: VerifiedTelegramUser } | { ok: false; error: string } {
+  if (!initData || initData.length > 8192) {
+    return { ok: false, error: 'Invalid Telegram Mini App initData.' };
+  }
+
+  const params = new URLSearchParams(initData);
+  const hash = (params.get('hash') || '').trim();
+  const authDateRaw = params.get('auth_date');
+  const userRaw = params.get('user');
+
+  const authDate = Number(authDateRaw);
+  if (!hash || !Number.isSafeInteger(authDate) || !userRaw) {
+    return { ok: false, error: 'Missing required Telegram Mini App fields.' };
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (nowSec - authDate > AUTH_MAX_AGE_SECONDS || authDate - nowSec > 300) {
+    return { ok: false, error: 'Telegram Mini App session expired.' };
+  }
+
+  const pairs: string[] = [];
+  params.forEach((value, key) => {
+    if (key !== 'hash') {
+      pairs.push(`${key}=${value}`);
+    }
   });
-});
+  pairs.sort();
+  const dataCheckString = pairs.join('\n');
+
+  const secretKey = crypto.createHmac('sha256', 'WebAppData').update(botToken).digest();
+  const expectedHash = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
+
+  if (!timingSafeHexEqual(expectedHash, hash)) {
+    return { ok: false, error: 'Telegram Mini App signature verification failed.' };
+  }
+
+  try {
+    const parsedUser = JSON.parse(userRaw) as Record<string, unknown>;
+    const id = typeof parsedUser.id === 'number' ? parsedUser.id : Number(parsedUser.id);
+    const firstName = typeof parsedUser.first_name === 'string' ? parsedUser.first_name.trim() : '';
+    if (!Number.isSafeInteger(id) || id <= 0 || !firstName) {
+      return { ok: false, error: 'Invalid Telegram Mini App user object.' };
+    }
+    return {
+      ok: true,
+      user: {
+        id,
+        first_name: firstName.slice(0, 128),
+        last_name:
+          typeof parsedUser.last_name === 'string'
+            ? parsedUser.last_name.trim().slice(0, 128)
+            : undefined,
+        username:
+          typeof parsedUser.username === 'string'
+            ? parsedUser.username.trim().slice(0, 64)
+            : undefined,
+        photo_url: sanitizeHttpsUrl(parsedUser.photo_url),
+        auth_date: authDate,
+      },
+    };
+  } catch {
+    return { ok: false, error: 'Unable to parse Telegram Mini App user.' };
+  }
+}
+
+async function startServer() {
+  const app = express();
+  app.set('trust proxy', 1);
+  app.use(express.json({ limit: '32kb' }));
+
+  // Health check endpoint
+  app.get('/healthz', (_req: Request, res: Response) => {
+    res.status(200).send('OK');
+  });
+
+  // Public Telegram bot configuration (never exposes bot token)
+  app.get('/api/telegram/config', async (_req: Request, res: Response) => {
+    const configured = Boolean(getBotToken());
+    const info = await resolveBotInfoIfNeeded();
+    res.json({
+      botUsername: info.username,
+      configured,
+      botReachable: configured ? info.botReachable : false,
+    });
+  });
+
+  // Official Telegram Login Widget cryptographic verification
+  app.post('/api/telegram/verify-widget', (req: Request, res: Response) => {
+    const token = getBotToken();
+    if (!token) {
+      res.status(503).json({
+        ok: false,
+        configured: false,
+        error: 'TELEGRAM_BOT_TOKEN is not configured on the server.',
+      });
+      return;
+    }
+
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const result = verifyTelegramLoginWidgetPayload(body, token);
+    if ('error' in result) {
+      res.status(401).json({ ok: false, configured: true, error: result.error });
+      return;
+    }
+
+    res.json({ ok: true, verified: true, user: result.user });
+  });
+
+  // Official Telegram Mini App initData cryptographic verification
+  app.post('/api/telegram/verify-webapp', (req: Request, res: Response) => {
+    const token = getBotToken();
+    if (!token) {
+      res.status(503).json({
+        ok: false,
+        configured: false,
+        error: 'TELEGRAM_BOT_TOKEN is not configured on the server.',
+      });
+      return;
+    }
+
+    const initData =
+      req.body && typeof req.body === 'object' && typeof (req.body as Record<string, unknown>).initData === 'string'
+        ? ((req.body as Record<string, unknown>).initData as string)
+        : '';
+
+    const result = verifyTelegramWebAppInitData(initData, token);
+    if ('error' in result) {
+      res.status(401).json({ ok: false, configured: true, error: result.error });
+      return;
+    }
+
+    res.json({ ok: true, verified: true, user: result.user });
+  });
+
+  // Start a Bot Deep-Link sign-in session (works across mobile, desktop & iframe previews)
+  app.post('/api/telegram/auth/start', async (_req: Request, res: Response) => {
+    const token = getBotToken();
+    if (!token) {
+      res.status(503).json({
+        ok: false,
+        configured: false,
+        botUsername: getConfiguredBotUsername(),
+        error: 'TELEGRAM_BOT_TOKEN is not configured on the server.',
+      });
+      return;
+    }
+
+    prunePendingLogins();
+    const info = await resolveBotInfoIfNeeded();
+    const authToken = crypto.randomBytes(24).toString('hex');
+    pendingBotLogins.set(authToken, {
+      createdAt: Date.now(),
+      status: 'pending',
+    });
+
+    res.json({
+      ok: true,
+      authToken,
+      botUsername: info.username,
+      deepLink: `https://t.me/${info.username}?start=auth_${authToken}`,
+      expiresInSeconds: Math.floor(PENDING_LOGIN_TTL_MS / 1000),
+    });
+  });
+
+  // Poll Bot Deep-Link sign-in status (consumes token on success)
+  app.get('/api/telegram/auth/status/:token', async (req: Request, res: Response) => {
+    const token = getBotToken();
+    if (!token) {
+      res.status(503).json({ ok: false, configured: false, status: 'unconfigured' });
+      return;
+    }
+
+    const authToken = (req.params.token || '').trim().toLowerCase();
+    if (!/^[a-f0-9]{48}$/.test(authToken)) {
+      res.status(400).json({ ok: false, status: 'invalid' });
+      return;
+    }
+
+    prunePendingLogins();
+    const entry = pendingBotLogins.get(authToken);
+    if (!entry) {
+      res.status(404).json({ ok: false, status: 'expired' });
+      return;
+    }
+
+    if (entry.status === 'pending') {
+      await pollBotUpdatesIfNeeded();
+    }
+
+    const refreshed = pendingBotLogins.get(authToken);
+    if (!refreshed) {
+      res.status(404).json({ ok: false, status: 'expired' });
+      return;
+    }
+
+    if (refreshed.status === 'verified' && refreshed.user) {
+      pendingBotLogins.delete(authToken);
+      res.json({ ok: true, status: 'verified', user: refreshed.user });
+      return;
+    }
+
+    res.json({ ok: true, status: 'pending' });
+  });
+
+  // Optional Telegram Bot Webhook receiver (verified via secret token header)
+  app.post('/api/telegram/webhook', (req: Request, res: Response) => {
+    const token = getBotToken();
+    if (!token) {
+      res.status(503).json({ ok: false });
+      return;
+    }
+
+    const providedSecret = String(req.header('x-telegram-bot-api-secret-token') || '');
+    const expectedSecret = getExpectedWebhookSecret(token);
+    const providedBuf = Buffer.from(providedSecret, 'utf8');
+    const expectedBuf = Buffer.from(expectedSecret, 'utf8');
+    if (
+      providedBuf.length !== expectedBuf.length ||
+      !crypto.timingSafeEqual(providedBuf, expectedBuf)
+    ) {
+      res.status(403).json({ ok: false });
+      return;
+    }
+
+    webhookActive = true;
+    if (req.body && typeof req.body === 'object') {
+      processIncomingTelegramUpdate(req.body as Record<string, unknown>);
+    }
+    res.json({ ok: true });
+  });
+
+  // Mount Vite middleware in development; serve compiled dist/ in production
+  if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    app.use(
+      express.static(distDir, {
+        maxAge: '1h',
+        setHeaders: (res, filePath) => {
+          if (
+            filePath.endsWith('sw.js') ||
+            filePath.endsWith('manifest.webmanifest') ||
+            filePath.endsWith('registerSW.js')
+          ) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          }
+        },
+      })
+    );
+
+    if (fs.existsSync(publicDir)) {
+      app.use(express.static(publicDir));
+    }
+
+    app.get('*', (_req: Request, res: Response) => {
+      const indexPath = path.join(distDir, 'index.html');
+      if (fs.existsSync(indexPath)) {
+        res.sendFile(indexPath);
+      } else {
+        res.status(404).send('Application build not found. Please run npm run build.');
+      }
+    });
+  }
+
+  const server = app.listen(PORT, HOST, () => {
+    console.log(`Server listening on http://${HOST}:${PORT}`);
+  });
+
+  process.on('SIGTERM', () => {
+    server.close(() => {
+      console.log('HTTP server closed');
+    });
+  });
+
+  process.on('SIGINT', () => {
+    server.close(() => {
+      console.log('HTTP server closed');
+    });
+  });
+}
+
+void startServer();

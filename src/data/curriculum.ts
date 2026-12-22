@@ -16,6 +16,7 @@ import {
   ADVANCED_PHONETICS_LESSON,
 } from './phoneticsLessons';
 import { BEGINNER_ALPHABET_LESSON } from './alphabetFoundationLesson';
+import { BEGINNER_OBJECT_LESSON } from './whatIsAnObjectLesson';
 
 import imgFruitCoconut from '../assets/images/green_coconut_fruit_1790667794692.jpg';
 import imgFruitMango from '../assets/images/fruit_mango_isolated_1790525344672.jpg';
@@ -1374,6 +1375,7 @@ export const LESSONS: Lesson[] = [
     ]
   },
   ...BEGINNER_TIME_LESSONS,
+  BEGINNER_OBJECT_LESSON,
 
   // ==========================================
   // INTERMEDIATE LEVEL (កម្រិតមធ្យម)

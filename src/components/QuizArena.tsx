@@ -2632,6 +2632,11 @@ export const QuizArena: React.FC<QuizArenaProps> = ({
                                         return <span>{cleanText}</span>;
                                       })()}
                                     </div>
+                                    {!isEnglishMode && option.subtext && currentQuestion.lessonId === 'lesson-what-is-an-object' && (
+                                      <div className="text-xs font-khmer text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                                        {option.subtext}
+                                      </div>
+                                    )}
                                   </div>
                                 </button>
 

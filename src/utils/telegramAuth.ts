@@ -18,6 +18,36 @@ export interface TelegramNormalizedProfile {
   avatarUrl?: string;
 }
 
+export interface TelegramBotConfig {
+  botUsername: string;
+  configured: boolean;
+  botReachable?: boolean;
+}
+
+export interface TelegramVerifyResult {
+  ok: boolean;
+  configured?: boolean;
+  profile?: TelegramNormalizedProfile;
+  error?: string;
+}
+
+export interface TelegramDeepLinkStartResult {
+  ok: boolean;
+  configured?: boolean;
+  authToken?: string;
+  botUsername?: string;
+  deepLink?: string;
+  expiresInSeconds?: number;
+  error?: string;
+}
+
+export interface TelegramDeepLinkPollResult {
+  ok: boolean;
+  configured?: boolean;
+  status: 'pending' | 'verified' | 'expired' | 'invalid' | 'unconfigured' | 'error';
+  profile?: TelegramNormalizedProfile;
+}
+
 interface TelegramWebAppGlobal {
   initData?: string;
   initDataUnsafe?: {
@@ -36,8 +66,13 @@ declare global {
   }
 }
 
-export const TELEGRAM_BOT_USERNAME = 'AngkoreEnglishAuth_bot';
-export const DEFAULT_TELEGRAM_BOT_USERNAME = TELEGRAM_BOT_USERNAME;
+const envBotUsername =
+  typeof import.meta !== 'undefined' && import.meta.env?.VITE_TELEGRAM_BOT_USERNAME
+    ? String(import.meta.env.VITE_TELEGRAM_BOT_USERNAME).trim().replace(/^@+/, '')
+    : '';
+
+export const TELEGRAM_BOT_USERNAME = envBotUsername || 'AngkorEnglishAuth_bot';
+export const DEFAULT_TELEGRAM_BOT_USERNAME = 'AngkorEnglishAuth_bot';
 
 export function getConfiguredTelegramBotUsername(): string {
   return TELEGRAM_BOT_USERNAME;
@@ -65,7 +100,27 @@ export function normalizeTelegramUser(user: TelegramUserData): TelegramNormalize
 }
 
 /**
- * Reads the authenticated Telegram user when running inside a Telegram Mini App.
+ * Returns raw Telegram Mini App initData string (for server-side HMAC verification).
+ */
+export function getTelegramMiniAppInitData(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const webApp = window.Telegram?.WebApp;
+    const initData = typeof webApp?.initData === 'string' ? webApp.initData.trim() : '';
+    if (!initData) return null;
+    try {
+      webApp?.ready?.();
+    } catch {
+      // ignore WebApp ready errors
+    }
+    return initData;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Reads the Telegram Mini App user preview when running inside Telegram WebApp.
  */
 export function getTelegramMiniAppUser(): TelegramNormalizedProfile | null {
   if (typeof window === 'undefined') return null;
@@ -85,5 +140,157 @@ export function getTelegramMiniAppUser(): TelegramNormalizedProfile | null {
     return normalizeTelegramUser(user);
   } catch {
     return null;
+  }
+}
+
+export async function fetchTelegramBotConfig(): Promise<TelegramBotConfig> {
+  try {
+    const res = await fetch('/api/telegram/config', {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      return { botUsername: TELEGRAM_BOT_USERNAME, configured: false };
+    }
+    const data = (await res.json()) as Partial<TelegramBotConfig>;
+    const botUsername =
+      typeof data.botUsername === 'string' && data.botUsername.trim()
+        ? data.botUsername.trim().replace(/^@+/, '')
+        : TELEGRAM_BOT_USERNAME;
+    return {
+      botUsername,
+      configured: Boolean(data.configured),
+      botReachable: Boolean(data.botReachable),
+    };
+  } catch {
+    return { botUsername: TELEGRAM_BOT_USERNAME, configured: false };
+  }
+}
+
+export async function verifyTelegramWidgetPayload(
+  user: TelegramUserData
+): Promise<TelegramVerifyResult> {
+  try {
+    const res = await fetch('/api/telegram/verify-widget', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(user),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      configured?: boolean;
+      user?: TelegramUserData;
+      error?: string;
+    };
+    if (!res.ok || !data.ok || !data.user) {
+      return {
+        ok: false,
+        configured: data.configured,
+        error: data.error || 'Telegram verification failed.',
+      };
+    }
+    return {
+      ok: true,
+      configured: true,
+      profile: normalizeTelegramUser(data.user),
+    };
+  } catch {
+    return { ok: false, error: 'Unable to reach Telegram verification server.' };
+  }
+}
+
+export async function verifyTelegramWebAppInitData(
+  initData: string
+): Promise<TelegramVerifyResult> {
+  try {
+    const res = await fetch('/api/telegram/verify-webapp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ initData }),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      configured?: boolean;
+      user?: TelegramUserData;
+      error?: string;
+    };
+    if (!res.ok || !data.ok || !data.user) {
+      return {
+        ok: false,
+        configured: data.configured,
+        error: data.error || 'Telegram Mini App verification failed.',
+      };
+    }
+    return {
+      ok: true,
+      configured: true,
+      profile: normalizeTelegramUser(data.user),
+    };
+  } catch {
+    return { ok: false, error: 'Unable to reach Telegram verification server.' };
+  }
+}
+
+export async function startTelegramBotDeepLinkAuth(): Promise<TelegramDeepLinkStartResult> {
+  try {
+    const res = await fetch('/api/telegram/auth/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    });
+    const data = (await res.json()) as TelegramDeepLinkStartResult;
+    if (!res.ok || !data.ok || !data.authToken || !data.deepLink) {
+      return {
+        ok: false,
+        configured: data.configured,
+        botUsername: data.botUsername || TELEGRAM_BOT_USERNAME,
+        error: data.error || 'Could not start Telegram bot login.',
+      };
+    }
+    return {
+      ok: true,
+      configured: true,
+      authToken: data.authToken,
+      botUsername: data.botUsername || TELEGRAM_BOT_USERNAME,
+      deepLink: data.deepLink,
+      expiresInSeconds: data.expiresInSeconds,
+    };
+  } catch {
+    return {
+      ok: false,
+      botUsername: TELEGRAM_BOT_USERNAME,
+      error: 'Unable to reach Telegram authentication server.',
+    };
+  }
+}
+
+export async function pollTelegramBotAuthStatus(
+  authToken: string
+): Promise<TelegramDeepLinkPollResult> {
+  try {
+    const res = await fetch(`/api/telegram/auth/status/${encodeURIComponent(authToken)}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      configured?: boolean;
+      status?: TelegramDeepLinkPollResult['status'];
+      user?: TelegramUserData;
+    };
+    if (data.status === 'verified' && data.user) {
+      return {
+        ok: true,
+        configured: true,
+        status: 'verified',
+        profile: normalizeTelegramUser(data.user),
+      };
+    }
+    return {
+      ok: Boolean(data.ok),
+      configured: data.configured,
+      status: data.status || (res.status === 404 ? 'expired' : 'error'),
+    };
+  } catch {
+    return { ok: false, status: 'error' };
   }
 }
