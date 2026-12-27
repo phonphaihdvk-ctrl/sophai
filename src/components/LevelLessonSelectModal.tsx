@@ -29,6 +29,11 @@ import { LESSONS } from '../data/curriculum';
 import { calculateLevelProgress, isLevelUnlocked, isUnrestrictedAdminOrDev, getLessonLockStatus } from '../utils/progression';
 import { HandWaveSvg, ClockSvg, UtensilsSvg, FruitLeafSvg } from './LessonView';
 import { RedCloseCircleButton } from './RedCloseCircleButton';
+import {
+  GeminiLiveSpeakingModal,
+  GeminiSpeakingButton,
+  GeminiSpeakingContext,
+} from './GeminiLiveSpeakingModal';
 import { 
   loadLevelCardCustomizations, 
   getThemeById, 
@@ -85,6 +90,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
 
   const [modalCategoryFilter, setModalCategoryFilter] = useState<'all' | 'pronunciation' | 'vocabulary' | 'grammar' | 'conversation'>('all');
   const [isModalMobileCategoryOpen, setIsModalMobileCategoryOpen] = useState(false);
+  const [speakingContext, setSpeakingContext] = useState<GeminiSpeakingContext | null>(null);
   const modalMobileCategoryRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -247,62 +253,62 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
 
   const getLessonCefrFocusText = (lessonItem: Lesson): string | null => {
     const mapEn: Record<string, string> = {
-      'foundation-az-level-1': 'CEFR A1 · Complete A–Z Letters & Khmer Sound Guide',
-      'beg-phonetics-01': 'CEFR A1 · IPA Vowels & Diphthongs',
-      'beg-1': 'CEFR A1 · Verb "To Be" & Subject Pronouns',
-      'beg-2': 'CEFR A1–A2 · Present Simple vs. Present Continuous',
-      'beg-3': 'CEFR A1 · Articles (a / an / the) & Daily Routine Sub-Lesson',
-      'beg-4': 'CEFR A1 · Countable Nouns & Polite Requests',
-      'beg-5': 'CEFR A2 · Place Prepositions (in / on / under / at)',
-      'beg-6': 'CEFR A2 · Numbers (0–40) & "-teen" vs "-ty" Stress',
-      'beg-7': 'CEFR A2 · All 7 Days (Mon–Sun) & "on" Time Rules',
-      'beg-time-09': "CEFR A2 · Exact Hours (7–11 o'clock), Half Past & Oh-Minutes",
-      'lesson-what-is-an-object': 'CEFR A1–A2 · Sub + Verb + Object, Linking Verbs & Complements',
-      'int-phonetics-01': 'CEFR B1 · Essential Consonants (/p/, /tʃ/, /dʒ/, /θ/, /ð/)',
-      'int-1': 'CEFR B1 · Modals (Can / Could) & Polite Requests',
-      'int-2': 'CEFR B1 · Present Perfect (have / has + V3)',
-      'int-3': 'CEFR B2 · Passive Voice (be + V3) & Formal Reports',
-      'int-4': 'CEFR B2 · Second Conditional (If + Past Simple, would + V1)',
-      'int-5': 'CEFR B1 · Numbers (41–100) & Decade Compound Rules',
-      'int-6': 'CEFR B1 · All 12 Months (Jan–Dec) & "in" vs "on"',
-      'int-7': 'CEFR B2 · 12 Seasons & "in" Preposition Rules',
-      'int-8': 'CEFR B2 · Sequence & Order Connectors (First -> Next -> Then -> Finally)',
-      'int-time-09': 'CEFR B1–B2 · Quarter Past/To & 12h ↔ 24h Timetables',
-      'adv-phonetics-01': 'CEFR C1 · Silent Letters, Syllabic Endings (/n̩/, /l̩/) & Word Stress (ˈ)',
-      'adv-1': 'CEFR C1 · Executive Conditionals & Diplomatic Modals',
-      'adv-2': 'CEFR C1 · Academic Reporting & Complex Clauses',
-      'adv-3': 'CEFR C1 · Large Numbers (100–1,000,000) & Financial Data',
-      'adv-4': 'CEFR C1 · Formal Ordinals (1st–100th) & Suffix Exceptions',
-      'adv-time-09': 'CEFR C1 · HH:MM:SS Seconds, Official 24h Speech & UTC+7',
+      'foundation-az-level-1': 'Key Focus: Letters A–Z & Basic English Sounds',
+      'beg-phonetics-01': 'Key Focus: Short & Long Vowels + Easy Sound Practice',
+      'beg-1': 'Key Focus: Verb "To Be" (am / is / are) & Friendly Greetings',
+      'beg-2': 'Key Focus: Present Simple vs. Continuous (Daily Habits vs. Now)',
+      'beg-3': 'Key Focus: Articles (a / an / the), Ordering Food & Daily Routine',
+      'beg-4': 'Key Focus: Singular & Plural Words (-s / -es) + Polite Requests',
+      'beg-5': 'Key Focus: Place Prepositions (in / on / under / at) & Animals',
+      'beg-6': 'Key Focus: Counting 0–40 & Clear "-teen" vs. "-ty" Word Stress',
+      'beg-7': 'Key Focus: All 7 Days (Mon–Sun) & Using "on" with Days',
+      'beg-time-09': 'Key Focus: Exact Hours (o\'clock), Half Past & AM / PM',
+      'lesson-what-is-an-object': 'Key Focus: Subject + Verb + Object & Simple Sentence Order',
+      'int-phonetics-01': 'Key Focus: Clear Consonant Sounds (ch, sh, th, p, j)',
+      'int-1': 'Key Focus: Polite Travel Requests with "Can" & "Could"',
+      'int-2': 'Key Focus: Present Perfect (have / has + V3) at Work',
+      'int-3': 'Key Focus: Passive Voice (be + V3) & Formal Questions',
+      'int-4': 'Key Focus: Second Conditional ("If I had..., I would...")',
+      'int-5': 'Key Focus: Numbers 41–100 & Everyday Shopping Prices',
+      'int-6': 'Key Focus: All 12 Months & Using "in" (Months) vs. "on" (Dates)',
+      'int-7': 'Key Focus: Cambodian & Global Seasons + Weather Phrases',
+      'int-8': 'Key Focus: Step-by-Step Words (First → Next → Then → Finally)',
+      'int-time-09': 'Key Focus: Quarter Past / Quarter To & 12h / 24h Schedules',
+      'adv-phonetics-01': 'Key Focus: Silent Letters, Word Endings & Natural Stress',
+      'adv-1': 'Key Focus: Business Negotiation Phrases & Polite Agreements',
+      'adv-2': 'Key Focus: Presenting Reports, Charts & Complex Sentences',
+      'adv-3': 'Key Focus: Large Numbers (100–1,000,000) & Financial Figures',
+      'adv-4': 'Key Focus: Ordinal Numbers (1st, 2nd, 3rd–100th) & Rankings',
+      'adv-time-09': 'Key Focus: Exact Seconds, 24-Hour Official Time & UTC+7',
     };
     const mapKh: Record<string, string> = {
-      'foundation-az-level-1': 'CEFR A1 · អក្សរអង់គ្លេស A–Z និងសំឡេងមូលដ្ឋានជាភាសាខ្មែរ',
-      'beg-phonetics-01': 'CEFR A1 · ស្រៈ (Vowels) និងស្រៈផ្សំ (Diphthongs)',
-      'beg-1': 'CEFR A1 · កិរិយាសព្ទ "To Be" និងសព្វនាមប្រធាន',
-      'beg-2': 'CEFR A1–A2 · Present Simple និង Present Continuous',
-      'beg-3': 'CEFR A1 · អត្ថបទនាម (a / an / the) និងផ្នែករង ទម្លាប់ប្រចាំថ្ងៃ និងម៉ោង',
-      'beg-4': 'CEFR A1 · នាមរាប់បាន និងសំណើគួរសម',
-      'beg-5': 'CEFR A2 · ធ្នាក់ទីកន្លែង (in / on / under / at)',
-      'beg-6': 'CEFR A2 · លេខ (០–៤០) និងការសង្កត់សំឡេង "-teen/-ty"',
-      'beg-7': 'CEFR A2 · ថ្ងៃទាំង ៧ (ចន្ទ–អាទិត្យ) និងធ្នាក់ "on"',
-      'beg-time-09': "CEFR A2 · Exact Hours (7–11 o'clock), Half Past & Oh-Minutes",
-      'lesson-what-is-an-object': 'CEFR A1–A2 · Sub + Verb + Object, កិរិយាសព្ទភ្ជាប់ និង Complement',
-      'int-phonetics-01': 'CEFR B1 · ព្យញ្ជនៈសំខាន់ៗ (/p/, /tʃ/, /dʒ/, /θ/, /ð/)',
-      'int-1': 'CEFR B1 · កិរិយាសព្ទជំនួយ (Can / Could)',
-      'int-2': 'CEFR B1 · Present Perfect (have / has + V3)',
-      'int-3': 'CEFR B2 · ទម្រង់ Passive Voice (be + V3)',
-      'int-4': 'CEFR B2 · Second Conditional (If + V2, would + V1)',
-      'int-5': 'CEFR B1 · លេខ (៤១–១០០) និងក្បួនខ្ទង់ដប់',
-      'int-6': 'CEFR B1 · ខែទាំង ១២ (មករា–ធ្នូ) និង "in" vs "on"',
-      'int-7': 'CEFR B2 · រដូវកាលទាំង ១២ និងការប្រើធ្នាក់ "in"',
-      'int-8': 'CEFR B2 · ពាក្យបង្ហាញលំដាប់ហេតុការណ៍ (First -> Next -> Then -> Finally)',
-      'int-time-09': 'CEFR B1–B2 · Quarter Past/To & 12h ↔ 24h Timetables',
-      'adv-phonetics-01': 'CEFR C1 · អក្សរស្ងៀម ព្យាង្គចុង (/n̩/, /l̩/) និងសញ្ញាសង្កត់សំឡេង (ˈ)',
-      'adv-1': 'CEFR C1 · ការចរចាផ្លូវការ និងលក្ខខណ្ឌជាន់ខ្ពស់',
-      'adv-2': 'CEFR C1 · របាយការណ៍សិក្សា និងប្រយោគស្មុគស្មាញ',
-      'adv-3': 'CEFR C1 · ចំនួនលេខធំ (១០០–១,០០០,០០០) និងហិរញ្ញវត្ថុ',
-      'adv-4': 'CEFR C1 · លេខរៀងផ្លូវការ (1st–100th) និងករណីលើកលែង',
-      'adv-time-09': 'CEFR C1 · HH:MM:SS Seconds, Official 24h Speech & UTC+7',
+      'foundation-az-level-1': 'គោលដៅងាយយល់៖ Letters A–Z (អក្សរ A ដល់ Z) • ស្គាល់តួអក្សរ និងសំឡេងមូលដ្ឋាន',
+      'beg-phonetics-01': 'គោលដៅងាយយល់៖ Vowels (ស្រៈអង់គ្លេស) • បែងចែកសំឡេងស្រៈខ្លី និងស្រៈវែង',
+      'beg-1': 'គោលដៅងាយយល់៖ Verb "To Be" (am/is/are = ជា/គឺ/នៅ) • ស្វាគមន៍ និងណែនាំខ្លួន',
+      'beg-2': 'គោលដៅងាយយល់៖ Present Simple vs. Continuous • ទម្លាប់ប្រចាំថ្ងៃ និងសកម្មភាពកំពុងធ្វើ',
+      'beg-3': 'គោលដៅងាយយល់៖ Articles (a / an / the) • ការហៅម្ហូប និងប្រាប់ទម្លាប់ប្រចាំថ្ងៃ',
+      'beg-4': 'គោលដៅងាយយល់៖ Singular & Plural (-s/-es) • ហៅឈ្មោះផ្លែឈើ បន្លែ និងសំណើគួរសម',
+      'beg-5': 'គោលដៅងាយយល់៖ Prepositions (in / on / under = ក្នុង/លើ/ក្រោម) • ឈ្មោះសត្វ និងទីកន្លែង',
+      'beg-6': 'គោលដៅងាយយល់៖ Numbers 0–40 (លេខ ០ ដល់ ៤០) • បញ្ចេញសំឡេងចុង -teen និង -ty ឱ្យច្បាស់',
+      'beg-7': 'គោលដៅងាយយល់៖ Days of the Week (ថ្ងៃទាំង ៧ ចន្ទ–អាទិត្យ) • ប្រើ "on" នៅមុខឈ្មោះថ្ងៃ',
+      'beg-time-09': "គោលដៅងាយយល់៖ Telling Time (o'clock = ម៉ោងគត់, half past = កន្លះ) & AM/PM",
+      'lesson-what-is-an-object': 'គោលដៅងាយយល់៖ Subject + Verb + Object (ប្រធាន + កិរិយាសព្ទ + កម្មបទ)',
+      'int-phonetics-01': 'គោលដៅងាយយល់៖ Consonants (សំឡេងព្យញ្ជនៈ ch, sh, th) • ហាត់បញ្ចេញសំឡេងឱ្យត្រឹមត្រូវ',
+      'int-1': 'គោលដៅងាយយល់៖ Can / Could (សំណើគួរសម) • ឃ្លាសន្ទនានៅព្រលានយន្តហោះ និងការធ្វើដំណើរ',
+      'int-2': 'គោលដៅងាយយល់៖ Present Perfect (have/has + V3 = បាន...រួចហើយ) • សន្ទនាកន្លែងធ្វើការ',
+      'int-3': 'គោលដៅងាយយល់៖ Passive Voice (be + V3 = ត្រូវបាន...) • ព័ត៌មាន និងរបាយការណ៍ផ្លូវការ',
+      'int-4': 'គោលដៅងាយយល់៖ Second Conditional (If + V2, would = ប្រសិនបើ...) • និយាយពីការស្រមៃ',
+      'int-5': 'គោលដៅងាយយល់៖ Numbers 41–100 (លេខ ៤១ ដល់ ១០០) • ការប្រាប់តម្លៃទំនិញប្រចាំថ្ងៃ',
+      'int-6': 'គោលដៅងាយយល់៖ 12 Months (ខែទាំង ១២) • ប្រើ "in" សម្រាប់ខែ និង "on" សម្រាប់ថ្ងៃទី',
+      'int-7': 'គោលដៅងាយយល់៖ Seasons (រដូវកាលនៅកម្ពុជា និងសកល) • ការប្រើធ្នាក់ "in" ជាមួយរដូវ',
+      'int-8': 'គោលដៅងាយយល់៖ Sequence Words (First = ដំបូង, Next, Then, Finally = ចុងក្រោយ)',
+      'int-time-09': 'គោលដៅងាយយល់៖ Quarter past / to (លើស/ខ្វះ ១៥ នាទី) • ម៉ោង ១២ ម៉ោង និង ២៤ ម៉ោង',
+      'adv-phonetics-01': 'គោលដៅងាយយល់៖ Silent Letters (អក្សរស្ងៀមមិនបញ្ចេញសំឡេង) & Word Stress (ការសង្កត់សំឡេង)',
+      'adv-1': 'គោលដៅងាយយល់៖ Negotiation (ការចរចាការងារ/អាជីវកម្ម) • ឃ្លាបញ្ចេញមតិបែបផ្លូវការ',
+      'adv-2': 'គោលដៅងាយយល់៖ Presentations (ការធ្វើបទបង្ហាញ) • ការពន្យល់ទិន្នន័យ និងប្រយោគភ្ជាប់',
+      'adv-3': 'គោលដៅងាយយល់៖ Large Numbers (ពាន់ thousand, លាន million) • តួលេខហិរញ្ញវត្ថុ និងឆ្នាំ',
+      'adv-4': 'គោលដៅងាយយល់៖ Ordinal Numbers (1st = ទី១, 2nd = ទី២, 3rd = ទី៣ ដល់ 100th)',
+      'adv-time-09': 'គោលដៅងាយយល់៖ Official 24h Time & Seconds (ម៉ោងផ្លូវការ វិនាទី និងម៉ោងអន្តរជាតិ UTC+7)',
     };
     return (isEn ? mapEn[lessonItem.id] : mapKh[lessonItem.id]) || null;
   };
@@ -771,26 +777,55 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
                           ) : null}
                         </div>
 
-                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-                          <span>{lesson.titleEn}</span>
-                        </h3>
-                        
-                        {!isEn && (
-                          <p className={`text-xs sm:text-sm font-semibold ${textAccent} font-khmer-lesson`}>
-                            {lesson.titleKh}
-                          </p>
-                        )}
+                        <div className="space-y-0.5">
+                          <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-snug">
+                            <span>{lesson.titleEn}</span>
+                          </h3>
+                          {!isEn && (
+                            <p className={`text-xs sm:text-sm font-bold ${textAccent} font-khmer-lesson leading-snug`}>
+                              {lesson.titleKh}
+                            </p>
+                          )}
+                        </div>
 
-                        <p className={`text-xs text-slate-500 dark:text-slate-300 line-clamp-1 ${isEn ? 'font-sans' : 'font-khmer-lesson'}`}>
-                          {isEn
-                            ? (LESSON_EN_DESCRIPTIONS[lesson.id] || lesson.descriptionEn || lesson.titleEn)
-                            : (LESSON_KH_DESCRIPTIONS[lesson.id] || lesson.descriptionKh)}
-                        </p>
-                        {getLessonCefrFocusText(lesson) && (
-                          <p className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 tabular-nums">
-                            {getLessonCefrFocusText(lesson)}
+                        <div className="p-2 rounded-xl bg-white/85 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700/80 space-y-0.5">
+                          <p className={`text-xs text-slate-700 dark:text-slate-200 font-medium leading-relaxed ${isEn ? 'font-sans' : 'font-khmer-lesson'}`}>
+                            {isEn
+                              ? (LESSON_EN_DESCRIPTIONS[lesson.id] || lesson.descriptionEn || lesson.titleEn)
+                              : (LESSON_KH_DESCRIPTIONS[lesson.id] || lesson.descriptionKh)}
                           </p>
-                        )}
+                          {getLessonCefrFocusText(lesson) && (
+                            <p className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 leading-relaxed">
+                              💡 {getLessonCefrFocusText(lesson)}
+                            </p>
+                          )}
+                        </div>
+
+                        {isUnlocked &&
+                          (lesson.category === 'conversation' ||
+                            lesson.category === 'pronunciation' ||
+                            Boolean(lesson.dialogue && lesson.dialogue.length > 0)) && (
+                            <div className="pt-0.5">
+                              <GeminiSpeakingButton
+                                id={`btn-modal-gemini-speaking-${lesson.id}`}
+                                compact
+                                isEn={isEn}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSpeakingContext({
+                                    level: lesson.level,
+                                    topic: lesson.titleEn,
+                                    topicKh: lesson.titleKh,
+                                    contextLabel: `Lesson ${paddedOrder} • ${lesson.level.toUpperCase()}`,
+                                    sampleWords: (lesson.vocabulary || [])
+                                      .slice(0, 8)
+                                      .map((v) => v.english.replace(/\s*\([^)]*\)/g, '').trim())
+                                      .filter(Boolean),
+                                  });
+                                }}
+                              />
+                            </div>
+                          )}
 
                         {!isUnlocked && (lockStatus.reasonEn || prevLesson) && (
                           <p className="text-[11px] text-amber-700 dark:text-amber-300 font-khmer-lesson flex items-center gap-1.5 mt-1">
@@ -929,6 +964,13 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
           </button>
         </div>
       </div>
+
+      <GeminiLiveSpeakingModal
+        isOpen={speakingContext !== null}
+        onClose={() => setSpeakingContext(null)}
+        context={speakingContext}
+        isEn={isEn}
+      />
     </div>
   );
 };

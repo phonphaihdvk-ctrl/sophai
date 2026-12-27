@@ -109,6 +109,11 @@ import { ALPHABET_SOUND_BY_VOCAB_ID } from '../data/alphabetFoundationLesson';
 import { RedCloseCircleButton } from './RedCloseCircleButton';
 import { VERIFIED_ANIMAL_IMAGE_MAP, TENSES_GUIDE_NEW_ICON } from '../utils/verifiedLessonVisuals';
 import { WhatIsAnObjectLessonView } from './WhatIsAnObjectLessonView';
+import {
+  GeminiLiveSpeakingModal,
+  GeminiSpeakingButton,
+  GeminiSpeakingContext,
+} from './GeminiLiveSpeakingModal';
 
 interface LessonViewProps {
   progress: UserProgress;
@@ -362,6 +367,20 @@ export const LessonView: React.FC<LessonViewProps> = ({
   const [activeGrammarCefrLevel, setActiveGrammarCefrLevel] = useState<GrammarCefrLevel>('A1');
   const [activeGrammarInitialCardId, setActiveGrammarInitialCardId] = useState<string | undefined>(undefined);
   const [selectedLevelForModal, setSelectedLevelForModal] = useState<DifficultyLevel | null>(null);
+  const [speakingPracticeContext, setSpeakingPracticeContext] = useState<GeminiSpeakingContext | null>(null);
+
+  const openGeminiSpeakingForLesson = (lesson: Lesson) => {
+    setSpeakingPracticeContext({
+      level: lesson.level,
+      topic: lesson.titleEn,
+      topicKh: lesson.titleKh,
+      contextLabel: `Unit ${String(lesson.order).padStart(2, '0')} • ${lesson.level.toUpperCase()}`,
+      sampleWords: (lesson.vocabulary || [])
+        .slice(0, 8)
+        .map((v) => v.english.replace(/\s*\([^)]*\)/g, '').trim())
+        .filter(Boolean),
+    });
+  };
 
   const isInLesson = Boolean(selectedLesson || selectedTense || selectedGrammar || isGrammarPlayerOpen);
 
@@ -1116,35 +1135,52 @@ export const LessonView: React.FC<LessonViewProps> = ({
           </div>
         </div>
 
-        {/* Dual Action Buttons or Single Locked Badge */}
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+          {/* Dual Action Buttons (+ Gemini Speaking Button on Conversation/Pronunciation Lessons) */}
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
           {isUnlocked ? (
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                id={`btn-open-lesson-${lesson.id}`}
-                onClick={() => handleOpenLesson(lesson)}
-                className={`w-full inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg ${meta.btnClass} text-xs font-bold transition-all cursor-pointer shadow-xs hover:shadow-md font-khmer`}
-              >
-                <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                <span>{t.studyLesson}</span>
-              </button>
+            <>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  id={`btn-open-lesson-${lesson.id}`}
+                  onClick={() => handleOpenLesson(lesson)}
+                  className={`w-full inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg ${meta.btnClass} text-xs font-bold transition-all cursor-pointer shadow-xs hover:shadow-md font-khmer`}
+                >
+                  <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.studyLesson}</span>
+                </button>
 
-              <button
-                id={`btn-quiz-lesson-${lesson.id}`}
-                onClick={() => {
-                  if (lesson.id === 'beg-5' || lesson.titleEn.toLowerCase().includes('animal')) {
-                    handleOpenLesson(lesson);
-                    setShowAnimalCategoryModal(true);
-                  } else {
-                    onStartQuizForLesson(lesson.id);
-                  }
-                }}
-                className={`w-full inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg border ${meta.quizBtnClass} text-xs font-bold transition-all cursor-pointer hover:shadow-xs font-khmer`}
-              >
-                <HelpCircle className="w-3.5 h-3.5 shrink-0" />
-                <span>{t.takeQuiz}</span>
-              </button>
-            </div>
+                <button
+                  id={`btn-quiz-lesson-${lesson.id}`}
+                  onClick={() => {
+                    if (lesson.id === 'beg-5' || lesson.titleEn.toLowerCase().includes('animal')) {
+                      handleOpenLesson(lesson);
+                      setShowAnimalCategoryModal(true);
+                    } else {
+                      onStartQuizForLesson(lesson.id);
+                    }
+                  }}
+                  className={`w-full inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg border ${meta.quizBtnClass} text-xs font-bold transition-all cursor-pointer hover:shadow-xs font-khmer`}
+                >
+                  <HelpCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.takeQuiz}</span>
+                </button>
+              </div>
+
+              {(lesson.category === 'conversation' ||
+                lesson.category === 'pronunciation' ||
+                Boolean(lesson.dialogue && lesson.dialogue.length > 0)) && (
+                <GeminiSpeakingButton
+                  id={`btn-card-gemini-speaking-${lesson.id}`}
+                  compact
+                  isEn={isEn}
+                  className="w-full"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openGeminiSpeakingForLesson(lesson);
+                  }}
+                />
+              )}
+            </>
           ) : (
             <div className="flex items-center justify-center w-full">
               <div className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 text-xs font-semibold select-none cursor-not-allowed w-full">
@@ -2500,6 +2536,83 @@ export const LessonView: React.FC<LessonViewProps> = ({
                         </button>
                       )}
                     </div>
+
+                    {/* Clean Study Section Tabs & Direct Gemini Speaking Action Bar */}
+                    {selectedLesson.id !== 'lesson-what-is-an-object' && (
+                      <div className="shrink-0 mx-3 sm:mx-5 mt-2 flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() => setActiveModalTab('vocab')}
+                            className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1 ${
+                              activeModalTab === 'vocab'
+                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                                : 'bg-slate-100/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200/70'
+                            }`}
+                          >
+                            <span>📚</span>
+                            <span>{isEn ? 'Words' : 'ពាក្យគន្លឹះ (Words)'}</span>
+                          </button>
+
+                          {selectedLesson.dialogue && selectedLesson.dialogue.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setActiveModalTab('dialogue')}
+                              className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1 ${
+                                activeModalTab === 'dialogue'
+                                  ? 'bg-sky-600 text-white border-sky-600 shadow-2xs'
+                                  : 'bg-slate-100/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200/70'
+                              }`}
+                            >
+                              <span>💬</span>
+                              <span>{isEn ? 'Dialogue' : 'សន្ទនា (Dialogue)'}</span>
+                            </button>
+                          )}
+
+                          {selectedLesson.grammar && (
+                            <button
+                              type="button"
+                              onClick={() => setActiveModalTab('grammar')}
+                              className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1 ${
+                                activeModalTab === 'grammar'
+                                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                                  : 'bg-slate-100/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200/70'
+                              }`}
+                            >
+                              <span>📝</span>
+                              <span>{isEn ? 'Grammar' : 'វេយ្យាករណ៍ (Grammar)'}</span>
+                            </button>
+                          )}
+
+                          {selectedLesson.reading && (
+                            <button
+                              type="button"
+                              onClick={() => setActiveModalTab('reading')}
+                              className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1 ${
+                                activeModalTab === 'reading'
+                                  ? 'bg-amber-600 text-white border-amber-600 shadow-2xs'
+                                  : 'bg-slate-100/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-200/70'
+                              }`}
+                            >
+                              <span>📑</span>
+                              <span>{isEn ? 'Reading' : 'អំណាន (Reading)'}</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {(selectedLesson.category === 'conversation' ||
+                          selectedLesson.category === 'pronunciation' ||
+                          activeModalTab === 'dialogue' ||
+                          Boolean(selectedLesson.dialogue && selectedLesson.dialogue.length > 0)) && (
+                          <GeminiSpeakingButton
+                            id="btn-studio-gemini-speaking"
+                            compact
+                            isEn={isEn}
+                            onClick={() => openGeminiSpeakingForLesson(selectedLesson)}
+                          />
+                        )}
+                      </div>
+                    )}
                   </>
                 );
               })()}
@@ -3270,6 +3383,28 @@ export const LessonView: React.FC<LessonViewProps> = ({
               {/* Modal Body: Dialogue Tab */}
               {selectedLesson.id !== 'lesson-what-is-an-object' && activeModalTab === 'dialogue' && selectedLesson.dialogue && (
                 <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4">
+                  {/* Live AI Voice Practice Callout Card */}
+                  <div className="p-3.5 rounded-2xl bg-gradient-to-r from-rose-50 via-indigo-50 to-sky-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900 border border-indigo-200/80 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+                        {isEn
+                          ? '🎙️ Practice Live Speaking with Gemini AI'
+                          : '🎙️ ហាត់និយាយឆ្លើយឆ្លងផ្ទាល់ជាមួយ Gemini AI'}
+                      </div>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300 font-khmer">
+                        {isEn
+                          ? 'Ready to practice this conversation out loud? Launch Gemini Live voice mode with a prompt tailored to this lesson.'
+                          : 'បន្ទាប់ពីស្តាប់ការសន្ទនាខាងក្រោម សូមចុចប៊ូតុងនេះដើម្បីហាត់និយាយសន្ទនាផ្ទាល់ជាសំឡេងជាមួយ Gemini!'}
+                      </p>
+                    </div>
+                    <GeminiSpeakingButton
+                      id="btn-dialogue-tab-gemini-speaking"
+                      isEn={isEn}
+                      className="shrink-0"
+                      onClick={() => openGeminiSpeakingForLesson(selectedLesson)}
+                    />
+                  </div>
+
                   <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                     <div className="font-khmer text-xs text-slate-500 dark:text-slate-400">
                       {isEn ? "Click each sentence to listen to audio, or click 'Listen All':" : 'ចុចលើប្រយោគនីមួយៗដើម្បីស្តាប់សំឡេង ឬចុចប៊ូតុង "ស្តាប់ទាំងអស់"'}
@@ -3430,20 +3565,31 @@ export const LessonView: React.FC<LessonViewProps> = ({
                 id="lesson-exercise-footer"
                 className="shrink-0 sticky bottom-0 z-30 px-4 sm:px-6 py-3 sm:py-3.5 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] text-slate-900 dark:text-slate-100"
               >
-                {/* Left: Accent-synced '‹ Back' / '‹ បកក្រោយ' */}
-                <button
-                  type="button"
-                  id="btn-lesson-nav-back"
-                  disabled={activeVocabIndex === 0}
-                  onClick={() => setActiveVocabIndex((prev) => Math.max(0, prev - 1))}
-                  className={`px-5 sm:px-6 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${showKhmerTranslation ? 'font-khmer' : 'font-sans'} ${
-                    activeVocabIndex === 0
-                      ? 'border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/50 text-slate-300 dark:text-slate-600 cursor-not-allowed'
-                      : 'btn-accent-back cursor-pointer active:scale-95'
-                  }`}
-                >
-                  <span>{showKhmerTranslation ? '‹ បកក្រោយ' : '‹ Back'}</span>
-                </button>
+                {/* Left: Accent-synced '‹ Back' / '‹ បកក្រោយ' (or return to Words when viewing Dialogue/Grammar/Reading) */}
+                {activeModalTab !== 'vocab' ? (
+                  <button
+                    type="button"
+                    id="btn-lesson-nav-back-to-words"
+                    onClick={() => setActiveModalTab('vocab')}
+                    className={`btn-accent-back px-4 sm:px-5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 ${showKhmerTranslation ? 'font-khmer' : 'font-sans'}`}
+                  >
+                    <span>{showKhmerTranslation ? '‹ ត្រឡប់ទៅពាក្យ' : '‹ Back to Words'}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    id="btn-lesson-nav-back"
+                    disabled={activeVocabIndex === 0}
+                    onClick={() => setActiveVocabIndex((prev) => Math.max(0, prev - 1))}
+                    className={`px-5 sm:px-6 py-2.5 rounded-xl border text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 ${showKhmerTranslation ? 'font-khmer' : 'font-sans'} ${
+                      activeVocabIndex === 0
+                        ? 'border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/50 text-slate-300 dark:text-slate-600 cursor-not-allowed'
+                        : 'btn-accent-back cursor-pointer active:scale-95'
+                    }`}
+                  >
+                    <span>{showKhmerTranslation ? '‹ បកក្រោយ' : '‹ Back'}</span>
+                  </button>
+                )}
 
                 {/* Center clean slide counter indicator */}
                 <div className="flex items-center justify-center text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 font-mono tabular-nums px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 shadow-2xs">
@@ -4299,6 +4445,13 @@ export const LessonView: React.FC<LessonViewProps> = ({
             onStartQuizForLesson(fallbackId);
           }
         }}
+      />
+
+      <GeminiLiveSpeakingModal
+        isOpen={speakingPracticeContext !== null}
+        onClose={() => setSpeakingPracticeContext(null)}
+        context={speakingPracticeContext}
+        isEn={isEn}
       />
 
     </section>

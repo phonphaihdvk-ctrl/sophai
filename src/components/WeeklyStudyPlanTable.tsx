@@ -1,22 +1,18 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { toBlob } from 'html-to-image';
-import { 
-  Calendar, 
-  Clock, 
-  BookOpen, 
-  CheckCircle2, 
-  Download, 
-  Printer, 
-  RotateCcw, 
-  Sparkles, 
-  User, 
-  Award, 
-  Target, 
-  ChevronDown, 
-  Check, 
-  Flame,
-  FileText,
-  HelpCircle,
+import {
+  Calendar,
+  Clock,
+  BookOpen,
+  CheckCircle2,
+  Printer,
+  RotateCcw,
+  Sparkles,
+  User,
+  Award,
+  Target,
+  ChevronDown,
+  Check,
   Pencil,
   History,
   Image as ImageIcon,
@@ -26,9 +22,22 @@ import {
 } from 'lucide-react';
 import { UserProgress } from '../types';
 import { SignatureModal, SignatureRole } from './SignatureModal';
+import {
+  GeminiLiveSpeakingModal,
+  GeminiSpeakingButton,
+  GeminiSpeakingContext
+} from './GeminiLiveSpeakingModal';
 
 export type EnglishSkill = 'grammar' | 'vocabulary' | 'reading' | 'listening' | 'speaking';
 export type PlanStatus = 'completed' | 'in_progress' | 'scheduled';
+
+export const ALL_ENGLISH_SKILLS: EnglishSkill[] = [
+  'grammar',
+  'vocabulary',
+  'reading',
+  'listening',
+  'speaking',
+];
 
 export interface StudyPlanDayItem {
   dayId: string;
@@ -37,6 +46,7 @@ export interface StudyPlanDayItem {
   dayNumber: number;
   timeRange: string;
   skill: EnglishSkill;
+  skills?: EnglishSkill[];
   topic: string;
   status: PlanStatus;
 }
@@ -49,10 +59,10 @@ interface WeeklyStudyPlanTableProps {
 // Available Weekly History Log Options
 const WEEK_HISTORY_OPTIONS = [
   { id: 'current_week', labelKh: '⭐ សប្តាហ៍បច្ចុប្បន្ន (Current Week)', labelEn: '⭐ Current Week (Active)' },
-  { id: 'week_1', labelKh: '📅 សប្តាហ៍ទី 1 (Week 1)', labelEn: '📅 Week 1 (Curriculum)' },
+  { id: 'week_1', labelKh: '📅 សប្តាហ៍ទី 1 (Week 1)', labelEn: '📅 Week 1 (Foundation)' },
   { id: 'week_2', labelKh: '📅 សប្តាហ៍ទី 2 (Week 2)', labelEn: '📅 Week 2 (Grammar & Vocab)' },
   { id: 'week_3', labelKh: '📅 សប្តាហ៍ទី 3 (Week 3)', labelEn: '📅 Week 3 (Reading & Listening)' },
-  { id: 'week_4', labelKh: '📅 សប្តាហ៍ទី 4 (Week 4)', labelEn: '📅 Week 4 (Fluency & Review)' },
+  { id: 'week_4', labelKh: '📅 សប្តាហ៍ទី 4 (Week 4)', labelEn: '📅 Week 4 (Speaking & Review)' },
   { id: 'past_week_prev', labelKh: '📜 សប្តាហ៍កន្លងទៅ (Past Log)', labelEn: '📜 Past Week Log (Archive)' },
 ];
 
@@ -71,89 +81,139 @@ const TIME_SLOT_OPTIONS = [
   { value: '21:00 - 22:00', labelKh: '21:00 - 22:00 (មុនគេង)', labelEn: '21:00 - 22:00 (Before Sleep)' },
 ];
 
-// Available English Skills metadata
-export const SKILL_METADATA: Record<EnglishSkill, { 
-  labelKh: string; 
-  labelEn: string; 
-  icon: string; 
-  color: string; 
-  bgColor: string; 
+// Available English Skills metadata with simplified bilingual topics
+export const SKILL_METADATA: Record<EnglishSkill, {
+  labelKh: string;
+  labelEn: string;
+  shortHintKh: string;
+  shortHintEn: string;
+  icon: string;
+  color: string;
+  bgColor: string;
   borderColor: string;
+  hexText: string;
+  hexBg: string;
+  hexBorder: string;
   defaultTopics: string[];
 }> = {
   grammar: {
     labelKh: 'វេយ្យាករណ៍',
     labelEn: 'Grammar',
+    shortHintKh: 'ក្បួនបង្កើតប្រយោគងាយៗ',
+    shortHintEn: 'Easy sentence rules',
     icon: '📝',
     color: 'text-indigo-700',
     bgColor: 'bg-indigo-50',
-    borderColor: 'border-indigo-200',
+    borderColor: 'border-indigo-300',
+    hexText: '#4338ca',
+    hexBg: '#eef2ff',
+    hexBorder: '#c7d2fe',
     defaultTopics: [
-      'Present Simple vs Continuous (កាលបច្ចុប្បន្ន)',
-      'Past Tense & Irregular Verbs (កាលអតីតកាល)',
-      'Modal Verbs: Can, Should, Must (កិរិយាសព្ទជំនួយ)',
-      'Relative Clauses & Conjunctions (ឈ្នាប់ភ្ជាប់ឃ្លា)'
-    ]
+      'Verb "To Be" (am/is/are = ជា/គឺ/នៅ) — បង្កើតប្រយោគខ្លីៗប្រចាំថ្ងៃ',
+      'Present Simple (បច្ចុប្បន្នកាល) — និយាយពីទម្លាប់រាល់ថ្ងៃ',
+      'Past Simple (អតីតកាល) — និយាយពីរឿងកន្លងទៅ',
+      'Can / Could / Should (កិរិយាសព្ទជំនួយ) — សុំការអនុញ្ញាត និងផ្តល់យោបល់',
+    ],
   },
   vocabulary: {
     labelKh: 'វាក្យសព្ទ',
     labelEn: 'Vocabulary',
+    shortHintKh: 'ពាក្យគន្លឹះប្រើប្រចាំថ្ងៃ',
+    shortHintEn: 'Core daily words',
     icon: '📖',
-    color: 'text-amber-700',
+    color: 'text-amber-800',
     bgColor: 'bg-amber-50',
-    borderColor: 'border-amber-200',
+    borderColor: 'border-amber-300',
+    hexText: '#b45309',
+    hexBg: '#fffbeb',
+    hexBorder: '#fde68a',
     defaultTopics: [
-      '50 Daily Oxford Core Words (ពាក្យគន្លឹះប្រចាំថ្ងៃ)',
-      'Work & Business Idioms (ពាក្យការងារ & អាជីវកម្ម)',
-      'Travel & Transportation Terms (ពាក្យធ្វើដំណើរ)',
-      'Phrasal Verbs Flashcards (កិរិយាសព្ទផ្សំ)'
-    ]
+      '15 Daily Core Words (ពាក្យប្រចាំថ្ងៃ ១៥ ពាក្យ) — រៀនពាក្យ និងឧទាហរណ៍ខ្លី',
+      'Food & Ordering Words (ពាក្យម្ហូបអាហារ) — ពាក្យប្រើពេលកម្ម៉ង់ម្ហូប',
+      'Numbers, Time & Days (លេខ ម៉ោង និងថ្ងៃ) — ការប្រាប់ម៉ោង និងថ្ងៃខែ',
+      'Travel & Work Words (ពាក្យធ្វើដំណើរ និងការងារ) — ពាក្យប្រើក្នុងជីវភាពពិត',
+    ],
   },
   reading: {
     labelKh: 'អំណាន',
     labelEn: 'Reading',
+    shortHintKh: 'អានអត្ថបទខ្លីយល់ន័យ',
+    shortHintEn: 'Short passage reading',
     icon: '📑',
     color: 'text-emerald-700',
     bgColor: 'bg-emerald-50',
-    borderColor: 'border-emerald-200',
+    borderColor: 'border-emerald-300',
+    hexText: '#047857',
+    hexBg: '#ecfdf5',
+    hexBorder: '#a7f3d0',
     defaultTopics: [
-      'Short Story & Comprehension (អំណានរឿងខ្លី)',
-      'Cambodian Heritage News Article (អត្ថបទព័ត៌មាន)',
-      'Speed Reading & Skimming Practice (ការអានរហ័ស)',
-      'Dialogue & Narrative Comprehension (ការយល់អត្ថបទ)'
-    ]
+      'Short Story Reading (អានរឿងខ្លី) — ចាប់យកន័យសំខាន់ និងពាក្យថ្មី',
+      'Daily Dialogue Text (អានការសន្ទនា) — យល់ឃ្លាសំណួរ និងចម្លើយ',
+      'Simple News & Quiz (អានអត្ថបទខ្លី) — ហាត់ឆ្លើយសំណួរយល់ន័យ',
+    ],
   },
   listening: {
     labelKh: 'ការស្តាប់',
     labelEn: 'Listening',
+    shortHintKh: 'ហាត់ស្តាប់សំឡេងដើម',
+    shortHintEn: 'Clear audio listening',
     icon: '🎧',
     color: 'text-purple-700',
     bgColor: 'bg-purple-50',
-    borderColor: 'border-purple-200',
+    borderColor: 'border-purple-300',
+    hexText: '#6d28d9',
+    hexBg: '#f5f3ff',
+    hexBorder: '#ddd6fe',
     defaultTopics: [
-      'Conversational Audio Podcast (ស្តាប់ការសន្ទនា)',
-      'Audio Accent Discrimination (ស្តាប់ការបញ្ចេញសំឡេង)',
-      'Listening Quiz & Answer Drills (ឆ្លើយសំណួរការស្តាប់)',
-      'Dictation & Sentence Transcription (កត់ត្រាការស្តាប់)'
-    ]
+      'Listen & Repeat Audio (ស្តាប់ហើយនិយាយតាម) — ហាត់ស្តាប់សំឡេងយឺតៗច្បាស់ៗ',
+      'Daily Chat Audio (ស្តាប់ការសន្ទនាខ្លី) — ចាប់ពាក្យគន្លឹះសំខាន់ៗ',
+      'English Sound Pairs (ស្តាប់សំឡេងស្រៈ និងព្យញ្ជនៈ) — បែងចែកសំឡេងត្រឹមត្រូវ',
+    ],
   },
   speaking: {
     labelKh: 'ការនិយាយ',
     labelEn: 'Speaking',
+    shortHintKh: 'ហាត់និយាយសន្ទនាផ្ទាល់',
+    shortHintEn: 'Live voice practice',
     icon: '🗣️',
     color: 'text-rose-700',
     bgColor: 'bg-rose-50',
-    borderColor: 'border-rose-200',
+    borderColor: 'border-rose-300',
+    hexText: '#be123c',
+    hexBg: '#fff1f2',
+    hexBorder: '#fecdd3',
     defaultTopics: [
-      'Self-Introduction & Daily Routines (ការណែនាំខ្លួន)',
-      'Pronunciation & Shadowing Drill (ការហ្វឹកហាត់សំឡេង)',
-      'Giving Opinions & Agreeing/Disagreeing (ការបញ្ចេញមតិ)',
-      'Situational Roleplay & Free Talk (ការសន្ទនាជាក់ស្តែង)'
-    ]
-  }
+      'Greetings & Self-Intro (ការស្វាគមន៍ និងណែនាំខ្លួន) — ហាត់និយាយផ្ទាល់ជាមួយ AI',
+      'Ordering Food Roleplay (ហាត់កម្ម៉ង់ម្ហូប) — សន្ទនាសួរ និងឆ្លើយខ្លីៗ',
+      'Daily Routine Talk (និយាយពីទម្លាប់ប្រចាំថ្ងៃ) — ហាត់បញ្ចេញសំឡេងឱ្យស្ទាត់',
+      'Free Voice Chat (សន្ទនាផ្ទាល់ជាមួយ Gemini) — ហាត់ឆ្លើយសំណួរងាយៗ',
+    ],
+  },
 };
 
-// Default standard weekly English schedule
+export function getItemSkills(item: Pick<StudyPlanDayItem, 'skill' | 'skills'>): EnglishSkill[] {
+  const rawList = Array.isArray(item.skills) && item.skills.length > 0 ? item.skills : [item.skill];
+  const valid = rawList.filter((sk): sk is EnglishSkill => ALL_ENGLISH_SKILLS.includes(sk));
+  const unique = Array.from(new Set(valid));
+  return unique.length > 0 ? unique : ['grammar'];
+}
+
+export function splitStructuredTopic(topic: string): { mainTitle: string; subDetail: string } {
+  const trimmed = (topic || '').trim();
+  if (!trimmed) {
+    return { mainTitle: '', subDetail: '' };
+  }
+  const dashSplit = trimmed.split(/\s+[—–]\s+|\s+-\s+(?=[\u1780-\u17FF])/);
+  if (dashSplit.length >= 2) {
+    return {
+      mainTitle: dashSplit[0].trim(),
+      subDetail: dashSplit.slice(1).join(' — ').trim(),
+    };
+  }
+  return { mainTitle: trimmed, subDetail: '' };
+}
+
+// Simplified, learner-friendly weekly English schedule with bilingual English + Khmer structure
 const DEFAULT_WEEKLY_PLAN: StudyPlanDayItem[] = [
   {
     dayId: 'mon',
@@ -162,7 +222,8 @@ const DEFAULT_WEEKLY_PLAN: StudyPlanDayItem[] = [
     dayNumber: 1,
     timeRange: '08:00 - 09:00',
     skill: 'grammar',
-    topic: 'Present Simple vs Present Continuous (កាលបច្ចុប្បន្ន)',
+    skills: ['grammar'],
+    topic: 'Present Simple (បច្ចុប្បន្នកាល) — បង្កើតប្រយោគទម្លាប់ប្រចាំថ្ងៃងាយៗ',
     status: 'completed',
   },
   {
@@ -172,7 +233,8 @@ const DEFAULT_WEEKLY_PLAN: StudyPlanDayItem[] = [
     dayNumber: 2,
     timeRange: '19:00 - 20:00',
     skill: 'vocabulary',
-    topic: '50 Daily Core English Words & Oxford Flashcards',
+    skills: ['vocabulary'],
+    topic: '15 Daily Core Words (ពាក្យប្រចាំថ្ងៃ ១៥ ពាក្យ) — រៀនពាក្យថ្មី និងឧទាហរណ៍ខ្លី',
     status: 'completed',
   },
   {
@@ -182,7 +244,8 @@ const DEFAULT_WEEKLY_PLAN: StudyPlanDayItem[] = [
     dayNumber: 3,
     timeRange: '19:00 - 20:00',
     skill: 'listening',
-    topic: 'Natural English Audio Conversations & Dialogues',
+    skills: ['listening', 'speaking'],
+    topic: 'Listen & Repeat Dialogues (ស្តាប់ និងនិយាយតាម) — ហាត់សំឡេងសន្ទនាខ្លីៗ',
     status: 'in_progress',
   },
   {
@@ -192,7 +255,8 @@ const DEFAULT_WEEKLY_PLAN: StudyPlanDayItem[] = [
     dayNumber: 4,
     timeRange: '08:00 - 09:00',
     skill: 'reading',
-    topic: 'Short Passage Reading & Comprehension Quiz',
+    skills: ['reading', 'vocabulary'],
+    topic: 'Short Story Reading (អានរឿងខ្លី) — អានយល់ន័យ និងកត់ពាក្យគន្លឹះ',
     status: 'scheduled',
   },
   {
@@ -202,7 +266,8 @@ const DEFAULT_WEEKLY_PLAN: StudyPlanDayItem[] = [
     dayNumber: 5,
     timeRange: '18:00 - 19:00',
     skill: 'speaking',
-    topic: 'Pronunciation, Shadowing & Fluency Drills',
+    skills: ['speaking'],
+    topic: 'Greetings & Daily Chat (ការស្វាគមន៍ និងសន្ទនា) — ហាត់និយាយផ្ទាល់ជាមួយ Gemini AI',
     status: 'scheduled',
   },
   {
@@ -212,7 +277,8 @@ const DEFAULT_WEEKLY_PLAN: StudyPlanDayItem[] = [
     dayNumber: 6,
     timeRange: '09:00 - 10:00',
     skill: 'grammar',
-    topic: 'Weekly Knowledge Review & Arena Quiz Battle',
+    skills: ['grammar', 'reading'],
+    topic: 'Weekly Lesson Review & Quiz (រំលឹកមេរៀន និងធ្វើតេស្ត) — វាស់ស្ទង់ចំណេះដឹងប្រចាំសប្ដាហ៍',
     status: 'scheduled',
   },
   {
@@ -222,10 +288,60 @@ const DEFAULT_WEEKLY_PLAN: StudyPlanDayItem[] = [
     dayNumber: 7,
     timeRange: '14:00 - 15:00',
     skill: 'vocabulary',
-    topic: 'Weak Vocabulary Review & Certificate Milestones',
+    skills: ['vocabulary'],
+    topic: 'Flashcards Review (រំលឹកពាក្យគន្លឹះ) — ទន្ទេញពាក្យដែលមិនទាន់ចាំច្បាស់',
     status: 'scheduled',
   },
 ];
+
+// Upgrade legacy verbose default topics automatically if user never customized them, while keeping custom edits untouched
+const LEGACY_TOPIC_UPGRADE_MAP: Record<string, string> = {
+  'Present Simple vs Present Continuous (កាលបច្ចុប្បន្ន)':
+    'Present Simple (បច្ចុប្បន្នកាល) — បង្កើតប្រយោគទម្លាប់ប្រចាំថ្ងៃងាយៗ',
+  '50 Daily Core English Words & Oxford Flashcards':
+    '15 Daily Core Words (ពាក្យប្រចាំថ្ងៃ ១៥ ពាក្យ) — រៀនពាក្យថ្មី និងឧទាហរណ៍ខ្លី',
+  'Natural English Audio Conversations & Dialogues':
+    'Listen & Repeat Dialogues (ស្តាប់ និងនិយាយតាម) — ហាត់សំឡេងសន្ទនាខ្លីៗ',
+  'Short Passage Reading & Comprehension Quiz':
+    'Short Story Reading (អានរឿងខ្លី) — អានយល់ន័យ និងកត់ពាក្យគន្លឹះ',
+  'Pronunciation, Shadowing & Fluency Drills':
+    'Greetings & Daily Chat (ការស្វាគមន៍ និងសន្ទនា) — ហាត់និយាយផ្ទាល់ជាមួយ Gemini AI',
+  'Weekly Knowledge Review & Arena Quiz Battle':
+    'Weekly Lesson Review & Quiz (រំលឹកមេរៀន និងធ្វើតេស្ត) — វាស់ស្ទង់ចំណេះដឹងប្រចាំសប្ដាហ៍',
+  'Weak Vocabulary Review & Certificate Milestones':
+    'Flashcards Review (រំលឹកពាក្យគន្លឹះ) — ទន្ទេញពាក្យដែលមិនទាន់ចាំច្បាស់',
+};
+
+function normalizeLoadedSchedule(rawList: unknown): StudyPlanDayItem[] | null {
+  if (!Array.isArray(rawList) || rawList.length !== 7) return null;
+  return DEFAULT_WEEKLY_PLAN.map((fallback, idx) => {
+    const raw = (rawList[idx] && typeof rawList[idx] === 'object'
+      ? (rawList[idx] as Partial<StudyPlanDayItem>)
+      : {}) as Partial<StudyPlanDayItem>;
+    const normalizedSkills = getItemSkills({
+      skill: (raw.skill as EnglishSkill) || fallback.skill,
+      skills: Array.isArray(raw.skills) ? (raw.skills as EnglishSkill[]) : undefined,
+    });
+    const rawTopic = typeof raw.topic === 'string' && raw.topic.trim() ? raw.topic.trim() : fallback.topic;
+    const upgradedTopic = LEGACY_TOPIC_UPGRADE_MAP[rawTopic] || rawTopic;
+    const validStatus: PlanStatus =
+      raw.status === 'completed' || raw.status === 'in_progress' || raw.status === 'scheduled'
+        ? raw.status
+        : fallback.status;
+
+    return {
+      dayId: fallback.dayId,
+      dayNameKh: fallback.dayNameKh,
+      dayNameEn: fallback.dayNameEn,
+      dayNumber: fallback.dayNumber,
+      timeRange: typeof raw.timeRange === 'string' && raw.timeRange ? raw.timeRange : fallback.timeRange,
+      skill: normalizedSkills[0],
+      skills: normalizedSkills,
+      topic: upgradedTopic,
+      status: validStatus,
+    };
+  });
+}
 
 export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
   progress,
@@ -234,24 +350,32 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
   // Weekly History Log selector state (e.g. current_week, week_1, week_2, week_3, week_4)
   const [selectedWeek, setSelectedWeek] = useState<string>('current_week');
   const [savedWeeks, setSavedWeeks] = useState<string[]>([]);
-  
+
   // Student Metadata (customizable/editable)
   const [studentName, setStudentName] = useState<string>(
     progress.userName || (isEn ? 'Student Learner' : 'សិស្ស / អ្នកសិក្សា')
   );
   const [isEditingName, setIsEditingName] = useState<boolean>(false);
   const [studentLevel, setStudentLevel] = useState<string>(
-    progress.currentLevel ? progress.currentLevel.toUpperCase() : 'BEGINNER (A1-A2)'
+    progress.currentLevel === 'advanced'
+      ? 'ADVANCED (C1-C2)'
+      : progress.currentLevel === 'intermediate'
+      ? 'INTERMEDIATE (B1-B2)'
+      : 'BEGINNER (A1-A2)'
   );
   const [weeklyTargetHours, setWeeklyTargetHours] = useState<number>(7);
-  
+
   // Schedule Items
   const [scheduleItems, setScheduleItems] = useState<StudyPlanDayItem[]>(DEFAULT_WEEKLY_PLAN);
   const [saveToast, setSaveToast] = useState<string | null>(null);
   const [isSavingImage, setIsSavingImage] = useState<boolean>(false);
-  const [isPrinting, setIsPrinting] = useState<boolean>(false);
+  const [isPrinting] = useState<boolean>(false);
   const [cleanCardModalOpen, setCleanCardModalOpen] = useState<boolean>(false);
-  const [cleanCardBlobUrl, setCleanCardBlobUrl] = useState<string>('');
+  const [cleanCardBlobUrl] = useState<string>('');
+  const [openPresetDayId, setOpenPresetDayId] = useState<string | null>(null);
+
+  // Gemini Live Speaking Practice Modal State
+  const [speakingModalContext, setSpeakingModalContext] = useState<GeminiSpeakingContext | null>(null);
 
   // Digital Signatures State (persisted in localStorage)
   const [signatures, setSignatures] = useState<{ student?: string; teacher?: string }>({});
@@ -262,21 +386,10 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
 
   // Storage keys
   const uid = progress.userIdentifier || 'guest';
-  const storageKey = useMemo(() => {
-    return `eng_kh_study_plan_${uid}_${selectedWeek}`;
-  }, [uid, selectedWeek]);
-
-  const historyIndexKey = useMemo(() => {
-    return `eng_kh_study_plan_history_${uid}`;
-  }, [uid]);
-
-  const metaKey = useMemo(() => {
-    return `eng_kh_study_plan_meta_${uid}`;
-  }, [uid]);
-
-  const signatureStorageKey = useMemo(() => {
-    return `eng_kh_study_plan_signatures_${uid}`;
-  }, [uid]);
+  const storageKey = useMemo(() => `eng_kh_study_plan_${uid}_${selectedWeek}`, [uid, selectedWeek]);
+  const historyIndexKey = useMemo(() => `eng_kh_study_plan_history_${uid}`, [uid]);
+  const metaKey = useMemo(() => `eng_kh_study_plan_meta_${uid}`, [uid]);
+  const signatureStorageKey = useMemo(() => `eng_kh_study_plan_signatures_${uid}`, [uid]);
 
   // Load saved signatures from localStorage
   useEffect(() => {
@@ -311,9 +424,7 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
       console.warn('Could not save signature to localStorage:', err);
     }
     setActiveSignatureRole(null);
-    setSaveToast(
-      isEn ? 'ជោគជ័យ — Signature saved!' : 'ជោគជ័យ — រក្សាទុកហត្ថលេខាបានជោគជ័យ!'
-    );
+    setSaveToast(isEn ? 'Signature saved!' : 'រក្សាទុកហត្ថលេខាបានជោគជ័យ!');
     setTimeout(() => setSaveToast(null), 2500);
   };
 
@@ -337,7 +448,7 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
         const parsed = JSON.parse(savedMeta);
         if (parsed.studentName) setStudentName(parsed.studentName);
         if (parsed.studentLevel) setStudentLevel(parsed.studentLevel);
-        if (parsed.weeklyTargetHours) setWeeklyTargetHours(parsed.weeklyTargetHours);
+        if (parsed.weeklyTargetHours) setWeeklyTargetHours(Number(parsed.weeklyTargetHours));
       }
     } catch {
       // ignore
@@ -349,7 +460,8 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
     try {
       const idxSaved = localStorage.getItem(historyIndexKey);
       if (idxSaved) {
-        setSavedWeeks(JSON.parse(idxSaved));
+        const parsed = JSON.parse(idxSaved);
+        if (Array.isArray(parsed)) setSavedWeeks(parsed);
       }
     } catch {
       // ignore
@@ -361,95 +473,192 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
     try {
       const saved = localStorage.getItem(storageKey);
       if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length === 7) {
-          setScheduleItems(parsed);
+        const normalized = normalizeLoadedSchedule(JSON.parse(saved));
+        if (normalized) {
+          setScheduleItems(normalized);
           return;
         }
       }
 
-      // Check key 'ankor_weekly_plan' as requested
-      const ankorPlan = localStorage.getItem('ankor_weekly_plan');
-      if (ankorPlan) {
-        const parsed = JSON.parse(ankorPlan);
-        if (parsed.scheduleItems && Array.isArray(parsed.scheduleItems) && parsed.scheduleItems.length === 7) {
-          setScheduleItems(parsed.scheduleItems);
-          if (parsed.studentName) setStudentName(parsed.studentName);
-          if (parsed.studentLevel) setStudentLevel(parsed.studentLevel);
-          if (parsed.weeklyTargetHours) setWeeklyTargetHours(parsed.weeklyTargetHours);
-          return;
+      // Legacy fallback key 'ankor_weekly_plan' only for current_week when per-week key not yet written
+      if (selectedWeek === 'current_week') {
+        const ankorPlan = localStorage.getItem('ankor_weekly_plan');
+        if (ankorPlan) {
+          const parsed = JSON.parse(ankorPlan);
+          const normalized = normalizeLoadedSchedule(parsed?.scheduleItems);
+          if (normalized) {
+            setScheduleItems(normalized);
+            if (parsed?.student?.name) setStudentName(parsed.student.name);
+            else if (parsed?.studentName) setStudentName(parsed.studentName);
+            if (parsed?.student?.level) setStudentLevel(parsed.student.level);
+            else if (parsed?.studentLevel) setStudentLevel(parsed.studentLevel);
+            if (parsed?.student?.weeklyTargetHours) setWeeklyTargetHours(Number(parsed.student.weeklyTargetHours));
+            else if (parsed?.weeklyTargetHours) setWeeklyTargetHours(Number(parsed.weeklyTargetHours));
+            return;
+          }
         }
       }
     } catch {
       // ignore
     }
-    // Fallback to default
     setScheduleItems(DEFAULT_WEEKLY_PLAN);
-  }, [storageKey]);
+  }, [storageKey, selectedWeek]);
 
-  // Helper: Persist current timetable state & metadata to localStorage
+  // Persist schedule & metadata immediately so changes survive page refresh
+  const persistPlanSnapshot = useCallback(
+    (
+      itemsToSave: StudyPlanDayItem[],
+      metaOverrides?: {
+        name?: string;
+        level?: string;
+        hours?: number;
+      }
+    ) => {
+      try {
+        const effectiveName = metaOverrides?.name ?? studentName;
+        const effectiveLevel = metaOverrides?.level ?? studentLevel;
+        const effectiveHours = metaOverrides?.hours ?? weeklyTargetHours;
+
+        const doneDays = itemsToSave.filter((i) => i.status === 'completed').length;
+        const activeDays = itemsToSave.filter((i) => i.status === 'in_progress').length;
+        const rate = Math.round((doneDays / 7) * 100);
+
+        const weeklyPlanState = {
+          appName: 'π Angkor English',
+          fileFormat: 'Ankor_Weekly_Study_Plan_v2',
+          exportedAt: new Date().toISOString(),
+          selectedWeek,
+          weekLabelKh: WEEK_HISTORY_OPTIONS.find((o) => o.id === selectedWeek)?.labelKh || selectedWeek,
+          weekLabelEn: WEEK_HISTORY_OPTIONS.find((o) => o.id === selectedWeek)?.labelEn || selectedWeek,
+          student: {
+            name: effectiveName,
+            level: effectiveLevel,
+            weeklyTargetHours: effectiveHours,
+          },
+          analytics: {
+            completedDays: doneDays,
+            inProgressDays: activeDays,
+            totalDays: 7,
+            completionRate: `${rate}%`,
+            totalPlannedHours: 7.0,
+          },
+          scheduleItems: itemsToSave.map((item) => {
+            const selectedSkills = getItemSkills(item);
+            const primaryMeta = SKILL_METADATA[selectedSkills[0]] || SKILL_METADATA.grammar;
+            return {
+              dayNumber: item.dayNumber,
+              dayId: item.dayId,
+              dayNameKh: item.dayNameKh,
+              dayNameEn: item.dayNameEn,
+              timeRange: item.timeRange,
+              skill: selectedSkills[0],
+              skills: selectedSkills,
+              skillKh: selectedSkills.map((sk) => SKILL_METADATA[sk]?.labelKh || sk).join(' + '),
+              skillEn: selectedSkills.map((sk) => SKILL_METADATA[sk]?.labelEn || sk).join(' + '),
+              primaryIcon: primaryMeta.icon,
+              topic: item.topic,
+              status: item.status,
+              statusKh:
+                item.status === 'completed'
+                  ? 'បានបញ្ចប់'
+                  : item.status === 'in_progress'
+                  ? 'កំពុងរៀន'
+                  : 'គ្រោងទុក',
+            };
+          }),
+        };
+
+        localStorage.setItem(storageKey, JSON.stringify(itemsToSave));
+        if (selectedWeek === 'current_week') {
+          localStorage.setItem('ankor_weekly_plan', JSON.stringify(weeklyPlanState));
+        }
+
+        setSavedWeeks((prev) => {
+          if (prev.includes(selectedWeek)) return prev;
+          const updated = [...prev, selectedWeek];
+          try {
+            localStorage.setItem(historyIndexKey, JSON.stringify(updated));
+          } catch {
+            // ignore
+          }
+          return updated;
+        });
+
+        localStorage.setItem(
+          metaKey,
+          JSON.stringify({
+            studentName: effectiveName,
+            studentLevel: effectiveLevel,
+            weeklyTargetHours: effectiveHours,
+            savedAt: new Date().toISOString(),
+          })
+        );
+      } catch (err) {
+        console.warn('LocalStorage persistence error:', err);
+      }
+    },
+    [historyIndexKey, metaKey, selectedWeek, storageKey, studentLevel, studentName, weeklyTargetHours]
+  );
+
   const persistPlanData = () => {
-    try {
-      const weeklyPlanState = {
-        appName: 'π Angkor English',
-        fileFormat: 'Ankor_Weekly_Study_Plan_v1',
-        exportedAt: new Date().toISOString(),
-        selectedWeek,
-        weekLabelKh: WEEK_HISTORY_OPTIONS.find(o => o.id === selectedWeek)?.labelKh || selectedWeek,
-        weekLabelEn: WEEK_HISTORY_OPTIONS.find(o => o.id === selectedWeek)?.labelEn || selectedWeek,
-        student: {
-          name: studentName,
-          level: studentLevel,
-          weeklyTargetHours,
-        },
-        analytics: {
-          completedDays: completedCount,
-          inProgressDays: inProgressCount,
-          totalDays: 7,
-          completionRate: `${completionRate}%`,
-          totalPlannedHours: 7.0,
-        },
-        scheduleItems: scheduleItems.map((item) => {
-          const skillMeta = SKILL_METADATA[item.skill] || SKILL_METADATA.grammar;
-          return {
-            dayNumber: item.dayNumber,
-            dayId: item.dayId,
-            dayNameKh: item.dayNameKh,
-            dayNameEn: item.dayNameEn,
-            timeRange: item.timeRange,
-            skill: item.skill,
-            skillKh: skillMeta.labelKh,
-            skillEn: skillMeta.labelEn,
-            topic: item.topic,
-            status: item.status,
-            statusKh:
-              item.status === 'completed'
-                ? 'បានបញ្ចប់'
-                : item.status === 'in_progress'
-                ? 'កំពុងរៀន'
-                : 'គ្រោងទុក',
-          };
-        }),
-      };
+    persistPlanSnapshot(scheduleItems);
+  };
 
-      localStorage.setItem('ankor_weekly_plan', JSON.stringify(weeklyPlanState));
-      localStorage.setItem(storageKey, JSON.stringify(scheduleItems));
-      
-      if (!savedWeeks.includes(selectedWeek)) {
-        const updatedList = [...savedWeeks, selectedWeek];
-        setSavedWeeks(updatedList);
-        localStorage.setItem(historyIndexKey, JSON.stringify(updatedList));
+  // Multi-select toggle for skill pills per day slot
+  const handleToggleSkill = (index: number, clickedSkill: EnglishSkill) => {
+    setScheduleItems((prev) => {
+      const copy = [...prev];
+      const currentItem = copy[index];
+      if (!currentItem) return prev;
+
+      const currentSkills = getItemSkills(currentItem);
+      const alreadySelected = currentSkills.includes(clickedSkill);
+
+      let nextSkills: EnglishSkill[];
+      if (alreadySelected) {
+        // Keep at least 1 skill active per day slot
+        nextSkills =
+          currentSkills.length > 1
+            ? currentSkills.filter((sk) => sk !== clickedSkill)
+            : currentSkills;
+      } else {
+        nextSkills = [...currentSkills, clickedSkill];
       }
 
-      localStorage.setItem(metaKey, JSON.stringify({
-        studentName,
-        studentLevel,
-        weeklyTargetHours,
-        savedAt: new Date().toISOString(),
-      }));
-    } catch (err) {
-      console.warn('LocalStorage persistence error:', err);
-    }
+      copy[index] = {
+        ...currentItem,
+        skill: nextSkills[0],
+        skills: nextSkills,
+      };
+
+      persistPlanSnapshot(copy);
+      return copy;
+    });
+  };
+
+  // Update item field (timeRange, topic, status) and persist immediately
+  const handleUpdateItem = <K extends keyof StudyPlanDayItem>(
+    index: number,
+    field: K,
+    value: StudyPlanDayItem[K]
+  ) => {
+    setScheduleItems((prev) => {
+      const copy = [...prev];
+      copy[index] = { ...copy[index], [field]: value };
+      persistPlanSnapshot(copy);
+      return copy;
+    });
+  };
+
+  // Open Gemini Live Speaking modal for a specific day row
+  const handleOpenSpeakingForDay = (item: StudyPlanDayItem) => {
+    const { mainTitle, subDetail } = splitStructuredTopic(item.topic);
+    setSpeakingModalContext({
+      level: studentLevel,
+      topic: mainTitle || item.topic || 'Daily English Speaking Practice',
+      topicKh: subDetail || undefined,
+      contextLabel: `${item.dayNameKh.split(' ')[0]} • ${item.timeRange}`,
+    });
   };
 
   // 1. PURE CLEAN TIMETABLE HTML GENERATOR (ZERO EXTERNAL CDN SCRIPTS, 100% STANDALONE & SAFE)
@@ -461,21 +670,41 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
     scheduleItems: StudyPlanDayItem[];
     isEn?: boolean;
   }): string => {
-    const { studentName: sName, studentLevel: sLevel, weeklyTargetHours: sHours, selectedWeek: sWeek, scheduleItems: sItems, isEn: enMode } = params;
+    const {
+      studentName: sName,
+      studentLevel: sLevel,
+      weeklyTargetHours: sHours,
+      selectedWeek: sWeek,
+      scheduleItems: sItems,
+      isEn: enMode,
+    } = params;
 
-    const rowsHtml = sItems.map((item) => {
-      const isWeekend = item.dayNumber === 6 || item.dayNumber === 7;
-      const dayHeaderStyle = isWeekend
-        ? 'color: #dc2626 !important; font-weight: bold; border-bottom: 2px solid #dc2626; background-color: #fef2f2;'
-        : 'color: #1e3a8a !important; font-weight: bold; border-bottom: 2px solid #2563eb; background-color: #eff6ff;';
+    const rowsHtml = sItems
+      .map((item) => {
+        const isWeekend = item.dayNumber === 6 || item.dayNumber === 7;
+        const dayHeaderStyle = isWeekend
+          ? 'color: #dc2626 !important; font-weight: bold; border-bottom: 2px solid #dc2626; background-color: #fef2f2;'
+          : 'color: #1e3a8a !important; font-weight: bold; border-bottom: 2px solid #2563eb; background-color: #eff6ff;';
 
-      const statusBadge = item.status === 'completed'
-        ? '<span style="background-color:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:bold;">✓ បានបញ្ចប់</span>'
-        : item.status === 'in_progress'
-        ? '<span style="background-color:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:bold;">⚡ កំពុងរៀន</span>'
-        : '<span style="background-color:#f1f5f9;color:#475569;border:1px solid #cbd5e1;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:bold;">📅 គ្រោងទុក</span>';
+        const statusBadge =
+          item.status === 'completed'
+            ? '<span style="background-color:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:bold;">✓ បានបញ្ចប់</span>'
+            : item.status === 'in_progress'
+            ? '<span style="background-color:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:bold;">⚡ កំពុងរៀន</span>'
+            : '<span style="background-color:#f1f5f9;color:#475569;border:1px solid #cbd5e1;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:bold;">📅 គ្រោងទុក</span>';
 
-      return `
+        const selectedSkills = getItemSkills(item);
+        const skillBadgesHtml = selectedSkills
+          .map((sk) => {
+            const meta = SKILL_METADATA[sk] || SKILL_METADATA.grammar;
+            const label = enMode ? meta.labelEn : `${meta.labelEn} • ${meta.labelKh}`;
+            return `<span style="display:inline-block;margin:0 4px 4px 0;padding:2px 8px;border-radius:6px;font-size:10.5px;font-weight:700;background:${meta.hexBg};color:${meta.hexText};border:1px solid ${meta.hexBorder};">${meta.icon} ${label}</span>`;
+          })
+          .join('');
+
+        const { mainTitle, subDetail } = splitStructuredTopic(item.topic);
+
+        return `
         <tr style="border-bottom: 1px solid #e2e8f0; ${isWeekend ? 'background-color: #fffafa;' : ''}">
           <td style="padding: 10px 12px; text-align: center; vertical-align: middle;">
             <div style="display: inline-block; padding: 6px 14px; border-radius: 8px; ${dayHeaderStyle}">
@@ -487,15 +716,17 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
             ⏰ ${item.timeRange}
           </td>
           <td style="padding: 10px 12px; vertical-align: middle;">
-            <div style="font-size: 11px; font-weight: bold; text-transform: uppercase; color: #4338ca; letter-spacing: 0.5px;">${item.skill}</div>
-            <div style="font-size: 13px; font-weight: 500; color: #0f172a; margin-top: 2px;">${item.topic}</div>
+            <div style="margin-bottom: 3px;">${skillBadgesHtml}</div>
+            <div style="font-size: 13px; font-weight: 700; color: #0f172a;">${mainTitle || item.topic}</div>
+            ${subDetail ? `<div style="font-size: 11.5px; color: #475569; margin-top: 2px;">${subDetail}</div>` : ''}
           </td>
           <td style="padding: 10px 12px; text-align: center; vertical-align: middle;">
             ${statusBadge}
           </td>
         </tr>
       `;
-    }).join('');
+      })
+      .join('');
 
     return `<!DOCTYPE html>
 <html lang="km">
@@ -525,38 +756,6 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
       padding: 24px;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
     }
-    .no-print-toolbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      padding: 10px 16px;
-      border-radius: 12px;
-      margin-bottom: 20px;
-    }
-    .btn {
-      padding: 8px 16px;
-      border-radius: 8px;
-      font-weight: 600;
-      font-size: 13px;
-      border: none;
-      cursor: pointer;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .btn-primary {
-      background: #1e3a8a;
-      color: #ffffff;
-    }
-    .btn-secondary {
-      background: #e2e8f0;
-      color: #334155;
-    }
     .timetable-table {
       width: 100%;
       border-collapse: collapse;
@@ -585,35 +784,10 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
       width: 180px;
       margin: 24px auto 8px auto;
     }
-    @media print {
-      body {
-        padding: 0 !important;
-      }
-      .no-print-toolbar {
-        display: none !important;
-      }
-      .clean-card-container {
-        border: none !important;
-        box-shadow: none !important;
-        padding: 0 !important;
-        max-width: 100% !important;
-      }
-    }
   </style>
 </head>
 <body>
   <div class="clean-card-container">
-    <div class="no-print-toolbar">
-      <div style="font-size: 12px; color: #475569;">
-        💡 <strong>ការណែនាំ (Tip):</strong> ចុចកណ្ដុរស្ដាំ (Right-Click) លើតារាងដើម្បី Save / Copy Image ឬចុចប៊ូតុង "Print / Save as PDF"!
-      </div>
-      <div style="display: flex; gap: 8px;">
-        <button onclick="window.print()" class="btn btn-primary">🖨️ Print / Save as PDF</button>
-        <button onclick="window.close()" class="btn btn-secondary">✕ Close</button>
-      </div>
-    </div>
-
-    <!-- Header -->
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #1e3a8a; padding-bottom: 14px; margin-bottom: 16px;">
       <div>
         <h1 style="margin: 0; font-size: 20px; font-weight: 800; color: #1e3a8a;">
@@ -630,13 +804,12 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
       </div>
     </div>
 
-    <!-- Table -->
     <table class="timetable-table">
       <thead>
         <tr>
           <th style="text-align: center; width: 140px;">ថ្ងៃសិក្សា (Day)</th>
           <th style="width: 160px;">ម៉ោងសិក្សា (Time)</th>
-          <th>ជំនាញ & ខ្លឹមសារ (Skill & Topic)</th>
+          <th>ជំនាញ & ខ្លឹមសារ (Skills & Topic)</th>
           <th style="text-align: center; width: 130px;">ស្ថានភាព (Status)</th>
         </tr>
       </thead>
@@ -645,7 +818,6 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
       </tbody>
     </table>
 
-    <!-- Signatures -->
     <div class="signatures-grid">
       <div>
         <div style="font-weight: bold; font-size: 12px; color: #1e293b;">ហត្ថលេខាសិស្សសិក្សា (Student Signature)</div>
@@ -661,7 +833,6 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
       </div>
     </div>
 
-    <!-- Footer -->
     <div style="text-align: center; font-size: 10px; color: #94a3b8; margin-top: 24px; padding-top: 10px; border-top: 1px solid #f1f5f9;">
       π Angkor English Timetable • Generated on ${new Date().toLocaleDateString()} • Keep practicing daily!
     </div>
@@ -670,7 +841,7 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
 </html>`;
   };
 
-  // Trim any trailing solid-white margin beyond clean padding so exported mobile/desktop PNGs never have a tall blank tail
+  // Trim excess bottom white space on exported PNG
   const trimExcessBottomWhiteSpace = async (blob: Blob, bottomPaddingPx = 20): Promise<Blob> => {
     try {
       const objectUrl = URL.createObjectURL(blob);
@@ -741,7 +912,7 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
     }
   };
 
-  // Build an isolated desktop-landscape clone so exports (both mobile and desktop) always render a wide horizontal grid without excess height
+  // Build isolated desktop-landscape clone for PNG export
   const buildTightExportClone = (sourceEl: HTMLElement): { host: HTMLElement; target: HTMLElement } => {
     const sourceRect = sourceEl.getBoundingClientRect();
     const targetWidth = Math.max(1140, Math.round(sourceRect.width || 1140));
@@ -773,7 +944,6 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
     clone.style.color = '#0f172a';
     clone.style.boxShadow = 'none';
 
-    // Remove dark: utility classes on clone tree so paper export always stays high-contrast on white
     const stripDarkClasses = (node: Element) => {
       if (node.classList && node.classList.length > 0) {
         Array.from(node.classList).forEach((cls) => {
@@ -784,12 +954,10 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
     };
     stripDarkClasses(clone);
 
-    // Strip ignored toolbars, edit buttons, and empty signature prompts BEFORE measuring exact height
     clone
       .querySelectorAll('[data-html2canvas-ignore="true"], [data-print-hidden="true"]')
       .forEach((el) => el.remove());
 
-    // Always remove stacked mobile cards and keep the horizontal desktop table for landscape export
     const mobileCardsEl = clone.querySelector('#timetable-mobile-cards') as HTMLElement | null;
     const desktopTableEl = clone.querySelector('#timetable-table-wrapper') as HTMLElement | null;
     mobileCardsEl?.remove();
@@ -809,7 +977,6 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
       }
     }
 
-    // Override viewport-tied Tailwind responsive breakpoints on the clone so mobile exports stay horizontal like desktop
     const headerSubtitleEl = clone.querySelector('#timetable-header-subtitle') as HTMLElement | null;
     if (headerSubtitleEl) {
       headerSubtitleEl.classList.remove('truncate');
@@ -849,54 +1016,13 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
       sigGridEl.style.gap = '32px';
     }
 
-    // Swap interactive/static helper wrappers where present
+    // Swap interactive controls with crisp static multi-skill badges & bilingual topic text
     clone.querySelectorAll('.timetable-interactive-field').forEach((el) => el.remove());
     clone.querySelectorAll('.timetable-static-display').forEach((el) => {
       el.classList.remove('hidden');
       (el as HTMLElement).style.display = 'block';
     });
 
-    // Convert any remaining <select> and <input> elements (e.g. mobile cards) into crisp static text
-    const sourceSelects = Array.from(sourceEl.querySelectorAll('select'));
-    const cloneSelects = Array.from(clone.querySelectorAll('select'));
-    cloneSelects.forEach((sel) => {
-      const idx = cloneSelects.indexOf(sel);
-      const liveSel = sourceSelects[idx];
-      const selectedLabel =
-        (liveSel && liveSel.options[liveSel.selectedIndex]?.text) ||
-        sel.options[sel.selectedIndex]?.text ||
-        sel.value;
-      const staticPill = document.createElement('div');
-      staticPill.textContent = selectedLabel;
-      staticPill.className = sel.className
-        .replace(/\bappearance-none\b/g, '')
-        .replace(/\bcursor-pointer\b/g, '')
-        .replace(/\bpr-7\b/g, 'pr-2');
-      staticPill.style.display = 'inline-block';
-      staticPill.style.width = sel.className.includes('w-full') ? '100%' : 'auto';
-      sel.parentElement?.querySelectorAll('svg').forEach((svg) => {
-        if (svg.classList.contains('pointer-events-none')) svg.remove();
-      });
-      sel.replaceWith(staticPill);
-    });
-
-    const sourceInputs = Array.from(sourceEl.querySelectorAll('input[type="text"]')) as HTMLInputElement[];
-    const cloneInputs = Array.from(clone.querySelectorAll('input[type="text"]')) as HTMLInputElement[];
-    cloneInputs.forEach((inp, idx) => {
-      const liveVal = sourceInputs[idx]?.value ?? inp.value;
-      const valText = (liveVal || '').trim();
-      if (!valText) {
-        inp.parentElement?.remove();
-      } else {
-        const staticTopic = document.createElement('div');
-        staticTopic.textContent = valText;
-        staticTopic.className =
-          'w-full bg-slate-50 border border-slate-200 rounded-lg py-1 px-2.5 text-xs font-semibold text-slate-800 font-khmer break-words';
-        inp.replaceWith(staticTopic);
-      }
-    });
-
-    // Compact signature vertical gap when no handwritten signature image is present
     clone.querySelectorAll('#signature-slot-student, #signature-slot-teacher').forEach((slot) => {
       const hasImg = Boolean(slot.querySelector('img'));
       if (!hasImg) {
@@ -912,7 +1038,7 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
     return { host, target: clone };
   };
 
-  // ACTION 1 ("🖼️ រក្សាទុកជារូបភាព"): Directly triggers browser file download (Ankor_Timetable.png) via Blob anchor tag without opening any new tab
+  // ACTION 1: Save Image (PNG Download)
   const handleSaveImage = async () => {
     setIsSavingImage(true);
     let exportHost: HTMLElement | null = null;
@@ -920,14 +1046,11 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
       persistPlanData();
 
       setSaveToast(
-        isEn 
-          ? '⏳ Generating PNG image download...' 
-          : '⏳ កំពុងបង្កើតរូបភាពទាញយក PNG...'
+        isEn ? '⏳ Generating PNG image download...' : '⏳ កំពុងបង្កើតរូបភាពទាញយក PNG...'
       );
 
       let pngBlob: Blob | null = null;
 
-      // Primary: Capture isolated tight content wrapper using html-to-image
       if (timetableRef.current) {
         try {
           const built = buildTightExportClone(timetableRef.current);
@@ -966,10 +1089,9 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
         }
       }
 
-      // Secondary Fallback: Generate SVG/Canvas rasterized PNG blob directly in landscape desktop proportions
       if (!pngBlob) {
         const fallbackWidth = 1140;
-        const fallbackHeight = 760;
+        const fallbackHeight = 820;
         const svgContent = `
           <svg xmlns="http://www.w3.org/2000/svg" width="${fallbackWidth}" height="${fallbackHeight}">
             <foreignObject width="${fallbackWidth}" height="${fallbackHeight}">
@@ -988,7 +1110,7 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
         `;
         const svgBlob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
         const svgUrl = URL.createObjectURL(svgBlob);
-        
+
         const img = new Image();
         await new Promise<void>((resolve, reject) => {
           img.onload = () => resolve();
@@ -1011,7 +1133,6 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
 
       if (pngBlob) {
         pngBlob = await trimExcessBottomWhiteSpace(pngBlob, 20);
-        // Direct browser file download via anchor <a> tag without window.open()
         const downloadUrl = URL.createObjectURL(pngBlob);
         const downloadAnchor = document.createElement('a');
         downloadAnchor.style.display = 'none';
@@ -1020,7 +1141,6 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
         document.body.appendChild(downloadAnchor);
         downloadAnchor.click();
 
-        // Cleanup
         setTimeout(() => {
           if (downloadAnchor.parentNode) {
             downloadAnchor.parentNode.removeChild(downloadAnchor);
@@ -1029,8 +1149,8 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
         }, 1500);
 
         setSaveToast(
-          isEn 
-            ? '✓ Downloaded Ankor_Timetable.png successfully!' 
+          isEn
+            ? '✓ Downloaded Ankor_Timetable.png successfully!'
             : '✓ បានទាញយករូបភាព Ankor_Timetable.png ដោយជោគជ័យ!'
         );
       } else {
@@ -1039,8 +1159,8 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
     } catch (e) {
       console.error('Failed to save PNG image directly:', e);
       setSaveToast(
-        isEn 
-          ? '⚠ Direct image download failed, opening print dialog...' 
+        isEn
+          ? '⚠ Direct image download failed, opening print dialog...'
           : '⚠ ការទាញយករូបភាពមានបញ្ហា កំពុងបើកផ្ទាំងបោះពុម្ព...'
       );
       setTimeout(() => {
@@ -1052,7 +1172,7 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
     }
   };
 
-  // ACTION 2 ("🖨️ បោះពុម្ព / PDF"): Directly execute window.print() without toast delay or blocking
+  // ACTION 2: Print / PDF
   const handlePrintOrPdf = () => {
     try {
       persistPlanData();
@@ -1066,34 +1186,190 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
   // Reset to default
   const handleResetPlan = () => {
     setScheduleItems(DEFAULT_WEEKLY_PLAN);
-    localStorage.removeItem(storageKey);
-    localStorage.removeItem('ankor_weekly_plan');
-    setSaveToast(isEn ? 'Schedule reset to standard curriculum.' : 'បានកំណត់កាលវិភាគឡើងវិញតាមស្តង់ដារ។');
+    try {
+      localStorage.removeItem(storageKey);
+      if (selectedWeek === 'current_week') {
+        localStorage.removeItem('ankor_weekly_plan');
+      }
+    } catch {
+      // ignore
+    }
+    setSaveToast(
+      isEn
+        ? 'Schedule reset to simplified standard curriculum.'
+        : 'បានកំណត់កាលវិភាគឡើងវិញតាមស្តង់ដារងាយយល់។'
+    );
     setTimeout(() => setSaveToast(null), 2500);
   };
 
-  // Update item field
-  const handleUpdateItem = <K extends keyof StudyPlanDayItem>(
-    index: number,
-    field: K,
-    value: StudyPlanDayItem[K]
-  ) => {
-    setScheduleItems(prev => {
-      const copy = [...prev];
-      copy[index] = { ...copy[index], [field]: value };
-      return copy;
-    });
-  };
-
-  // Print Report Handler
-  const handlePrintReport = () => {
-    window.print();
-  };
-
   // Analytics summary for the weekly schedule
-  const completedCount = scheduleItems.filter(i => i.status === 'completed').length;
-  const inProgressCount = scheduleItems.filter(i => i.status === 'in_progress').length;
+  const completedCount = scheduleItems.filter((i) => i.status === 'completed').length;
+  const inProgressCount = scheduleItems.filter((i) => i.status === 'in_progress').length;
   const completionRate = Math.round((completedCount / 7) * 100);
+
+  // Reusable renderer for multi-select skill pills
+  const renderMultiSkillPills = (item: StudyPlanDayItem, idx: number) => {
+    const selectedSkills = getItemSkills(item);
+    return (
+      <div className="space-y-1">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex flex-wrap gap-1.5">
+            {ALL_ENGLISH_SKILLS.map((sk) => {
+              const meta = SKILL_METADATA[sk];
+              const isSelected = selectedSkills.includes(sk);
+              return (
+                <button
+                  key={sk}
+                  type="button"
+                  id={`btn-skill-${item.dayId}-${sk}`}
+                  aria-pressed={isSelected}
+                  onClick={() => handleToggleSkill(idx, sk)}
+                  className={`px-2 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer flex items-center gap-1 select-none ${
+                    isSelected
+                      ? `${meta.bgColor} ${meta.color} border ${meta.borderColor} shadow-2xs ring-1 ring-inset ring-black/5`
+                      : 'bg-slate-100/90 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-transparent hover:bg-slate-200/70 dark:hover:bg-slate-700 hover:text-slate-800 dark:hover:text-slate-200'
+                  }`}
+                  title={
+                    isEn
+                      ? `Toggle ${meta.labelEn} (${meta.shortHintEn})`
+                      : `ចុចជ្រើសរើស ឬដកចេញ៖ ${meta.labelKh} (${meta.labelEn}) — ${meta.shortHintKh}`
+                  }
+                >
+                  <span>{meta.icon}</span>
+                  <span>
+                    {isEn ? meta.labelEn : `${meta.labelEn} • ${meta.labelKh}`}
+                  </span>
+                  {isSelected && <Check className="w-3 h-3 stroke-[3] shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // Reusable renderer for simplified topic editor + structured bilingual breakdown + quick presets + Speaking AI CTA
+  const renderTopicAndActions = (item: StudyPlanDayItem, idx: number, isMobileCard = false) => {
+    const selectedSkills = getItemSkills(item);
+    const hasSpeaking = selectedSkills.includes('speaking');
+    const { mainTitle, subDetail } = splitStructuredTopic(item.topic);
+    const isPresetOpen = openPresetDayId === `${isMobileCard ? 'm' : 'd'}-${item.dayId}`;
+
+    // Gather concise bilingual preset suggestions matching the day's selected skills
+    const suggestedTopics = Array.from(
+      new Set(selectedSkills.flatMap((sk) => SKILL_METADATA[sk]?.defaultTopics || []))
+    );
+
+    return (
+      <div className="space-y-2">
+        {/* Structured Bilingual Preview Box (Clear Visual Hierarchy: English + Khmer Term on top, Short Khmer Explanation below) */}
+        {mainTitle && (
+          <div className="px-2.5 py-1.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-extrabold text-slate-900 dark:text-white leading-snug break-words">
+                {mainTitle}
+              </div>
+              {subDetail ? (
+                <div className="text-[11px] font-medium text-indigo-700 dark:text-indigo-300 font-khmer mt-0.5 leading-relaxed">
+                  💡 {subDetail}
+                </div>
+              ) : (
+                <div className="text-[10.5px] text-slate-500 dark:text-slate-400 font-khmer mt-0.5">
+                  {selectedSkills
+                    .map((sk) =>
+                      isEn ? SKILL_METADATA[sk].shortHintEn : SKILL_METADATA[sk].shortHintKh
+                    )
+                    .join(' • ')}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              data-html2canvas-ignore="true"
+              onClick={() =>
+                setOpenPresetDayId(
+                  isPresetOpen ? null : `${isMobileCard ? 'm' : 'd'}-${item.dayId}`
+                )
+              }
+              className="print:hidden shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-600 text-indigo-700 dark:text-indigo-200 border border-slate-200 dark:border-slate-600 text-[10px] font-bold transition cursor-pointer"
+              title={isEn ? 'Choose an easy preset topic' : 'ជ្រើសរើសប្រធានបទមេរៀនងាយៗ'}
+            >
+              <Sparkles className="w-3 h-3 text-amber-500" />
+              <span>{isEn ? 'Topics' : 'ប្រធានបទគំរូ'}</span>
+            </button>
+          </div>
+        )}
+
+        {/* Quick-Pick Easy Bilingual Topic Suggestions Popover */}
+        {isPresetOpen && suggestedTopics.length > 0 && (
+          <div
+            data-html2canvas-ignore="true"
+            className="print:hidden p-2 rounded-xl bg-indigo-50/70 dark:bg-slate-800 border border-indigo-200 dark:border-slate-700 space-y-1 animate-in fade-in duration-150"
+          >
+            <div className="flex items-center justify-between text-[10px] font-bold text-indigo-800 dark:text-indigo-200 px-1">
+              <span>
+                {isEn
+                  ? 'Pick a simplified lesson topic:'
+                  : 'ជ្រើសរើសប្រធានបទមេរៀនខ្លីងាយយល់៖'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setOpenPresetDayId(null)}
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-1 max-h-36 overflow-y-auto">
+              {suggestedTopics.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => {
+                    handleUpdateItem(idx, 'topic', preset);
+                    setOpenPresetDayId(null);
+                  }}
+                  className="text-left px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 hover:bg-indigo-100/70 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 text-[11px] font-semibold text-slate-800 dark:text-slate-100 transition cursor-pointer"
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Custom Editable Topic Input */}
+        <div className="relative">
+          <input
+            type="text"
+            value={item.topic}
+            onChange={(e) => handleUpdateItem(idx, 'topic', e.target.value)}
+            placeholder={
+              isEn
+                ? 'Lesson topic (e.g. Present Simple — Daily habits)...'
+                : 'សរសេរប្រធានបទមេរៀន (ឧ. Present Simple — ទម្លាប់ប្រចាំថ្ងៃ)...'
+            }
+            className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg py-1.5 px-2.5 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-900 font-khmer"
+          />
+        </div>
+
+        {/* Direct Gemini Voice / Live Conversation CTA whenever Speaking is selected */}
+        {hasSpeaking && (
+          <div data-html2canvas-ignore="true" className="print:hidden pt-0.5">
+            <GeminiSpeakingButton
+              id={`btn-gemini-speaking-${isMobileCard ? 'mobile' : 'desktop'}-${item.dayId}`}
+              onClick={() => handleOpenSpeakingForDay(item)}
+              isEn={isEn}
+              compact={isMobileCard}
+              className={isMobileCard ? 'w-full' : ''}
+            />
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div id="weekly-study-plan-section" className="space-y-3">
@@ -1106,51 +1382,62 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
       )}
 
       {/* Main Container Card (Interactive Screen View, Print Target & PNG Image Capture) */}
-      <div 
-        id="timetable-grid" 
+      <div
+        id="timetable-grid"
         ref={timetableRef}
         className="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-xs p-3 sm:p-4 md:p-6 space-y-4 font-khmer text-slate-800 dark:text-slate-100"
       >
-        
-        {/* ========================================================
-            1) TITLE TYPOGRAPHY & HIGHLIGHT ACCENT CARD
-               Title: "ផែនការសិក្សាភាសាអង់គ្លេសប្រចាំសប្ដាហ៍ (WEEKLY ENGLISH TIMETABLE GRID)"
-               Styled in Bold Dark Navy Blue (text-blue-950 font-bold text-xl font-khmer tracking-wide)
-           ======================================================== */}
+        {/* 1) TITLE TYPOGRAPHY & HIGHLIGHT ACCENT CARD */}
         <div className="bg-gradient-to-r from-blue-50/80 via-slate-50 to-indigo-50/50 dark:from-slate-850 dark:via-slate-900 dark:to-slate-850 border border-blue-100/90 dark:border-slate-700 rounded-2xl p-3 sm:p-3.5 shadow-2xs">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-950 text-white flex items-center justify-center font-bold shadow-2xs shrink-0">
-              <Calendar className="w-4 h-4 sm:w-5 sm:h-5 text-blue-200" />
+          <div className="flex items-center justify-between gap-2.5 flex-wrap">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-950 text-white flex items-center justify-center font-bold shadow-2xs shrink-0">
+                <Calendar className="w-4 h-4 sm:w-5 sm:h-5 text-blue-200" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-blue-950 dark:text-white font-bold text-base sm:text-xl font-khmer tracking-wide leading-snug break-words">
+                  {isEn
+                    ? 'Weekly English Study Plan (WEEKLY ENGLISH TIMETABLE GRID)'
+                    : 'ផែនការសិក្សាភាសាអង់គ្លេសប្រចាំសប្ដាហ៍ (WEEKLY ENGLISH TIMETABLE GRID)'}
+                </h2>
+                <p
+                  id="timetable-header-subtitle"
+                  className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-200 font-khmer truncate sm:whitespace-normal"
+                >
+                  {isEn
+                    ? 'Easy 7-day study guide • Select multiple skills per day & practice live Speaking with Gemini AI.'
+                    : 'តារាងរៀន ៧ ថ្ងៃងាយយល់ • អាចជ្រើសរើសបានច្រើនជំនាញក្នុង ១ ថ្ងៃ និងហាត់និយាយផ្ទាល់ជាមួយ Gemini AI។'}
+                </p>
+              </div>
             </div>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-blue-950 dark:text-white font-bold text-base sm:text-xl font-khmer tracking-wide leading-snug break-words">
-                {isEn 
-                  ? 'Weekly English Study Plan (WEEKLY ENGLISH TIMETABLE GRID)' 
-                  : 'ផែនការសិក្សាភាសាអង់គ្លេសប្រចាំសប្ដាហ៍ (WEEKLY ENGLISH TIMETABLE GRID)'}
-              </h2>
-              <p id="timetable-header-subtitle" className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-200 font-khmer truncate sm:whitespace-normal">
-                {isEn 
-                  ? 'Structured 7-day study plan with time slots, skill distribution, and progress tracking.' 
-                  : 'តារាងបែងចែកម៉ោងសិក្សា ជំនាញ និងខ្លឹមសាររៀន ៧ ថ្ងៃក្នុងមួយសប្តាហ៍ ដើម្បីធានាប្រសិទ្ធភាពនៃការរៀន។'}
-              </p>
-            </div>
+
+            <span
+              data-html2canvas-ignore="true"
+              className="print:hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-slate-800 border border-indigo-200 dark:border-slate-700 text-[11px] font-bold text-indigo-800 dark:text-indigo-200 shrink-0"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+              <span>
+                {isEn
+                  ? 'Multi-Skill Select + Auto-Saved'
+                  : 'ជ្រើសរើសបានច្រើនជំនាញ • រក្សាទុកស្វ័យប្រវត្តិ'}
+              </span>
+            </span>
           </div>
         </div>
 
-        {/* ========================================================
-            2) BUTTON REPOSITIONING & FUNCTIONALITY FIX
-               - LEFT: "ប្រវត្តិផែនការប្រចាំសប្តាហ៍" dropdown
-               - FAR-RIGHT: [📥 រក្សាទុក] & [🖨️ បោះពុម្ព] (ml-auto flex items-center gap-2)
-               - COMPACT BUTTONS: (px-3 py-1.5 text-xs font-semibold rounded-md shadow-sm)
-               - MOBILE RESPONSIVE: stacks vertically or scales dynamically on mobile
-               - data-html2canvas-ignore="true" & print:hidden to prevent buttons in exported PNG and printout
-           ======================================================== */}
-        <div data-html2canvas-ignore="true" className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 w-full print:hidden">
+        {/* 2) TOOLBAR: WEEKLY HISTORY & EXPORT BUTTONS */}
+        <div
+          data-html2canvas-ignore="true"
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 w-full print:hidden"
+        >
           {/* LEFT: Weekly History Log Dropdown */}
           <div className="flex items-center gap-2 bg-slate-50 hover:bg-slate-100/90 border border-slate-200/90 rounded-xl px-2.5 sm:px-3 py-1.5 shadow-2xs transition w-full sm:w-auto">
             <History className="w-4 h-4 text-blue-950 shrink-0" />
             <div className="flex items-center gap-1.5 flex-1 sm:flex-initial min-w-0">
-              <label htmlFor="weekly-history-selector" className="text-xs font-bold text-slate-600 font-khmer whitespace-nowrap shrink-0">
+              <label
+                htmlFor="weekly-history-selector"
+                className="text-xs font-bold text-slate-600 font-khmer whitespace-nowrap shrink-0"
+              >
                 {isEn ? 'Weekly History:' : 'ប្រវត្តិផែនការប្រចាំសប្តាហ៍:'}
               </label>
               <select
@@ -1168,22 +1455,32 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
             </div>
           </div>
 
-          {/* FAR-RIGHT: [🖼️ រក្សាទុកជារូបភាព] & [🖨️ បោះពុម្ព / PDF] compact buttons */}
+          {/* FAR-RIGHT: Save Image, Print/PDF & Reset */}
           <div className="ml-auto flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
-            {/* Button 1: [🖼️ រក្សាទុកជារូបភាព] -> Direct PNG Blob Download (Ankor_Timetable.png) without window.open */}
             <button
               id="btn-save-image-study-plan"
               type="button"
               disabled={isSavingImage || isPrinting}
               onClick={handleSaveImage}
               className="px-3 py-1.5 text-xs font-semibold rounded-md shadow-sm active:scale-95 disabled:opacity-50 text-white font-khmer flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap bg-teal-600 hover:bg-teal-700"
-              title={isEn ? 'Save as Image (Download Ankor_Timetable.png)' : 'រក្សាទុកជារូបភាព (ទាញយក Ankor_Timetable.png)'}
+              title={
+                isEn
+                  ? 'Save as Image (Download Ankor_Timetable.png)'
+                  : 'រក្សាទុកជារូបភាព (ទាញយក Ankor_Timetable.png)'
+              }
             >
               <ImageIcon className="w-3.5 h-3.5 shrink-0" />
-              <span>{isSavingImage ? (isEn ? 'Saving PNG...' : 'កំពុងរក្សាទុក PNG...') : (isEn ? '🖼️ Save Image' : '🖼️ រក្សាទុកជារូបភាព')}</span>
+              <span>
+                {isSavingImage
+                  ? isEn
+                    ? 'Saving PNG...'
+                    : 'កំពុងរក្សាទុក PNG...'
+                  : isEn
+                  ? '🖼️ Save Image'
+                  : '🖼️ រក្សាទុកជារូបភាព'}
+              </span>
             </button>
 
-            {/* Button 2: [🖨️ បោះពុម្ព / PDF] -> Directly executes native print/PDF dialog (window.print()) */}
             <button
               id="btn-print-pdf-study-plan"
               type="button"
@@ -1195,7 +1492,6 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
               <span>{isEn ? '🖨️ Print / PDF' : '🖨️ បោះពុម្ព / PDF'}</span>
             </button>
 
-            {/* Reset Button */}
             <button
               id="btn-reset-study-plan"
               type="button"
@@ -1208,13 +1504,11 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
           </div>
         </div>
 
-        {/* ========================================================
-            3) STUDENT CREDENTIALS BAR (Image 44 Responsive Fix)
-               - Prevents card clipping, text truncation, and badge overlap
-               - Stacks cleanly on mobile screens (<640px)
-           ======================================================== */}
-        <div id="timetable-credentials-bar" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5 bg-slate-50/80 rounded-xl p-2.5 border border-slate-200/80">
-          
+        {/* 3) STUDENT CREDENTIALS BAR */}
+        <div
+          id="timetable-credentials-bar"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5 bg-slate-50/80 rounded-xl p-2.5 border border-slate-200/80"
+        >
           {/* 1. Student Name */}
           <div className="p-2 sm:p-2.5 rounded-xl bg-white border border-slate-200 flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
@@ -1229,7 +1523,11 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
                   <input
                     type="text"
                     value={studentName}
-                    onChange={(e) => setStudentName(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setStudentName(val);
+                      persistPlanSnapshot(scheduleItems, { name: val });
+                    }}
                     className="w-full text-xs font-bold text-slate-800 border border-indigo-300 rounded px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-khmer"
                     autoFocus
                     onBlur={() => setIsEditingName(false)}
@@ -1276,7 +1574,11 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
               <div className="timetable-interactive-field">
                 <select
                   value={studentLevel}
-                  onChange={(e) => setStudentLevel(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setStudentLevel(val);
+                    persistPlanSnapshot(scheduleItems, { level: val });
+                  }}
                   className="w-full bg-transparent text-xs font-bold text-purple-700 focus:outline-none cursor-pointer mt-0.5 truncate"
                 >
                   <option value="BEGINNER (A1-A2)">BEGINNER (A1-A2)</option>
@@ -1302,7 +1604,11 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
               <div className="timetable-interactive-field">
                 <select
                   value={weeklyTargetHours}
-                  onChange={(e) => setWeeklyTargetHours(Number(e.target.value))}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setWeeklyTargetHours(val);
+                    persistPlanSnapshot(scheduleItems, { hours: val });
+                  }}
                   className="w-full bg-transparent text-xs font-bold text-amber-800 focus:outline-none cursor-pointer mt-0.5 truncate"
                 >
                   <option value={5}>5 ម៉ោង / សប្តាហ៍ (5h/week)</option>
@@ -1327,48 +1633,62 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
                 {isEn ? 'Active Timetable' : 'កាលវិភាគសកម្ម'}
               </span>
               <p className="text-xs font-bold text-emerald-800 mt-0.5 font-khmer truncate">
-                {WEEK_HISTORY_OPTIONS.find(o => o.id === selectedWeek)?.labelKh.split(' ')[0] || 'សប្តាហ៍បច្ចុប្បន្ន'}
+                {WEEK_HISTORY_OPTIONS.find((o) => o.id === selectedWeek)?.labelKh.split(' ')[0] ||
+                  'សប្តាហ៍បច្ចុប្បន្ន'}
                 <span className="text-[10px] font-normal text-slate-500 ml-1">
-                  ({savedWeeks.includes(selectedWeek) ? (isEn ? 'Saved' : 'បានរក្សាទុក') : (isEn ? 'Draft' : 'ព្រាង')})
+                  ({savedWeeks.includes(selectedWeek)
+                    ? isEn
+                      ? 'Saved'
+                      : 'បានរក្សាទុក'
+                    : isEn
+                    ? 'Active'
+                    : 'សកម្ម'})
                 </span>
               </p>
             </div>
           </div>
-
         </div>
 
         {/* ========================================================
             4) 7-DAY TIMETABLE: DUAL-RENDER FOR RESPONSIVE PERFECTION
-               - Mobile (<md): Stacked Day Cards to completely eliminate table overflow and clipping (Image 44 Fix)
-               - Desktop/Tablet (md+): Smooth Horizontal Scrolling Table with Compact Padding
            ======================================================== */}
 
         {/* MOBILE VIEW: Stacked Day Cards (<md) */}
-        <div id="timetable-mobile-cards" className="block md:hidden space-y-2.5 print:hidden">
+        <div id="timetable-mobile-cards" className="block md:hidden space-y-3 print:hidden">
           {scheduleItems.map((item, idx) => {
-            const skillMeta = SKILL_METADATA[item.skill] || SKILL_METADATA.grammar;
             const isWeekend = item.dayNumber === 6 || item.dayNumber === 7;
+            const selectedSkills = getItemSkills(item);
 
             return (
               <div
                 key={item.dayId}
-                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xs overflow-hidden transition-colors"
+                className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-xs overflow-hidden transition-colors"
               >
-                {/* Day Header (Mon - Sun / ច័ន្ទ - អាទិត្យ): Weekend Highlight (Saturday & Sunday in DARK RED) */}
-                <div className={`${
-                  isWeekend 
-                    ? 'bg-red-50/80 border-b-2 border-red-600' 
-                    : 'bg-blue-50 border-b-2 border-blue-600'
-                } rounded-t-xl py-2 px-3 flex items-center justify-between gap-2`}>
+                {/* Day Header */}
+                <div
+                  className={`${
+                    isWeekend
+                      ? 'bg-red-50/80 border-b-2 border-red-600'
+                      : 'bg-blue-50 border-b-2 border-blue-600'
+                  } rounded-t-2xl py-2 px-3 flex items-center justify-between gap-2`}
+                >
                   <div className="flex items-center gap-2">
-                    <span className={`${
-                      isWeekend ? 'text-red-600 font-bold border-b-2 border-red-600' : 'text-[#1E3A8A] text-blue-900 font-bold'
-                    } text-lg sm:text-xl font-khmer`}>
+                    <span
+                      className={`${
+                        isWeekend
+                          ? 'text-red-600 font-bold border-b-2 border-red-600'
+                          : 'text-[#1E3A8A] text-blue-900 font-bold'
+                      } text-lg sm:text-xl font-khmer`}
+                    >
                       {item.dayNameKh.split(' ')[0]}
                     </span>
-                    <span className={`${
-                      isWeekend ? 'text-red-600 font-bold border-b-2 border-red-600' : 'text-[#1E3A8A] text-blue-900 font-bold'
-                    } text-sm sm:text-base font-sans opacity-90`}>
+                    <span
+                      className={`${
+                        isWeekend
+                          ? 'text-red-600 font-bold border-b-2 border-red-600'
+                          : 'text-[#1E3A8A] text-blue-900 font-bold'
+                      } text-sm sm:text-base font-sans opacity-90`}
+                    >
                       ({item.dayNameEn})
                     </span>
                   </div>
@@ -1391,10 +1711,10 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
                   </select>
                 </div>
 
-                <div className="p-2.5 sm:p-3 space-y-2">
+                <div className="p-3 space-y-2.5">
                   {/* Time Range */}
                   <div className="relative">
-                    <div className="flex items-center gap-1 text-[11px] text-slate-500 mb-0.5">
+                    <div className="flex items-center gap-1 text-[11px] text-slate-500 mb-1">
                       <Clock className="w-3 h-3 text-slate-400" />
                       <span className="font-khmer">{isEn ? 'Time Slot:' : 'ម៉ោងសិក្សា:'}</span>
                     </div>
@@ -1402,7 +1722,7 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
                       <select
                         value={item.timeRange}
                         onChange={(e) => handleUpdateItem(idx, 'timeRange', e.target.value)}
-                        className="w-full bg-slate-50 hover:bg-white border border-slate-200 rounded-lg py-1.5 px-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-900 transition cursor-pointer font-sans appearance-none pr-7"
+                        className="w-full bg-slate-50 hover:bg-white border border-slate-200 rounded-lg py-1.5 px-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-900 transition cursor-pointer font-sans appearance-none pr-7"
                       >
                         {TIME_SLOT_OPTIONS.map((slot) => (
                           <option key={slot.value} value={slot.value}>
@@ -1414,76 +1734,71 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
                     </div>
                   </div>
 
-                  {/* Skills Selector */}
+                  {/* Multi-Select Skills */}
                   <div className="space-y-1">
-                    <div className="flex items-center gap-1 text-[11px] text-slate-500">
-                      <BookOpen className="w-3 h-3 text-slate-400" />
-                      <span className="font-khmer">{isEn ? 'Skill Focus:' : 'ជំនាញរៀន:'}</span>
+                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <span className="flex items-center gap-1 font-khmer">
+                        <BookOpen className="w-3 h-3 text-slate-400" />
+                        <span>
+                          {isEn
+                            ? 'Skills (Select 1 or more):'
+                            : 'ជំនាញរៀន (ចុចជ្រើសរើសបានច្រើន):'}
+                        </span>
+                      </span>
+                      <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-300">
+                        {selectedSkills.length} {isEn ? 'selected' : 'ជំនាញ'}
+                      </span>
                     </div>
-                    <div className="flex flex-wrap gap-1">
-                      {(['grammar', 'vocabulary', 'reading', 'listening', 'speaking'] as EnglishSkill[]).map((sk) => {
-                        const meta = SKILL_METADATA[sk];
-                        const isSelected = item.skill === sk;
-                        return (
-                          <button
-                            key={sk}
-                            type="button"
-                            onClick={() => handleUpdateItem(idx, 'skill', sk)}
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-khmer transition cursor-pointer flex items-center gap-1 ${
-                              isSelected
-                                ? `${meta.bgColor} ${meta.color} border ${meta.borderColor} shadow-2xs`
-                                : 'bg-slate-100 text-slate-500 hover:text-slate-800'
-                            }`}
-                          >
-                            <span>{meta.icon}</span>
-                            <span>{isEn ? meta.labelEn : meta.labelKh}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                    {renderMultiSkillPills(item, idx)}
                   </div>
 
-                  {/* Topic Input */}
-                  <div>
-                    <input
-                      type="text"
-                      value={item.topic}
-                      onChange={(e) => handleUpdateItem(idx, 'topic', e.target.value)}
-                      placeholder={isEn ? 'Specific lesson or topic...' : 'ខ្លឹមសារមេរៀនជាក់លាក់...'}
-                      className="w-full bg-white border border-slate-200 rounded-lg py-1 px-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-900 font-khmer"
-                    />
-                  </div>
+                  {/* Simplified Bilingual Topic + Gemini Speaking CTA */}
+                  {renderTopicAndActions(item, idx, true)}
                 </div>
               </div>
             );
           })}
         </div>
 
-        {/* DESKTOP & TABLET VIEW: Compact Table with Smooth Horizontal Scrolling (md+) & Print View */}
-        <div id="timetable-table-wrapper" className="hidden md:block print:block border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden shadow-2xs">
+        {/* DESKTOP & TABLET VIEW: Clean Table (md+) & Print View */}
+        <div
+          id="timetable-table-wrapper"
+          className="hidden md:block print:block border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden shadow-2xs"
+        >
           <div className="w-full overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[700px]">
-              {/* Table Header */}
+            <table className="w-full text-left border-collapse min-w-[740px]">
               <thead>
                 <tr className="bg-slate-100/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold border-b border-slate-200 dark:border-slate-700 font-khmer">
-                  <th className="py-2.5 px-3 w-[16%] text-center">
+                  <th className="py-2.5 px-3 w-[15%] text-center">
                     <span className="text-slate-800 dark:text-white font-bold">
                       {isEn ? 'Day (ថ្ងៃ)' : 'ថ្ងៃសិក្សា (Day)'}
                     </span>
                   </th>
-                  <th className="py-2.5 px-3 w-[23%]">
+                  <th className="py-2.5 px-3 w-[20%]">
                     <div className="flex items-center gap-1.5 text-slate-800 dark:text-white font-bold">
                       <Clock className="w-3.5 h-3.5 text-slate-500 dark:text-slate-300" />
                       <span>{isEn ? 'Time Range (ម៉ោង)' : 'ម៉ោងសិក្សា'}</span>
                     </div>
                   </th>
-                  <th className="py-2.5 px-3 w-[43%]">
-                    <div className="flex items-center gap-1.5 text-slate-800 dark:text-white font-bold">
-                      <BookOpen className="w-3.5 h-3.5 text-slate-500 dark:text-slate-300" />
-                      <span>{isEn ? 'English Skill & Content' : 'ជំនាញ & ខ្លឹមសាររៀន'}</span>
+                  <th className="py-2.5 px-3 w-[49%]">
+                    <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                      <div className="flex items-center gap-1.5 text-slate-800 dark:text-white font-bold">
+                        <BookOpen className="w-3.5 h-3.5 text-slate-500 dark:text-slate-300" />
+                        <span>
+                          {isEn
+                            ? 'English Skill & Content'
+                            : 'ជំនាញ & ខ្លឹមសារមេរៀន (English Skill & Content)'}
+                        </span>
+                      </div>
+                      <span
+                        data-html2canvas-ignore="true"
+                        className="print:hidden text-[10px] font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-slate-700 px-2 py-0.5 rounded-full border border-indigo-200 dark:border-slate-600"
+                      >
+                        {isEn ? 'Click multiple skills' : 'ចុចជ្រើសរើសបានច្រើនជំនាញ'}
+                      </span>
                     </div>
                   </th>
-                  <th className="py-2.5 px-3 w-[18%] text-center">
+                  <th className="py-2.5 px-3 w-[16%] text-center">
                     <div className="flex items-center justify-center gap-1.5 text-slate-800 dark:text-white font-bold">
                       <CheckCircle2 className="w-3.5 h-3.5 text-slate-500 dark:text-slate-300" />
                       <span>{isEn ? 'Status' : 'ស្ថានភាព'}</span>
@@ -1492,45 +1807,55 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
                 </tr>
               </thead>
 
-              {/* Table Body: 7 Days (Mon - Sun) */}
-              <tbody className="divide-y divide-slate-100 text-xs">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                 {scheduleItems.map((item, idx) => {
-                  const skillMeta = SKILL_METADATA[item.skill] || SKILL_METADATA.grammar;
+                  const selectedSkills = getItemSkills(item);
                   const isWeekend = item.dayNumber === 6 || item.dayNumber === 7;
+                  const { mainTitle, subDetail } = splitStructuredTopic(item.topic);
 
                   return (
-                    <tr 
+                    <tr
                       key={item.dayId}
-                      className={`hover:bg-slate-50/80 transition-colors ${
-                        item.status === 'completed' 
-                          ? 'bg-emerald-50/20' 
-                          : isWeekend 
-                          ? 'bg-amber-50/10' 
+                      className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors ${
+                        item.status === 'completed'
+                          ? 'bg-emerald-50/20'
+                          : isWeekend
+                          ? 'bg-amber-50/10'
                           : ''
                       }`}
                     >
-                      {/* 1. ថ្ងៃសិក្សា (Day Header Cell: DARK RED for Saturday & Sunday, Deep Navy for Mon - Fri) */}
-                      <td className="py-2 px-2 text-center font-khmer align-middle">
-                        <div className={`${
-                          isWeekend 
-                            ? 'bg-red-50/80 border-b-2 border-red-600' 
-                            : 'bg-blue-50 border-b-2 border-blue-600'
-                        } rounded-t-xl py-2 px-3 inline-flex flex-col items-center justify-center min-w-[105px] shadow-2xs`}>
-                          <span className={`${
-                            isWeekend ? 'text-red-600 font-bold border-b-2 border-red-600' : 'text-[#1E3A8A] text-blue-900 font-bold'
-                          } text-lg sm:text-xl leading-tight font-khmer`}>
+                      {/* 1. Day Header Cell */}
+                      <td className="py-2.5 px-2 text-center font-khmer align-middle">
+                        <div
+                          className={`${
+                            isWeekend
+                              ? 'bg-red-50/80 border-b-2 border-red-600'
+                              : 'bg-blue-50 border-b-2 border-blue-600'
+                          } rounded-t-xl py-2 px-3 inline-flex flex-col items-center justify-center min-w-[105px] shadow-2xs`}
+                        >
+                          <span
+                            className={`${
+                              isWeekend
+                                ? 'text-red-600 font-bold border-b-2 border-red-600'
+                                : 'text-[#1E3A8A] text-blue-900 font-bold'
+                            } text-lg sm:text-xl leading-tight font-khmer`}
+                          >
                             {item.dayNameKh.split(' ')[0]}
                           </span>
-                          <span className={`${
-                            isWeekend ? 'text-red-600 font-bold border-b-2 border-red-600' : 'text-[#1E3A8A] text-blue-900 font-bold'
-                          } text-xs sm:text-sm font-sans leading-tight opacity-90`}>
+                          <span
+                            className={`${
+                              isWeekend
+                                ? 'text-red-600 font-bold border-b-2 border-red-600'
+                                : 'text-[#1E3A8A] text-blue-900 font-bold'
+                            } text-xs sm:text-sm font-sans leading-tight opacity-90`}
+                          >
                             {item.dayNameEn}
                           </span>
                         </div>
                       </td>
 
-                      {/* 2. ម៉ោងសិក្សា (Time Range Dropdown) */}
-                      <td className="py-2 px-3">
+                      {/* 2. Time Range Dropdown */}
+                      <td className="py-2.5 px-3 align-middle">
                         <div className="timetable-interactive-field relative">
                           <select
                             value={item.timeRange}
@@ -1546,65 +1871,54 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
                           <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
                         </div>
                         <div className="timetable-static-display hidden text-xs font-bold font-sans text-slate-900">
-                          {item.timeRange}
+                          ⏰ {item.timeRange}
                         </div>
                       </td>
 
-                      {/* 3. ជំនាញ & ខ្លឹមសាររៀន (Skill & Topic Selector) */}
-                      <td className="py-2 px-3 space-y-1.5">
-                        <div className="timetable-interactive-field space-y-1.5">
-                          {/* Skill Selector Pills */}
+                      {/* 3. Multi-Select English Skills & Simplified Bilingual Content */}
+                      <td className="py-2.5 px-3 align-middle">
+                        <div className="timetable-interactive-field space-y-2">
+                          {renderMultiSkillPills(item, idx)}
+                          {renderTopicAndActions(item, idx, false)}
+                        </div>
+
+                        {/* Static view for Print/PDF & Save Image PNG exports: shows ALL selected skills & clean bilingual hierarchy */}
+                        <div className="timetable-static-display hidden space-y-1.5">
                           <div className="flex flex-wrap gap-1">
-                            {(['grammar', 'vocabulary', 'reading', 'listening', 'speaking'] as EnglishSkill[]).map((sk) => {
-                              const meta = SKILL_METADATA[sk];
-                              const isSelected = item.skill === sk;
+                            {selectedSkills.map((sk) => {
+                              const meta = SKILL_METADATA[sk] || SKILL_METADATA.grammar;
                               return (
-                                <button
+                                <span
                                   key={sk}
-                                  type="button"
-                                  onClick={() => handleUpdateItem(idx, 'skill', sk)}
-                                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold font-khmer transition cursor-pointer flex items-center gap-1 ${
-                                    isSelected
-                                      ? `${meta.bgColor} ${meta.color} border ${meta.borderColor} shadow-2xs`
-                                      : 'bg-slate-100 text-slate-500 hover:text-slate-800'
-                                  }`}
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-bold ${meta.bgColor} ${meta.color} border ${meta.borderColor}`}
                                 >
                                   <span>{meta.icon}</span>
-                                  <span>{isEn ? meta.labelEn : meta.labelKh}</span>
-                                </button>
+                                  <span>
+                                    {isEn ? meta.labelEn : `${meta.labelEn} • ${meta.labelKh}`}
+                                  </span>
+                                </span>
                               );
                             })}
                           </div>
-
-                          {/* Topic Input */}
-                          <div className="relative">
-                            <input
-                              type="text"
-                              value={item.topic}
-                              onChange={(e) => handleUpdateItem(idx, 'topic', e.target.value)}
-                              placeholder={isEn ? 'Specific lesson or topic...' : 'ខ្លឹមសារមេរៀនជាក់លាក់...'}
-                              className="w-full bg-white border border-slate-200 rounded-lg py-1 px-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-900 font-khmer"
-                            />
+                          <div className="text-xs font-bold text-slate-900 font-khmer leading-snug">
+                            {mainTitle || item.topic}
                           </div>
-                        </div>
-
-                        <div className="timetable-static-display hidden space-y-1">
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold ${skillMeta.bgColor} ${skillMeta.color} border ${skillMeta.borderColor}`}>
-                            <span>{skillMeta.icon}</span>
-                            <span>{isEn ? skillMeta.labelEn : skillMeta.labelKh}</span>
-                          </span>
-                          <div className="text-xs font-semibold text-slate-800 font-khmer">
-                            {item.topic}
-                          </div>
+                          {subDetail && (
+                            <div className="text-[11px] font-medium text-slate-600 font-khmer leading-snug">
+                              {subDetail}
+                            </div>
+                          )}
                         </div>
                       </td>
 
-                      {/* 4. ស្ថានភាព (Status Dropdown) */}
-                      <td className="py-2 px-3 text-center">
+                      {/* 4. Status Dropdown */}
+                      <td className="py-2.5 px-3 text-center align-middle">
                         <div className="timetable-interactive-field">
                           <select
                             value={item.status}
-                            onChange={(e) => handleUpdateItem(idx, 'status', e.target.value as PlanStatus)}
+                            onChange={(e) =>
+                              handleUpdateItem(idx, 'status', e.target.value as PlanStatus)
+                            }
                             className={`py-1 px-2 rounded-lg text-xs font-bold font-khmer border transition cursor-pointer focus:outline-none ${
                               item.status === 'completed'
                                 ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
@@ -1625,18 +1939,26 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
                           </select>
                         </div>
                         <div className="timetable-static-display hidden">
-                          <span className={`inline-flex items-center justify-center px-2.5 py-1 rounded-lg text-xs font-bold font-khmer ${
-                            item.status === 'completed'
-                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                              : item.status === 'in_progress'
-                              ? 'bg-indigo-100 text-indigo-800 border border-indigo-300'
-                              : 'bg-slate-100 text-slate-700 border border-slate-200'
-                          }`}>
+                          <span
+                            className={`inline-flex items-center justify-center px-2.5 py-1 rounded-lg text-xs font-bold font-khmer ${
+                              item.status === 'completed'
+                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                : item.status === 'in_progress'
+                                ? 'bg-indigo-100 text-indigo-800 border border-indigo-300'
+                                : 'bg-slate-100 text-slate-700 border border-slate-200'
+                            }`}
+                          >
                             {item.status === 'completed'
-                              ? (isEn ? '✓ Completed' : '✓ បានបញ្ចប់')
+                              ? isEn
+                                ? '✓ Completed'
+                                : '✓ បានបញ្ចប់'
                               : item.status === 'in_progress'
-                              ? (isEn ? '⚡ In Progress' : '⚡ កំពុងរៀន')
-                              : (isEn ? '📅 Scheduled' : '📅 គ្រោងទុក')}
+                              ? isEn
+                                ? '⚡ In Progress'
+                                : '⚡ កំពុងរៀន'
+                              : isEn
+                              ? '📅 Scheduled'
+                              : '📅 គ្រោងទុក'}
                           </span>
                         </div>
                       </td>
@@ -1648,36 +1970,42 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
           </div>
         </div>
 
-        {/* ========================================================
-            5) COMPACT FOOTER: SUMMARY STATS & MOTIVATIONAL PROGRESS
-           ======================================================== */}
-        <div id="timetable-summary-footer" className="bg-slate-50 p-2.5 sm:p-3 border border-slate-200 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs font-khmer">
-          <div id="timetable-summary-stats" className="flex items-center gap-3 sm:gap-4 flex-wrap justify-between sm:justify-start w-full sm:w-auto">
+        {/* 5) COMPACT FOOTER: SUMMARY STATS & MOTIVATIONAL PROGRESS */}
+        <div
+          id="timetable-summary-footer"
+          className="bg-slate-50 p-2.5 sm:p-3 border border-slate-200 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs font-khmer"
+        >
+          <div
+            id="timetable-summary-stats"
+            className="flex items-center gap-3 sm:gap-4 flex-wrap justify-between sm:justify-start w-full sm:w-auto"
+          >
             <div className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
               <span className="text-slate-600">
-                {isEn ? 'Completed' : 'បានបញ្ចប់'}: <strong className="text-emerald-700 font-sans">{completedCount} / 7</strong>
+                {isEn ? 'Completed' : 'បានបញ្ចប់'}:{' '}
+                <strong className="text-emerald-700 font-sans">{completedCount} / 7</strong>
               </span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />
               <span className="text-slate-600">
-                {isEn ? 'In Progress' : 'កំពុងរៀន'}: <strong className="text-indigo-700 font-sans">{inProgressCount}</strong>
+                {isEn ? 'In Progress' : 'កំពុងរៀន'}:{' '}
+                <strong className="text-indigo-700 font-sans">{inProgressCount}</strong>
               </span>
             </div>
             <div className="flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-amber-600" />
               <span className="text-slate-600">
-                {isEn ? 'Total Planned' : 'ម៉ោងគ្រោងទុកសរុប'}: <strong className="text-amber-800 font-sans">7.0h</strong>
+                {isEn ? 'Total Planned' : 'ម៉ោងគ្រោងទុកសរុប'}:{' '}
+                <strong className="text-amber-800 font-sans">{weeklyTargetHours}.0h</strong>
               </span>
             </div>
           </div>
 
-          {/* Progress Bar */}
           <div id="timetable-progress-bar-wrap" className="flex items-center gap-2 w-full sm:w-52">
             <span className="text-[11px] font-bold text-slate-500">{completionRate}%</span>
             <div className="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden">
-              <div 
+              <div
                 className="h-full bg-emerald-500 rounded-full transition-all duration-300"
                 style={{ width: `${completionRate}%` }}
               />
@@ -1685,10 +2013,11 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
           </div>
         </div>
 
-        {/* ========================================================
-            6) OFFICIAL VERIFICATION SIGNATURES & INSTITUTIONAL STAMP
-           ======================================================== */}
-        <div id="timetable-verification-signatures" className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-8 pt-4 border-t border-slate-200 dark:border-slate-700 text-xs font-khmer">
+        {/* 6) OFFICIAL VERIFICATION SIGNATURES */}
+        <div
+          id="timetable-verification-signatures"
+          className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-8 pt-4 border-t border-slate-200 dark:border-slate-700 text-xs font-khmer"
+        >
           {/* Student Signature Slot */}
           <div
             id="signature-slot-student"
@@ -1737,7 +2066,9 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
             </div>
 
             <div className="border-b border-slate-300 dark:border-slate-600 w-36 sm:w-48 mx-auto" />
-            <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mt-1.5">{studentName}</p>
+            <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mt-1.5">
+              {studentName}
+            </p>
           </div>
 
           {/* Teacher / Advisor Signature Slot */}
@@ -1798,23 +2129,19 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
         <div className="text-center text-[10px] text-slate-400 border-t border-slate-100 pt-2 font-sans">
           π Angkor English • Generated on {new Date().toLocaleDateString()} • Keep practicing daily!
         </div>
-
       </div>
 
-      {/* ========================================================
-          7) CLEAN PRINTABLE CARD MODAL (NO CRASH, 100% RELIABLE)
-         ======================================================== */}
+      {/* 7) CLEAN PRINTABLE CARD MODAL */}
       {cleanCardModalOpen && (
-        <div 
+        <div
           id="modal-clean-timetable-card"
           className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs font-khmer"
           onClick={() => setCleanCardModalOpen(false)}
         >
-          <div 
+          <div
             className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Modal Header */}
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 bg-slate-50/80">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
@@ -1822,11 +2149,13 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 text-sm sm:text-base">
-                    {isEn ? 'Printable Timetable Card' : 'កាលវិភាគសិក្សាស្អាត (Clean Printable Card)'}
+                    {isEn
+                      ? 'Printable Timetable Card'
+                      : 'កាលវិភាគសិក្សាស្អាត (Clean Printable Card)'}
                   </h3>
                   <p className="text-[11px] text-slate-500">
-                    {isEn 
-                      ? 'Right-click on the card below to Copy/Save Image, or click Print/PDF' 
+                    {isEn
+                      ? 'Right-click on the card below to Copy/Save Image, or click Print/PDF'
                       : 'ចុចកណ្ដុរស្ដាំ (Right-Click) លើតារាងដើម្បី Save/Copy Image ឬចុចបោះពុម្ពជា PDF'}
                   </p>
                 </div>
@@ -1839,7 +2168,6 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
                     target="_blank"
                     rel="noreferrer"
                     className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center gap-1 transition"
-                    title={isEn ? 'Open in new tab' : 'បើកក្នុង Tab ថ្មី'}
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     <span className="hidden sm:inline">{isEn ? 'New Tab' : 'Tab ថ្មី'}</span>
@@ -1858,66 +2186,83 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
                   type="button"
                   onClick={() => setCleanCardModalOpen(false)}
                   className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-700 transition cursor-pointer"
-                  title="Close"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
 
-            {/* Modal Body: High Resolution Clean Card */}
             <div className="p-4 sm:p-6 overflow-y-auto flex-1 bg-slate-100/50">
               <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 shadow-sm mx-auto max-w-3xl">
-                {/* Header Banner */}
                 <div className="flex items-center justify-between border-b-2 border-blue-900 pb-3 mb-4">
                   <div>
                     <h2 className="text-base sm:text-lg font-extrabold text-blue-900 font-khmer">
-                      {isEn ? 'π Angkor English • Weekly Study Timetable' : 'π អង្គរអង់គ្លេស • កាលវិភាគសិក្សាភាសាអង់គ្លេសប្រចាំសប្ដាហ៍'}
+                      {isEn
+                        ? 'π Angkor English • Weekly Study Timetable'
+                        : 'π អង្គរអង់គ្លេស • កាលវិភាគសិក្សាភាសាអង់គ្លេសប្រចាំសប្ដាហ៍'}
                     </h2>
                     <p className="text-[11px] text-slate-500">
                       ផែនការសិក្សា ៧ ថ្ងៃ (Weekly 7-Day Curriculum Grid)
                     </p>
                   </div>
                   <div className="text-right text-[11px] text-slate-600">
-                    <div><strong>សិស្ស:</strong> {studentName}</div>
-                    <div><strong>កម្រិត:</strong> {studentLevel}</div>
-                    <div><strong>គោលដៅ:</strong> {weeklyTargetHours} ម៉ោង/សប្តាហ៍</div>
+                    <div>
+                      <strong>សិស្ស:</strong> {studentName}
+                    </div>
+                    <div>
+                      <strong>កម្រិត:</strong> {studentLevel}
+                    </div>
+                    <div>
+                      <strong>គោលដៅ:</strong> {weeklyTargetHours} ម៉ោង/សប្តាហ៍
+                    </div>
                   </div>
                 </div>
 
-                {/* Table View */}
                 <div className="overflow-x-auto border border-slate-200 rounded-lg">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
                       <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold">
                         <th className="py-2 px-3 text-center w-28">ថ្ងៃ (Day)</th>
                         <th className="py-2 px-3 w-36">ម៉ោង (Time)</th>
-                        <th className="py-2 px-3">ជំនាញ & ខ្លឹមសារ (Skill & Topic)</th>
+                        <th className="py-2 px-3">ជំនាញ & ខ្លឹមសារ (Skills & Topic)</th>
                         <th className="py-2 px-3 text-center w-28">ស្ថានភាព (Status)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {scheduleItems.map((item) => {
                         const isWeekend = item.dayNumber === 6 || item.dayNumber === 7;
+                        const selectedSkills = getItemSkills(item);
+                        const { mainTitle, subDetail } = splitStructuredTopic(item.topic);
+
                         return (
-                          <tr 
-                            key={item.dayId} 
+                          <tr
+                            key={item.dayId}
                             className={isWeekend ? 'bg-red-50/20' : 'hover:bg-slate-50/50'}
                           >
                             <td className="py-2 px-3 text-center align-middle">
-                              <div className={`inline-flex flex-col items-center justify-center px-2.5 py-1 rounded-md ${
-                                isWeekend 
-                                  ? 'bg-red-50/80 border-b-2 border-red-600' 
-                                  : 'bg-blue-50 border-b-2 border-blue-600'
-                              }`}>
-                                <span className={`text-sm leading-tight ${
-                                  isWeekend ? 'text-red-600 font-bold border-b-2 border-red-600' : 'text-blue-900 font-bold'
-                                } font-khmer`}>
+                              <div
+                                className={`inline-flex flex-col items-center justify-center px-2.5 py-1 rounded-md ${
+                                  isWeekend
+                                    ? 'bg-red-50/80 border-b-2 border-red-600'
+                                    : 'bg-blue-50 border-b-2 border-blue-600'
+                                }`}
+                              >
+                                <span
+                                  className={`text-sm leading-tight ${
+                                    isWeekend
+                                      ? 'text-red-600 font-bold border-b-2 border-red-600'
+                                      : 'text-blue-900 font-bold'
+                                  } font-khmer`}
+                                >
                                   {item.dayNameKh.split(' ')[0]}
                                 </span>
-                                <span className={`text-[10px] leading-tight ${
-                                  isWeekend ? 'text-red-600 font-bold border-b-2 border-red-600' : 'text-blue-600'
-                                }`}>
+                                <span
+                                  className={`text-[10px] leading-tight ${
+                                    isWeekend
+                                      ? 'text-red-600 font-bold border-b-2 border-red-600'
+                                      : 'text-blue-600'
+                                  }`}
+                                >
                                   {item.dayNameEn}
                                 </span>
                               </div>
@@ -1925,13 +2270,31 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
                             <td className="py-2 px-3 font-semibold text-slate-800 align-middle whitespace-nowrap">
                               ⏰ {item.timeRange}
                             </td>
-                            <td className="py-2 px-3 align-middle">
-                              <span className="text-[10px] font-bold text-indigo-700 uppercase block">
-                                {item.skill}
+                            <td className="py-2 px-3 align-middle space-y-1">
+                              <div className="flex flex-wrap gap-1">
+                                {selectedSkills.map((sk) => {
+                                  const meta = SKILL_METADATA[sk] || SKILL_METADATA.grammar;
+                                  return (
+                                    <span
+                                      key={sk}
+                                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${meta.bgColor} ${meta.color} border ${meta.borderColor}`}
+                                    >
+                                      <span>{meta.icon}</span>
+                                      <span>
+                                        {isEn ? meta.labelEn : `${meta.labelEn} • ${meta.labelKh}`}
+                                      </span>
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                              <span className="text-slate-900 font-bold block">
+                                {mainTitle || item.topic}
                               </span>
-                              <span className="text-slate-900 font-medium block">
-                                {item.topic}
-                              </span>
+                              {subDetail && (
+                                <span className="text-slate-600 text-[11px] block">
+                                  {subDetail}
+                                </span>
+                              )}
                             </td>
                             <td className="py-2 px-3 text-center align-middle whitespace-nowrap">
                               {item.status === 'completed' ? (
@@ -1955,7 +2318,6 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
                   </table>
                 </div>
 
-                {/* Signatures */}
                 <div className="grid grid-cols-2 gap-8 pt-6 mt-6 border-t border-slate-200 text-center text-xs">
                   <div>
                     <p className="font-bold text-slate-700">ហត្ថលេខាសិស្ស (Student)</p>
@@ -1998,13 +2360,21 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
         role={activeSignatureRole || 'student'}
         roleTitle={
           activeSignatureRole === 'teacher'
-            ? "គ្រូបង្រៀន / អាណាព្យាបាល (Teacher / Advisor)"
+            ? 'គ្រូបង្រៀន / អាណាព្យាបាល (Teacher / Advisor)'
             : "ហត្ថលេខាសិស្សសិក្សា (Student's Commitment)"
         }
         initialSignature={activeSignatureRole ? signatures[activeSignatureRole] : undefined}
         isEn={isEn}
         onClose={() => setActiveSignatureRole(null)}
         onConfirm={handleConfirmSignature}
+      />
+
+      {/* Gemini Live Voice Speaking Practice Modal */}
+      <GeminiLiveSpeakingModal
+        isOpen={speakingModalContext !== null}
+        onClose={() => setSpeakingModalContext(null)}
+        context={speakingModalContext}
+        isEn={isEn}
       />
     </div>
   );

@@ -1,11 +1,1 @@
-{
-  "name": "Remix 1 phaiEnglish Khmer Learning App",
-  "description": "Comprehensive English learning web application with Khmer translations, beginner to advanced progression, interactive multiple-choice quizzes, audio pronunciation, and vocabulary builder.",
-  "requestFramePermissions": [
-    "camera",
-    "microphone"
-  ],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
-}
+{"name":"2 phaiEnglish Khmer Learning App","description":"Comprehensive English learning web application with Khmer translations, beginner to advanced progression, interactive multiple-choice quizzes, audio pronunciation, and vocabulary builder.","requestFramePermissions":["camera","microphone"],"majorCapabilities":["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]}
