@@ -309,11 +309,176 @@ function drawPdfUnicodeSafeText(
   doc.text(fitted, x, baselineY, { align: options.align });
 }
 
+function getLearnerInitials(name: string): string {
+  const clean = (name || '').trim();
+  if (!clean) return 'AE';
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    const first = Array.from(words[0])[0] || '';
+    const last = Array.from(words[words.length - 1])[0] || '';
+    return `${first}${last}`.toUpperCase();
+  }
+  return Array.from(clean).slice(0, 2).join('').toUpperCase() || 'AE';
+}
+
+function loadImageWithTimeout(src: string, timeoutMs = 2500): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    if (typeof Image === 'undefined' || !src) {
+      resolve(null);
+      return;
+    }
+    const img = new Image();
+    let settled = false;
+    const finish = (result: HTMLImageElement | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      resolve(result);
+    };
+    const timer = window.setTimeout(() => finish(null), timeoutMs);
+    if (!src.startsWith('data:') && !src.startsWith('blob:')) {
+      img.crossOrigin = 'anonymous';
+    }
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => {
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+        finish(img);
+      } else {
+        finish(null);
+      }
+    };
+    img.onerror = () => finish(null);
+    img.src = src;
+  });
+}
+
+/**
+ * Renders a crisp 4x high-DPI circular avatar (uploaded profile photo with cover-crop,
+ * or graceful initials monogram fallback) with rank-matched ring & badge pill for PDF cards.
+ */
+async function renderCircularAvatarPng(params: {
+  avatarUrl?: string;
+  fullName: string;
+  rank: 1 | 2 | 3;
+  ringOuterHex: string;
+  ringInnerHex: string;
+  fallbackStartHex: string;
+  fallbackEndHex: string;
+  diameterPt: number;
+}): Promise<string | null> {
+  if (typeof document === 'undefined') return null;
+  const scale = 4;
+  const sizePx = Math.round(params.diameterPt * scale);
+  const canvas = document.createElement('canvas');
+  canvas.width = sizePx;
+  canvas.height = sizePx;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const cx = sizePx / 2;
+  const cy = sizePx / 2;
+  const outerR = sizePx / 2 - 1.5 * scale;
+  const ringWidth = 3.2 * scale;
+  const innerWhiteR = outerR - ringWidth;
+  const photoR = innerWhiteR - 1.8 * scale;
+
+  ctx.clearRect(0, 0, sizePx, sizePx);
+
+  // Outer metallic rank ring
+  const ringGrad = ctx.createLinearGradient(0, 0, sizePx, sizePx);
+  ringGrad.addColorStop(0, params.ringInnerHex);
+  ringGrad.addColorStop(0.5, params.ringOuterHex);
+  ringGrad.addColorStop(1, params.ringInnerHex);
+  ctx.beginPath();
+  ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+  ctx.fillStyle = ringGrad;
+  ctx.fill();
+
+  // Crisp white separator ring
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerWhiteR, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+
+  // Circular photo or initials monogram inside photoR
+  const loadedImg = params.avatarUrl ? await loadImageWithTimeout(params.avatarUrl) : null;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, photoR, 0, Math.PI * 2);
+  ctx.clip();
+
+  let drewPhoto = false;
+  if (loadedImg) {
+    try {
+      const iw = loadedImg.naturalWidth;
+      const ih = loadedImg.naturalHeight;
+      const side = Math.min(iw, ih);
+      const sx = (iw - side) / 2;
+      const sy = (ih - side) / 2;
+      ctx.drawImage(
+        loadedImg,
+        sx,
+        sy,
+        side,
+        side,
+        cx - photoR,
+        cy - photoR,
+        photoR * 2,
+        photoR * 2
+      );
+      // Verify canvas is not tainted before exporting
+      canvas.toDataURL('image/png');
+      drewPhoto = true;
+    } catch {
+      drewPhoto = false;
+    }
+  }
+
+  if (!drewPhoto) {
+    const bgGrad = ctx.createLinearGradient(cx - photoR, cy - photoR, cx + photoR, cy + photoR);
+    bgGrad.addColorStop(0, params.fallbackStartHex);
+    bgGrad.addColorStop(1, params.fallbackEndHex);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(cx - photoR, cy - photoR, photoR * 2, photoR * 2);
+
+    // Subtle highlight sheen
+    const sheen = ctx.createRadialGradient(
+      cx - photoR * 0.3,
+      cy - photoR * 0.35,
+      photoR * 0.08,
+      cx,
+      cy,
+      photoR
+    );
+    sheen.addColorStop(0, 'rgba(255,255,255,0.28)');
+    sheen.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(cx - photoR, cy - photoR, photoR * 2, photoR * 2);
+
+    const initials = getLearnerInitials(params.fullName);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 ${Math.round(photoR * 0.72)}px "Inter", "Kantumruy Pro", "Khmer OS Battambang", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(initials, cx, cy + 1 * scale, photoR * 1.6);
+  }
+
+  ctx.restore();
+
+  try {
+    return canvas.toDataURL('image/png');
+  } catch {
+    return null;
+  }
+}
+
 export const GlobalLeaderboard: React.FC<GlobalLeaderboardProps> = ({ progress }) => {
   const isEn = progress.appLanguage === 'en';
   const [sortMetric, setSortMetric] = useState<'xp' | 'streak'>('xp');
   const [levelFilter, setLevelFilter] = useState<'all' | DifficultyLevel>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
 
   // Full multi-user leaderboard combining all members, registered accounts, and active signed-in user
   const leaderboardList = useMemo(() => {
@@ -545,568 +710,510 @@ export const GlobalLeaderboard: React.FC<GlobalLeaderboardProps> = ({ progress }
   }, [progress.themeColor]);
 
   /**
-   * Framed Honor Roll PDF Export (A4 Portrait):
+   * Framed Top 3 Honor Roll PDF Export (A4 Portrait):
    * - Official "π Angkor English" mark/title
    * - Triple-bordered Royal Navy & Antique Gold frame
-   * - Rank #1 centered on top; Rank #2 (left) & Rank #3 (right) side-by-side below
-   * - XP & Streak stat boxes on Top 3 cards (zero mock photos or placeholder avatars)
-   * - Full multi-user rankings table (#1, #2, #3, #4...)
-   * - Secretary & Principal signature lines
+   * - Top 3 ONLY: Rank #1 centered on top; Rank #2 (left) & Rank #3 (right) side-by-side below
+   * - Circular profile photo / initials monogram avatar, rank badge, name, level, streak, and XP on each card
+   * - Secretary & Principal signature lines with Official Honor Roll seal
    */
-  const downloadHonorRollPdf = () => {
-    if (!topOne) return;
+  const downloadHonorRollPdf = async () => {
+    if (!topOne || isExportingPdf) return;
+    setIsExportingPdf(true);
 
-    const doc = new jsPDF({
-      orientation: 'portrait',
-      unit: 'pt',
-      format: 'a4',
-    });
+    try {
+      const doc = new jsPDF({
+        orientation: 'portrait',
+        unit: 'pt',
+        format: 'a4',
+      });
 
-    const pageW = doc.internal.pageSize.getWidth(); // ~595.28 pt
-    const pageH = doc.internal.pageSize.getHeight(); // ~841.89 pt
-    const centerX = pageW / 2;
-    const contentLeft = 44;
-    const contentRight = pageW - 44;
-    const contentW = contentRight - contentLeft;
-    const piBrandLockup = renderPiBrandLockupPng();
+      const pageW = doc.internal.pageSize.getWidth(); // ~595.28 pt
+      const pageH = doc.internal.pageSize.getHeight(); // ~841.89 pt
+      const centerX = pageW / 2;
+      const contentLeft = 44;
+      const contentRight = pageW - 44;
+      const contentW = contentRight - contentLeft;
+      const piBrandLockup = renderPiBrandLockupPng();
 
-    const drawPageFrame = () => {
-      doc.setFillColor(255, 255, 255);
-      doc.rect(0, 0, pageW, pageH, 'F');
+      const [avatar1Png, avatar2Png, avatar3Png] = await Promise.all([
+        renderCircularAvatarPng({
+          avatarUrl: topOne.avatarUrl,
+          fullName: topOne.fullName,
+          rank: 1,
+          ringOuterHex: '#b4831a',
+          ringInnerHex: '#facc15',
+          fallbackStartHex: '#1e3a8a',
+          fallbackEndHex: '#b4831a',
+          diameterPt: 86,
+        }),
+        topTwo
+          ? renderCircularAvatarPng({
+              avatarUrl: topTwo.avatarUrl,
+              fullName: topTwo.fullName,
+              rank: 2,
+              ringOuterHex: '#475569',
+              ringInnerHex: '#cbd5e1',
+              fallbackStartHex: '#1e293b',
+              fallbackEndHex: '#475569',
+              diameterPt: 74,
+            })
+          : Promise.resolve(null),
+        topThreeUser
+          ? renderCircularAvatarPng({
+              avatarUrl: topThreeUser.avatarUrl,
+              fullName: topThreeUser.fullName,
+              rank: 3,
+              ringOuterHex: '#9a3412',
+              ringInnerHex: '#f59e0b',
+              fallbackStartHex: '#7c2d12',
+              fallbackEndHex: '#b45309',
+              diameterPt: 74,
+            })
+          : Promise.resolve(null),
+      ]);
 
-      doc.setFillColor(252, 251, 247);
-      doc.rect(18, 18, pageW - 36, pageH - 36, 'F');
+      const drawPageFrame = () => {
+        doc.setFillColor(255, 255, 255);
+        doc.rect(0, 0, pageW, pageH, 'F');
 
-      // Outer Deep Royal Navy Border
-      doc.setDrawColor(15, 36, 71);
-      doc.setLineWidth(2.2);
-      doc.rect(18, 18, pageW - 36, pageH - 36, 'S');
+        doc.setFillColor(252, 251, 247);
+        doc.rect(18, 18, pageW - 36, pageH - 36, 'F');
 
-      // Middle Antique Gold Border
-      doc.setDrawColor(197, 155, 39);
-      doc.setLineWidth(0.95);
-      doc.rect(23, 23, pageW - 46, pageH - 46, 'S');
+        // Outer Deep Royal Navy Border
+        doc.setDrawColor(15, 36, 71);
+        doc.setLineWidth(2.2);
+        doc.rect(18, 18, pageW - 36, pageH - 36, 'S');
 
-      // Inner Crisp Navy Hairline Border
-      doc.setDrawColor(30, 58, 138);
-      doc.setLineWidth(0.5);
-      doc.rect(27, 27, pageW - 54, pageH - 54, 'S');
+        // Middle Antique Gold Border
+        doc.setDrawColor(197, 155, 39);
+        doc.setLineWidth(0.95);
+        doc.rect(23, 23, pageW - 46, pageH - 46, 'S');
 
-      // Geometric Gold Corner Ornaments
-      const drawCorner = (cx: number, cy: number, dx: number, dy: number) => {
+        // Inner Crisp Navy Hairline Border
+        doc.setDrawColor(30, 58, 138);
+        doc.setLineWidth(0.5);
+        doc.rect(27, 27, pageW - 54, pageH - 54, 'S');
+
+        // Geometric Gold Corner Ornaments
+        const drawCorner = (cx: number, cy: number, dx: number, dy: number) => {
+          doc.setDrawColor(180, 131, 26);
+          doc.setLineWidth(1.3);
+          doc.line(cx, cy, cx + dx * 15, cy);
+          doc.line(cx, cy, cx, cy + dy * 15);
+          doc.setFillColor(197, 155, 39);
+          doc.rect(cx - 1.8, cy - 1.8, 3.6, 3.6, 'F');
+        };
+        drawCorner(33, 33, 1, 1);
+        drawCorner(pageW - 33, 33, -1, 1);
+        drawCorner(33, pageH - 33, 1, -1);
+        drawCorner(pageW - 33, pageH - 33, -1, -1);
+      };
+
+      const drawPodiumCard = (params: {
+        rank: 1 | 2 | 3;
+        user: LeaderboardUser;
+        avatarPng: string | null;
+        x: number;
+        y: number;
+        w: number;
+        h: number;
+      }) => {
+        const { rank, user, avatarPng, x, y, w, h } = params;
+        const cardCx = x + w / 2;
+        const isFirst = rank === 1;
+
+        const palette =
+          rank === 1
+            ? {
+                border: [180, 131, 26] as [number, number, number],
+                accent: [212, 175, 55] as [number, number, number],
+                headerFill: [15, 36, 71] as [number, number, number],
+                headerText: [253, 224, 71] as [number, number, number],
+                cardFill: [255, 253, 244] as [number, number, number],
+                statFill: [254, 249, 231] as [number, number, number],
+                badgeFill: [254, 243, 199] as [number, number, number],
+                badgeText: [146, 64, 14] as [number, number, number],
+                bannerLabel: 'RANK #1  •  GOLD CHAMPION',
+              }
+            : rank === 2
+            ? {
+                border: [71, 85, 105] as [number, number, number],
+                accent: [148, 163, 184] as [number, number, number],
+                headerFill: [30, 41, 59] as [number, number, number],
+                headerText: [226, 232, 240] as [number, number, number],
+                cardFill: [255, 255, 255] as [number, number, number],
+                statFill: [248, 250, 252] as [number, number, number],
+                badgeFill: [241, 245, 249] as [number, number, number],
+                badgeText: [30, 41, 59] as [number, number, number],
+                bannerLabel: 'RANK #2  •  SILVER HONORS',
+              }
+            : {
+                border: [154, 52, 18] as [number, number, number],
+                accent: [217, 119, 6] as [number, number, number],
+                headerFill: [67, 20, 7] as [number, number, number],
+                headerText: [254, 215, 170] as [number, number, number],
+                cardFill: [255, 255, 255] as [number, number, number],
+                statFill: [255, 247, 237] as [number, number, number],
+                badgeFill: [255, 237, 213] as [number, number, number],
+                badgeText: [154, 52, 18] as [number, number, number],
+                bannerLabel: 'RANK #3  •  BRONZE HONORS',
+              };
+
+        // Card Outer Frame
+        doc.setFillColor(palette.cardFill[0], palette.cardFill[1], palette.cardFill[2]);
+        doc.setDrawColor(palette.border[0], palette.border[1], palette.border[2]);
+        doc.setLineWidth(isFirst ? 1.8 : 1.2);
+        doc.roundedRect(x, y, w, h, 10, 10, 'FD');
+
+        if (isFirst) {
+          doc.setDrawColor(palette.accent[0], palette.accent[1], palette.accent[2]);
+          doc.setLineWidth(0.6);
+          doc.roundedRect(x + 3.5, y + 3.5, w - 7, h - 7, 7.5, 7.5, 'S');
+        }
+
+        // Top Rank Ribbon inside Card
+        const ribbonX = x + 10;
+        const ribbonY = y + 10;
+        const ribbonW = w - 20;
+        const ribbonH = isFirst ? 22 : 20;
+        doc.setFillColor(palette.headerFill[0], palette.headerFill[1], palette.headerFill[2]);
+        doc.roundedRect(ribbonX, ribbonY, ribbonW, ribbonH, 5, 5, 'F');
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(isFirst ? 8.8 : 8.1);
+        doc.setTextColor(palette.headerText[0], palette.headerText[1], palette.headerText[2]);
+        doc.text(palette.bannerLabel, cardCx, ribbonY + ribbonH * 0.66, { align: 'center' });
+
+        // Centered Circular Profile Photo / Initials Avatar
+        const avatarSize = isFirst ? 86 : 74;
+        const avatarX = cardCx - avatarSize / 2;
+        const avatarY = ribbonY + ribbonH + (isFirst ? 14 : 13);
+
+        if (avatarPng) {
+          doc.addImage(avatarPng, 'PNG', avatarX, avatarY, avatarSize, avatarSize);
+        } else {
+          // Pure vector fallback circle with initials
+          const avR = avatarSize / 2;
+          const avCy = avatarY + avR;
+          doc.setFillColor(palette.headerFill[0], palette.headerFill[1], palette.headerFill[2]);
+          doc.setDrawColor(palette.border[0], palette.border[1], palette.border[2]);
+          doc.setLineWidth(2);
+          doc.circle(cardCx, avCy, avR, 'FD');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(isFirst ? 22 : 18);
+          doc.setTextColor(255, 255, 255);
+          doc.text(getLearnerInitials(user.fullName), cardCx, avCy + 7, { align: 'center' });
+        }
+
+        // Rank Badge Medallion anchored on bottom-right edge of the circular avatar
+        const badgeR = isFirst ? 13 : 11.5;
+        const badgeCx = avatarX + avatarSize - badgeR * 0.72;
+        const badgeCy = avatarY + avatarSize - badgeR * 0.72;
+        doc.setFillColor(palette.badgeFill[0], palette.badgeFill[1], palette.badgeFill[2]);
+        doc.setDrawColor(palette.border[0], palette.border[1], palette.border[2]);
+        doc.setLineWidth(1.3);
+        doc.circle(badgeCx, badgeCy, badgeR, 'FD');
+        doc.setFont('times', 'bold');
+        doc.setFontSize(isFirst ? 10.5 : 9.5);
+        doc.setTextColor(palette.badgeText[0], palette.badgeText[1], palette.badgeText[2]);
+        doc.text(`#${rank}`, badgeCx, badgeCy + 3.4, { align: 'center' });
+
+        // Learner Full Name (centered, Unicode-safe for Khmer & English)
+        const nameY = avatarY + avatarSize + (isFirst ? 21 : 19);
+        const cleanName = (user.fullName || '').trim() || 'Learner';
+        drawPdfUnicodeSafeText(doc, cleanName, cardCx, nameY, {
+          align: 'center',
+          fontSizePt: isFirst ? 14 : 12.2,
+          fontStyle: 'bold',
+          rgb: [15, 23, 42],
+          hex: '#0f172a',
+          maxWidthPt: w - 28,
+        });
+
+        // Masked Account Identifier
+        const idY = nameY + 13;
+        doc.setFont('courier', 'normal');
+        doc.setFontSize(7.6);
+        doc.setTextColor(100, 116, 139);
+        let fittedId = user.displayIdentifier;
+        while (fittedId.length > 8 && doc.getTextWidth(fittedId) > w - 28) {
+          fittedId = `${fittedId.slice(0, -2).trim()}...`;
+        }
+        doc.text(fittedId, cardCx, idY, { align: 'center' });
+
+        // Level Pill Badge
+        const levelLabel = `${formatLevelShort(user.level)} LEVEL`;
+        const levelPillW = Math.min(w - 44, isFirst ? 124 : 112);
+        const levelPillH = 16;
+        const levelPillY = idY + 7;
+        const levelColors =
+          user.level === 'advanced'
+            ? { bg: [243, 232, 255] as [number, number, number], text: [109, 40, 217] as [number, number, number], border: [216, 180, 254] as [number, number, number] }
+            : user.level === 'intermediate'
+            ? { bg: [219, 234, 254] as [number, number, number], text: [29, 78, 216] as [number, number, number], border: [147, 197, 253] as [number, number, number] }
+            : { bg: [209, 250, 229] as [number, number, number], text: [4, 120, 87] as [number, number, number], border: [110, 231, 183] as [number, number, number] };
+
+        doc.setFillColor(levelColors.bg[0], levelColors.bg[1], levelColors.bg[2]);
+        doc.setDrawColor(levelColors.border[0], levelColors.border[1], levelColors.border[2]);
+        doc.setLineWidth(0.6);
+        doc.roundedRect(cardCx - levelPillW / 2, levelPillY, levelPillW, levelPillH, 8, 8, 'FD');
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.2);
+        doc.setTextColor(levelColors.text[0], levelColors.text[1], levelColors.text[2]);
+        doc.text(levelLabel, cardCx, levelPillY + 10.6, { align: 'center' });
+
+        // Bottom Framed XP & Streak Stat Boxes
+        const statGap = 10;
+        const statPadX = 12;
+        const statW = (w - statPadX * 2 - statGap) / 2;
+        const statH = isFirst ? 34 : 32;
+        const statY = y + h - statH - 12;
+        const xpX = x + statPadX;
+        const streakX = xpX + statW + statGap;
+
+        // XP Box
+        doc.setFillColor(palette.statFill[0], palette.statFill[1], palette.statFill[2]);
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.65);
+        doc.roundedRect(xpX, statY, statW, statH, 6, 6, 'FD');
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.6);
+        doc.setTextColor(100, 116, 139);
+        doc.text('EARNED XP', xpX + statW / 2, statY + 11, { align: 'center' });
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(isFirst ? 10.5 : 9.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text(`${user.xp.toLocaleString()} XP`, xpX + statW / 2, statY + (isFirst ? 25 : 24), {
+          align: 'center',
+        });
+
+        // Streak Box
+        doc.setFillColor(palette.statFill[0], palette.statFill[1], palette.statFill[2]);
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.65);
+        doc.roundedRect(streakX, statY, statW, statH, 6, 6, 'FD');
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.6);
+        doc.setTextColor(100, 116, 139);
+        doc.text('DAILY STREAK', streakX + statW / 2, statY + 11, { align: 'center' });
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(isFirst ? 10.5 : 9.5);
+        doc.setTextColor(180, 83, 9);
+        doc.text(
+          `${user.streakDays} ${user.streakDays === 1 ? 'Day' : 'Days'}`,
+          streakX + statW / 2,
+          statY + (isFirst ? 25 : 24),
+          { align: 'center' }
+        );
+      };
+
+      const drawSignaturesFooter = () => {
+        const footerTop = 716;
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.7);
+        doc.line(contentLeft, footerTop, contentRight, footerTop);
+
+        const leftSigCx = contentLeft + 108;
+        const rightSigCx = contentRight - 108;
+        const sigLineY = 766;
+        const sigHalfW = 86;
+
+        // Secretary Line
+        doc.setDrawColor(15, 36, 71);
+        doc.setLineWidth(1.0);
+        doc.line(leftSigCx - sigHalfW, sigLineY, leftSigCx + sigHalfW, sigLineY);
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text('Secretary', leftSigCx, sigLineY + 14, { align: 'center' });
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text('Academic Registry & Verification', leftSigCx, sigLineY + 25, {
+          align: 'center',
+        });
+
+        // Center Official Honor Roll Seal
+        const sealCy = 761;
+        doc.setFillColor(254, 249, 231);
         doc.setDrawColor(180, 131, 26);
         doc.setLineWidth(1.3);
-        doc.line(cx, cy, cx + dx * 15, cy);
-        doc.line(cx, cy, cx, cy + dy * 15);
-        doc.setFillColor(197, 155, 39);
-        doc.rect(cx - 1.8, cy - 1.8, 3.6, 3.6, 'F');
-      };
-      drawCorner(33, 33, 1, 1);
-      drawCorner(pageW - 33, 33, -1, 1);
-      drawCorner(33, pageH - 33, 1, -1);
-      drawCorner(pageW - 33, pageH - 33, -1, -1);
-    };
+        doc.circle(centerX, sealCy, 23, 'FD');
 
-    const drawPodiumCard = (params: {
-      rank: 1 | 2 | 3;
-      user: LeaderboardUser;
-      x: number;
-      y: number;
-      w: number;
-      h: number;
-    }) => {
-      const { rank, user, x, y, w, h } = params;
-      const cardCx = x + w / 2;
-
-      const palette =
-        rank === 1
-          ? {
-              border: [180, 131, 26] as [number, number, number],
-              accent: [212, 175, 55] as [number, number, number],
-              headerFill: [15, 36, 71] as [number, number, number],
-              headerText: [253, 224, 71] as [number, number, number],
-              cardFill: [255, 253, 244] as [number, number, number],
-              statFill: [254, 249, 231] as [number, number, number],
-              badgeFill: [254, 243, 199] as [number, number, number],
-              badgeText: [146, 64, 14] as [number, number, number],
-              bannerLabel: 'RANK #1  •  GOLD CHAMPION',
-            }
-          : rank === 2
-          ? {
-              border: [71, 85, 105] as [number, number, number],
-              accent: [148, 163, 184] as [number, number, number],
-              headerFill: [30, 41, 59] as [number, number, number],
-              headerText: [226, 232, 240] as [number, number, number],
-              cardFill: [255, 255, 255] as [number, number, number],
-              statFill: [248, 250, 252] as [number, number, number],
-              badgeFill: [241, 245, 249] as [number, number, number],
-              badgeText: [30, 41, 59] as [number, number, number],
-              bannerLabel: 'RANK #2  •  SILVER HONORS',
-            }
-          : {
-              border: [154, 52, 18] as [number, number, number],
-              accent: [217, 119, 6] as [number, number, number],
-              headerFill: [67, 20, 7] as [number, number, number],
-              headerText: [254, 215, 170] as [number, number, number],
-              cardFill: [255, 255, 255] as [number, number, number],
-              statFill: [255, 247, 237] as [number, number, number],
-              badgeFill: [255, 237, 213] as [number, number, number],
-              badgeText: [154, 52, 18] as [number, number, number],
-              bannerLabel: 'RANK #3  •  BRONZE HONORS',
-            };
-
-      doc.setFillColor(palette.cardFill[0], palette.cardFill[1], palette.cardFill[2]);
-      doc.setDrawColor(palette.border[0], palette.border[1], palette.border[2]);
-      doc.setLineWidth(rank === 1 ? 1.7 : 1.15);
-      doc.roundedRect(x, y, w, h, 8, 8, 'FD');
-
-      if (rank === 1) {
-        doc.setDrawColor(palette.accent[0], palette.accent[1], palette.accent[2]);
-        doc.setLineWidth(0.55);
-        doc.roundedRect(x + 3, y + 3, w - 6, h - 6, 6, 6, 'S');
-      }
-
-      // Top Rank Ribbon inside Card
-      const ribbonX = x + 8;
-      const ribbonY = y + 7;
-      const ribbonW = w - 16;
-      const ribbonH = 18;
-      doc.setFillColor(palette.headerFill[0], palette.headerFill[1], palette.headerFill[2]);
-      doc.roundedRect(ribbonX, ribbonY, ribbonW, ribbonH, 4.5, 4.5, 'F');
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
-      doc.setTextColor(palette.headerText[0], palette.headerText[1], palette.headerText[2]);
-      doc.text(palette.bannerLabel, cardCx, ribbonY + 12.2, { align: 'center' });
-
-      // Vector Geometric Rank Medallion on Left + Student Identity on Right (Zero Photos / Zero Placeholder Avatars)
-      const medalCx = x + 28;
-      const medalCy = y + 46;
-      doc.setFillColor(palette.badgeFill[0], palette.badgeFill[1], palette.badgeFill[2]);
-      doc.setDrawColor(palette.border[0], palette.border[1], palette.border[2]);
-      doc.setLineWidth(1.2);
-      doc.circle(medalCx, medalCy, 14, 'FD');
-
-      doc.setDrawColor(palette.accent[0], palette.accent[1], palette.accent[2]);
-      doc.setLineWidth(0.5);
-      doc.circle(medalCx, medalCy, 11, 'S');
-
-      doc.setFont('times', 'bold');
-      doc.setFontSize(11);
-      doc.setTextColor(palette.badgeText[0], palette.badgeText[1], palette.badgeText[2]);
-      doc.text(`#${rank}`, medalCx, medalCy + 3.8, { align: 'center' });
-
-      // Student Name, Masked ID & Level Badge
-      const infoLeft = x + 49;
-      const infoMaxW = w - 58;
-      const cleanName = (user.fullName || '').trim() || 'Learner';
-      drawPdfUnicodeSafeText(doc, cleanName, infoLeft, y + 42, {
-        align: 'left',
-        fontSizePt: rank === 1 ? 11.5 : 10.5,
-        fontStyle: 'bold',
-        rgb: [15, 23, 42],
-        hex: '#0f172a',
-        maxWidthPt: infoMaxW,
-      });
-
-      const subMeta = `${user.displayIdentifier}  •  ${formatLevelShort(user.level)}`;
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.5);
-      doc.setTextColor(100, 116, 139);
-      let fittedSub = subMeta;
-      while (fittedSub.length > 8 && doc.getTextWidth(fittedSub) > infoMaxW) {
-        fittedSub = `${fittedSub.slice(0, -2).trim()}...`;
-      }
-      doc.text(fittedSub, infoLeft, y + 55, { align: 'left' });
-
-      // Bottom Framed XP & Streak Stat Boxes
-      const statGap = 8;
-      const statW = (w - 16 - statGap) / 2;
-      const statY = y + h - 27;
-      const statH = 20;
-      const xpX = x + 8;
-      const streakX = xpX + statW + statGap;
-
-      doc.setFillColor(palette.statFill[0], palette.statFill[1], palette.statFill[2]);
-      doc.setDrawColor(203, 213, 225);
-      doc.setLineWidth(0.55);
-      doc.roundedRect(xpX, statY, statW, statH, 4.5, 4.5, 'FD');
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.5);
-      doc.setTextColor(15, 23, 42);
-      doc.text(`XP: ${user.xp.toLocaleString()}`, xpX + statW / 2, statY + 13, {
-        align: 'center',
-      });
-
-      doc.setFillColor(palette.statFill[0], palette.statFill[1], palette.statFill[2]);
-      doc.setDrawColor(203, 213, 225);
-      doc.setLineWidth(0.55);
-      doc.roundedRect(streakX, statY, statW, statH, 4.5, 4.5, 'FD');
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.5);
-      doc.setTextColor(180, 83, 9);
-      doc.text(
-        `Streak: ${user.streakDays} ${user.streakDays === 1 ? 'Day' : 'Days'}`,
-        streakX + statW / 2,
-        statY + 13,
-        { align: 'center' }
-      );
-    };
-
-    const drawTableHeader = (topY: number) => {
-      doc.setFillColor(15, 36, 71);
-      doc.roundedRect(contentLeft, topY, contentW, 20, 4, 4, 'F');
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.8);
-      doc.setTextColor(255, 255, 255);
-      doc.text('RANK', contentLeft + 22, topY + 13, { align: 'center' });
-      doc.text('LEARNER & ACCOUNT', contentLeft + 52, topY + 13, { align: 'left' });
-      doc.text('LEVEL', contentLeft + 305, topY + 13, { align: 'center' });
-      doc.text('STREAK', contentLeft + 388, topY + 13, { align: 'center' });
-      doc.text('EARNED XP', contentRight - 10, topY + 13, { align: 'right' });
-    };
-
-    const drawSignaturesFooter = () => {
-      const footerTop = 720;
-      doc.setDrawColor(203, 213, 225);
-      doc.setLineWidth(0.7);
-      doc.line(contentLeft, footerTop, contentRight, footerTop);
-
-      const leftSigCx = contentLeft + 108;
-      const rightSigCx = contentRight - 108;
-      const sigLineY = 768;
-      const sigHalfW = 86;
-
-      // Secretary Line
-      doc.setDrawColor(15, 36, 71);
-      doc.setLineWidth(1.0);
-      doc.line(leftSigCx - sigHalfW, sigLineY, leftSigCx + sigHalfW, sigLineY);
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(9.5);
-      doc.setTextColor(15, 23, 42);
-      doc.text('Secretary', leftSigCx, sigLineY + 14, { align: 'center' });
-
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.5);
-      doc.setTextColor(100, 116, 139);
-      doc.text('Academic Registry & Verification', leftSigCx, sigLineY + 25, {
-        align: 'center',
-      });
-
-      // Center Official Honor Roll Seal
-      const sealCy = 763;
-      doc.setFillColor(254, 249, 231);
-      doc.setDrawColor(180, 131, 26);
-      doc.setLineWidth(1.3);
-      doc.circle(centerX, sealCy, 23, 'FD');
-
-      doc.setDrawColor(15, 36, 71);
-      doc.setLineWidth(0.6);
-      doc.circle(centerX, sealCy, 19, 'S');
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(5.8);
-      doc.setTextColor(180, 131, 26);
-      doc.text('OFFICIAL', centerX, sealCy - 6.5, { align: 'center' });
-
-      doc.setFont('times', 'bold');
-      doc.setFontSize(7.4);
-      doc.setTextColor(15, 36, 71);
-      doc.text('HONOR ROLL', centerX, sealCy + 2.2, { align: 'center' });
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(5.8);
-      doc.setTextColor(71, 85, 105);
-      doc.text(String(new Date().getFullYear()), centerX, sealCy + 10.5, { align: 'center' });
-
-      // Principal Line
-      doc.setDrawColor(15, 36, 71);
-      doc.setLineWidth(1.0);
-      doc.line(rightSigCx - sigHalfW, sigLineY, rightSigCx + sigHalfW, sigLineY);
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(9.5);
-      doc.setTextColor(15, 23, 42);
-      doc.text('Principal', rightSigCx, sigLineY + 14, { align: 'center' });
-
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.5);
-      doc.setTextColor(100, 116, 139);
-      doc.text('School Principal / Academic Director', rightSigCx, sigLineY + 25, {
-        align: 'center',
-      });
-
-      // Bottom Caption inside Frame
-      drawPdfUnicodeSafeText(
-        doc,
-        `${PI_BRAND.name}  •  Official Academic Leaderboard & Honor Roll Transcript`,
-        centerX,
-        806,
-        {
-          align: 'center',
-          fontSizePt: 7.2,
-          fontStyle: 'normal',
-          rgb: [148, 163, 184],
-          hex: '#94a3b8',
-          maxWidthPt: contentW,
-        }
-      );
-    };
-
-    // ==================== PAGE 1 ====================
-    drawPageFrame();
-
-    // 1. "π Angkor English" Brand Mark & Title Header
-    if (piBrandLockup) {
-      doc.addImage(
-        piBrandLockup.dataUrl,
-        'PNG',
-        centerX - piBrandLockup.widthPt / 2,
-        36,
-        piBrandLockup.widthPt,
-        piBrandLockup.heightPt
-      );
-    } else {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(11);
-      doc.setTextColor(15, 36, 71);
-      doc.text('Angkor English', centerX, 53, { align: 'center' });
-    }
-
-    doc.setFont('times', 'bold');
-    doc.setFontSize(19.5);
-    doc.setTextColor(11, 31, 68);
-    doc.text('OFFICIAL STUDENT HONOR ROLL', centerX, 84, { align: 'center' });
-
-    const scopeText =
-      levelFilter === 'all' ? 'All Levels (A1-C2)' : `${formatLevelShort(levelFilter)} Level`;
-    const sortText = sortMetric === 'xp' ? 'Sorted by Earned XP' : 'Sorted by Daily Streak';
-    const metaText = `Issued: ${issuedDateLabel}   |   Scope: ${scopeText}   |   ${sortText}   |   Total Learners: ${leaderboardList.length}`;
-
-    doc.setFillColor(241, 245, 249);
-    doc.setDrawColor(203, 213, 225);
-    doc.setLineWidth(0.55);
-    doc.roundedRect(contentLeft + 20, 93, contentW - 40, 17, 5, 5, 'FD');
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.6);
-    doc.setTextColor(51, 65, 85);
-    doc.text(metaText, centerX, 104.2, { align: 'center' });
-
-    doc.setDrawColor(212, 175, 55);
-    doc.setLineWidth(0.7);
-    doc.line(contentLeft, 118, contentRight, 118);
-
-    // 2. Top 3 Podium Pyramid: Rank #1 Centered on Top, Rank #2 (Left) & Rank #3 (Right) Below
-    const rank1W = 290;
-    const rank1H = 92;
-    const rank1X = centerX - rank1W / 2;
-    const rank1Y = 126;
-    drawPodiumCard({
-      rank: 1,
-      user: topOne,
-      x: rank1X,
-      y: rank1Y,
-      w: rank1W,
-      h: rank1H,
-    });
-
-    let tableSectionStartY = rank1Y + rank1H + 14;
-
-    if (topTwo || topThreeUser) {
-      const row2Y = rank1Y + rank1H + 10;
-      const row2H = 90;
-      const row2Gap = 15;
-      const row2CardW = (contentW - row2Gap) / 2;
-
-      if (topTwo && topThreeUser) {
-        drawPodiumCard({
-          rank: 2,
-          user: topTwo,
-          x: contentLeft,
-          y: row2Y,
-          w: row2CardW,
-          h: row2H,
-        });
-        drawPodiumCard({
-          rank: 3,
-          user: topThreeUser,
-          x: contentLeft + row2CardW + row2Gap,
-          y: row2Y,
-          w: row2CardW,
-          h: row2H,
-        });
-      } else if (topTwo) {
-        drawPodiumCard({
-          rank: 2,
-          user: topTwo,
-          x: centerX - row2CardW / 2,
-          y: row2Y,
-          w: row2CardW,
-          h: row2H,
-        });
-      }
-      tableSectionStartY = row2Y + row2H + 14;
-    }
-
-    // 3. Full Multi-User Rankings Table (#1, #2, #3, #4...)
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.setTextColor(15, 36, 71);
-    doc.text('COMPLETE STUDENT RANKINGS', contentLeft, tableSectionStartY);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text(
-      `Showing all ${leaderboardList.length} ranked learners`,
-      contentRight,
-      tableSectionStartY,
-      { align: 'right' }
-    );
-
-    const rowH = 21;
-    let currentY = tableSectionStartY + 6;
-    drawTableHeader(currentY);
-    currentY += 20;
-
-    const singlePageFooterLimitY = 710;
-    const multiPageBottomLimitY = 776;
-    const fitsOnOnePage =
-      currentY + leaderboardList.length * rowH <= singlePageFooterLimitY;
-
-    leaderboardList.forEach((u, index) => {
-      const rankNum = index + 1;
-      const limitY = fitsOnOnePage ? singlePageFooterLimitY : multiPageBottomLimitY;
-
-      if (currentY + rowH > limitY) {
-        doc.addPage('a4', 'portrait');
-        drawPageFrame();
-
-        if (piBrandLockup) {
-          doc.addImage(
-            piBrandLockup.dataUrl,
-            'PNG',
-            contentLeft,
-            36,
-            piBrandLockup.widthPt * 0.82,
-            piBrandLockup.heightPt * 0.82
-          );
-        }
-        doc.setFont('times', 'bold');
-        doc.setFontSize(13);
-        doc.setTextColor(11, 31, 68);
-        doc.text('OFFICIAL STUDENT HONOR ROLL (CONTINUED)', contentRight, 51, {
-          align: 'right',
-        });
-
-        doc.setDrawColor(212, 175, 55);
+        doc.setDrawColor(15, 36, 71);
         doc.setLineWidth(0.6);
-        doc.line(contentLeft, 66, contentRight, 66);
+        doc.circle(centerX, sealCy, 19, 'S');
 
-        currentY = 76;
-        drawTableHeader(currentY);
-        currentY += 20;
-      }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(5.8);
+        doc.setTextColor(180, 131, 26);
+        doc.text('OFFICIAL', centerX, sealCy - 6.5, { align: 'center' });
 
-      // Row Background
-      if (rankNum === 1) {
-        doc.setFillColor(254, 249, 231);
-      } else if (u.isCurrentUser) {
-        doc.setFillColor(238, 242, 255);
-      } else if (index % 2 === 1) {
-        doc.setFillColor(248, 250, 252);
-      } else {
-        doc.setFillColor(255, 255, 255);
-      }
-      doc.setDrawColor(226, 232, 240);
-      doc.setLineWidth(0.5);
-      doc.rect(contentLeft, currentY, contentW, rowH, 'FD');
+        doc.setFont('times', 'bold');
+        doc.setFontSize(7.4);
+        doc.setTextColor(15, 36, 71);
+        doc.text('HONOR ROLL', centerX, sealCy + 2.2, { align: 'center' });
 
-      const rowBaselineY = currentY + 13.8;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(5.8);
+        doc.setTextColor(71, 85, 105);
+        doc.text(String(new Date().getFullYear()), centerX, sealCy + 10.5, { align: 'center' });
 
-      // Rank Cell
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.2);
-      if (rankNum === 1) doc.setTextColor(180, 131, 26);
-      else if (rankNum === 2) doc.setTextColor(51, 65, 85);
-      else if (rankNum === 3) doc.setTextColor(154, 52, 18);
-      else doc.setTextColor(71, 85, 105);
-      doc.text(`#${rankNum}`, contentLeft + 22, rowBaselineY, { align: 'center' });
+        // Principal Line
+        doc.setDrawColor(15, 36, 71);
+        doc.setLineWidth(1.0);
+        doc.line(rightSigCx - sigHalfW, sigLineY, rightSigCx + sigHalfW, sigLineY);
 
-      // Learner Name & Account Cell
-      const displayName = `${(u.fullName || '').trim() || 'Learner'}${u.isCurrentUser ? ' (YOU)' : ''}`;
-      drawPdfUnicodeSafeText(doc, displayName, contentLeft + 52, currentY + 10.5, {
-        align: 'left',
-        fontSizePt: 8.3,
-        fontStyle: 'bold',
-        rgb: [15, 23, 42],
-        hex: '#0f172a',
-        maxWidthPt: 205,
-      });
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text('Principal', rightSigCx, sigLineY + 14, { align: 'center' });
 
-      doc.setFont('courier', 'normal');
-      doc.setFontSize(6.8);
-      doc.setTextColor(100, 116, 139);
-      doc.text(u.displayIdentifier, contentLeft + 52, currentY + 18.2, { align: 'left' });
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text('School Principal / Academic Director', rightSigCx, sigLineY + 25, {
+          align: 'center',
+        });
 
-      // Level Cell
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.4);
-      if (u.level === 'advanced') doc.setTextColor(109, 40, 217);
-      else if (u.level === 'intermediate') doc.setTextColor(29, 78, 216);
-      else doc.setTextColor(4, 120, 87);
-      doc.text(formatLevelShort(u.level), contentLeft + 305, rowBaselineY, {
-        align: 'center',
-      });
+        // Bottom Caption inside Frame
+        drawPdfUnicodeSafeText(
+          doc,
+          `${PI_BRAND.name}  •  Official Top 3 Academic Honor Roll`,
+          centerX,
+          805,
+          {
+            align: 'center',
+            fontSizePt: 7.4,
+            fontStyle: 'normal',
+            rgb: [148, 163, 184],
+            hex: '#94a3b8',
+            maxWidthPt: contentW,
+          }
+        );
+      };
 
-      // Streak Cell
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
-      doc.setTextColor(180, 83, 9);
-      doc.text(
-        `${u.streakDays} ${u.streakDays === 1 ? 'Day' : 'Days'}`,
-        contentLeft + 388,
-        rowBaselineY,
-        { align: 'center' }
-      );
-
-      // Earned XP Cell
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.5);
-      doc.setTextColor(15, 23, 42);
-      doc.text(`${u.xp.toLocaleString()} XP`, contentRight - 10, rowBaselineY, {
-        align: 'right',
-      });
-
-      currentY += rowH;
-    });
-
-    // If multi-page rows ran past the signature zone on the final page, add a clean framed signature block page
-    if (currentY > singlePageFooterLimitY) {
-      doc.addPage('a4', 'portrait');
+      // ==================== SINGLE-PAGE TOP 3 HONOR ROLL ====================
       drawPageFrame();
+
+      // 1. "π Angkor English" Brand Mark & Title Header
       if (piBrandLockup) {
         doc.addImage(
           piBrandLockup.dataUrl,
           'PNG',
           centerX - piBrandLockup.widthPt / 2,
-          36,
+          40,
           piBrandLockup.widthPt,
           piBrandLockup.heightPt
         );
+      } else {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(12);
+        doc.setTextColor(15, 36, 71);
+        doc.text('Angkor English', centerX, 56, { align: 'center' });
       }
+
+      doc.setFont('times', 'bold');
+      doc.setFontSize(21);
+      doc.setTextColor(11, 31, 68);
+      doc.text('OFFICIAL STUDENT HONOR ROLL', centerX, 92, { align: 'center' });
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.8);
+      doc.setTextColor(180, 131, 26);
+      doc.text('TOP 3 HONORED LEARNERS', centerX, 108, { align: 'center' });
+
+      const topCount = [topOne, topTwo, topThreeUser].filter(Boolean).length;
+      const scopeText =
+        levelFilter === 'all' ? 'All Levels (A1-C2)' : `${formatLevelShort(levelFilter)} Level`;
+      const sortText = sortMetric === 'xp' ? 'Sorted by Earned XP' : 'Sorted by Daily Streak';
+      const metaText = `Issued: ${issuedDateLabel}   |   Scope: ${scopeText}   |   ${sortText}   |   Top ${topCount} Honorees`;
+
+      doc.setFillColor(241, 245, 249);
+      doc.setDrawColor(203, 213, 225);
+      doc.setLineWidth(0.55);
+      doc.roundedRect(contentLeft + 16, 117, contentW - 32, 18, 5.5, 5.5, 'FD');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.6);
+      doc.setTextColor(51, 65, 85);
+      doc.text(metaText, centerX, 128.6, { align: 'center' });
+
+      doc.setDrawColor(212, 175, 55);
+      doc.setLineWidth(0.8);
+      doc.line(contentLeft, 146, contentRight, 146);
+
+      // 2. Top 3 Podium Pyramid ONLY (No lower #4+ rankings table):
+      //    Rank #1 Centered Hero Card on Top; Rank #2 (Left) & Rank #3 (Right) Below
+      const rank1W = 340;
+      const rank1H = 252;
+      const rank1X = centerX - rank1W / 2;
+      const rank1Y = topTwo || topThreeUser ? 164 : 260;
+
+      drawPodiumCard({
+        rank: 1,
+        user: topOne,
+        avatarPng: avatar1Png,
+        x: rank1X,
+        y: rank1Y,
+        w: rank1W,
+        h: rank1H,
+      });
+
+      if (topTwo || topThreeUser) {
+        const row2Y = rank1Y + rank1H + 22;
+        const row2H = 244;
+        const row2Gap = 17;
+        const row2CardW = (contentW - row2Gap) / 2;
+
+        if (topTwo && topThreeUser) {
+          drawPodiumCard({
+            rank: 2,
+            user: topTwo,
+            avatarPng: avatar2Png,
+            x: contentLeft,
+            y: row2Y,
+            w: row2CardW,
+            h: row2H,
+          });
+          drawPodiumCard({
+            rank: 3,
+            user: topThreeUser,
+            avatarPng: avatar3Png,
+            x: contentLeft + row2CardW + row2Gap,
+            y: row2Y,
+            w: row2CardW,
+            h: row2H,
+          });
+        } else if (topTwo) {
+          drawPodiumCard({
+            rank: 2,
+            user: topTwo,
+            avatarPng: avatar2Png,
+            x: centerX - row2CardW / 2,
+            y: row2Y,
+            w: row2CardW,
+            h: row2H,
+          });
+        }
+      }
+
+      // 3. Secretary & Principal Signature Lines + Official Seal
+      drawSignaturesFooter();
+
+      const dateSlug = new Date().toISOString().split('T')[0];
+      doc.save(`pi-angkor-english-honor-roll-${dateSlug}.pdf`);
+    } finally {
+      setIsExportingPdf(false);
     }
-
-    // 4. Secretary & Principal Signature Lines
-    drawSignaturesFooter();
-
-    const dateSlug = new Date().toISOString().split('T')[0];
-    doc.save(`pi-angkor-english-honor-roll-${dateSlug}.pdf`);
   };
 
   const RankingPdfBtn = ({ accent = '#d97706' }: { accent?: string }) => {
@@ -1115,13 +1222,21 @@ export const GlobalLeaderboard: React.FC<GlobalLeaderboardProps> = ({ progress }
       <button
         type="button"
         id="btn-download-ranking-pdf"
-        disabled={!topOne}
-        onClick={downloadHonorRollPdf}
+        disabled={!topOne || isExportingPdf}
+        onClick={() => void downloadHonorRollPdf()}
         style={{ backgroundColor: safeHex }}
         className="px-4 py-2 rounded-xl text-white text-xs font-bold shadow-sm hover:brightness-110 active:scale-95 disabled:opacity-50 transition cursor-pointer inline-flex items-center gap-1.5"
       >
         <Download className="w-3.5 h-3.5" />
-        <span>{isEn ? 'Download Ranking PDF' : 'ទាញយកតារាងកិត្តិយស PDF'}</span>
+        <span>
+          {isExportingPdf
+            ? isEn
+              ? 'Generating PDF...'
+              : 'កំពុងបង្កើត PDF...'
+            : isEn
+            ? 'Download Ranking PDF'
+            : 'ទាញយកតារាងកិត្តិយស PDF'}
+        </span>
       </button>
     );
   };
@@ -1610,13 +1725,13 @@ export const GlobalLeaderboard: React.FC<GlobalLeaderboardProps> = ({ progress }
         )}
       </div>
 
-      {/* Hidden A4 Portrait Framed Honor Roll Print Sheet (Matches PDF Export Structure) */}
+      {/* Hidden A4 Portrait Framed Top 3 Honor Roll Print Sheet (Matches PDF Export Structure) */}
       {topOne && (
         <div
           id="leaderboard-top3-print-sheet"
           className="hidden print:flex flex-col justify-between bg-[#fcfbf7] text-slate-900 border-[3px] border-[#0f2447] ring-1 ring-inset ring-[#c59b27] p-6"
         >
-          <div className="space-y-4">
+          <div className="space-y-5">
             {/* Header with π Angkor English Mark */}
             <div className="text-center border-b border-amber-500/50 pb-3">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-amber-400 text-xs font-extrabold text-[#0f2447]">
@@ -1629,68 +1744,125 @@ export const GlobalLeaderboard: React.FC<GlobalLeaderboardProps> = ({ progress }
                 OFFICIAL STUDENT HONOR ROLL
               </h1>
               <p className="text-[11px] text-slate-600 mt-0.5">
-                Academic Leaderboard & Honor Roll · Issued on {issuedDateLabel} · {leaderboardList.length} Learners
+                Top 3 Honored Learners · Issued on {issuedDateLabel}
               </p>
             </div>
 
-            {/* Podium Pyramid: Rank #1 Centered on Top, Rank #2 (Left) & Rank #3 (Right) Below */}
-            <div className="space-y-2.5">
-              <div className="max-w-xs mx-auto rounded-xl border-2 border-amber-600 bg-amber-50/50 p-3 text-center">
+            {/* Podium Pyramid ONLY: Rank #1 Centered on Top, Rank #2 (Left) & Rank #3 (Right) Below */}
+            <div className="space-y-4">
+              <div className="max-w-sm mx-auto rounded-xl border-2 border-amber-600 bg-amber-50/50 p-4 text-center">
                 <div className="py-1 px-2.5 rounded-md bg-[#0f2447] text-amber-300 text-[10px] font-extrabold uppercase tracking-wider">
                   RANK #1 • GOLD CHAMPION
                 </div>
-                <div className="font-black text-sm text-slate-900 mt-1.5">{topOne.fullName}</div>
+                <div className="relative w-20 h-20 mx-auto mt-3">
+                  <div className="w-20 h-20 rounded-full p-0.5 bg-gradient-to-tr from-amber-600 to-yellow-300 overflow-hidden">
+                    {topOne.avatarUrl ? (
+                      <img
+                        src={topOne.avatarUrl}
+                        alt={topOne.fullName}
+                        className="w-full h-full object-cover rounded-full bg-white"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="w-full h-full rounded-full bg-gradient-to-br from-[#1e3a8a] to-[#b4831a] text-white font-extrabold text-xl flex items-center justify-center">
+                        {getLearnerInitials(topOne.fullName)}
+                      </div>
+                    )}
+                  </div>
+                  <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-amber-100 border border-amber-600 text-amber-900 font-serif font-bold text-[10px] flex items-center justify-center">
+                    #1
+                  </span>
+                </div>
+                <div className="font-black text-base text-slate-900 mt-2">{topOne.fullName}</div>
                 <div className="text-[10px] font-mono text-slate-500">
                   {topOne.displayIdentifier} • {formatLevelShort(topOne.level)}
                 </div>
-                <div className="grid grid-cols-2 gap-2 mt-2 pt-2 border-t border-amber-300/60 text-[11px] font-bold">
-                  <div className="rounded bg-white border border-slate-200 py-1">
+                <div className="grid grid-cols-2 gap-2 mt-3 pt-2 border-t border-amber-300/60 text-[11px] font-bold">
+                  <div className="rounded bg-white border border-slate-200 py-1.5">
                     XP: {topOne.xp.toLocaleString()}
                   </div>
-                  <div className="rounded bg-white border border-slate-200 py-1 text-amber-800">
+                  <div className="rounded bg-white border border-slate-200 py-1.5 text-amber-800">
                     Streak: {topOne.streakDays} Days
                   </div>
                 </div>
               </div>
 
               {(topTwo || topThreeUser) && (
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-4">
                   {topTwo && (
-                    <div className="rounded-xl border border-slate-400 bg-white p-2.5 text-center">
+                    <div className="rounded-xl border border-slate-400 bg-white p-3.5 text-center">
                       <div className="py-1 px-2 rounded-md bg-slate-800 text-slate-100 text-[10px] font-extrabold uppercase">
                         RANK #2 • SILVER HONORS
                       </div>
-                      <div className="font-bold text-xs text-slate-900 mt-1.5">{topTwo.fullName}</div>
+                      <div className="relative w-16 h-16 mx-auto mt-2.5">
+                        <div className="w-16 h-16 rounded-full p-0.5 bg-gradient-to-tr from-slate-600 to-slate-300 overflow-hidden">
+                          {topTwo.avatarUrl ? (
+                            <img
+                              src={topTwo.avatarUrl}
+                              alt={topTwo.fullName}
+                              className="w-full h-full object-cover rounded-full bg-white"
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <div className="w-full h-full rounded-full bg-gradient-to-br from-slate-800 to-slate-500 text-white font-extrabold text-lg flex items-center justify-center">
+                              {getLearnerInitials(topTwo.fullName)}
+                            </div>
+                          )}
+                        </div>
+                        <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-slate-100 border border-slate-600 text-slate-800 font-serif font-bold text-[9px] flex items-center justify-center">
+                          #2
+                        </span>
+                      </div>
+                      <div className="font-bold text-sm text-slate-900 mt-2">{topTwo.fullName}</div>
                       <div className="text-[10px] font-mono text-slate-500">
                         {topTwo.displayIdentifier} • {formatLevelShort(topTwo.level)}
                       </div>
-                      <div className="grid grid-cols-2 gap-1.5 mt-1.5 pt-1.5 border-t border-slate-200 text-[10px] font-bold">
-                        <div className="rounded bg-slate-50 border border-slate-200 py-0.5">
+                      <div className="grid grid-cols-2 gap-1.5 mt-2 pt-2 border-t border-slate-200 text-[10px] font-bold">
+                        <div className="rounded bg-slate-50 border border-slate-200 py-1">
                           XP: {topTwo.xp.toLocaleString()}
                         </div>
-                        <div className="rounded bg-slate-50 border border-slate-200 py-0.5 text-amber-800">
-                          Streak: {topTwo.streakDays}d
+                        <div className="rounded bg-slate-50 border border-slate-200 py-1 text-amber-800">
+                          Streak: {topTwo.streakDays} Days
                         </div>
                       </div>
                     </div>
                   )}
                   {topThreeUser && (
-                    <div className="rounded-xl border border-orange-800/70 bg-white p-2.5 text-center">
+                    <div className="rounded-xl border border-orange-800/70 bg-white p-3.5 text-center">
                       <div className="py-1 px-2 rounded-md bg-orange-950 text-orange-200 text-[10px] font-extrabold uppercase">
                         RANK #3 • BRONZE HONORS
                       </div>
-                      <div className="font-bold text-xs text-slate-900 mt-1.5">
+                      <div className="relative w-16 h-16 mx-auto mt-2.5">
+                        <div className="w-16 h-16 rounded-full p-0.5 bg-gradient-to-tr from-orange-800 to-amber-400 overflow-hidden">
+                          {topThreeUser.avatarUrl ? (
+                            <img
+                              src={topThreeUser.avatarUrl}
+                              alt={topThreeUser.fullName}
+                              className="w-full h-full object-cover rounded-full bg-white"
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <div className="w-full h-full rounded-full bg-gradient-to-br from-orange-900 to-amber-700 text-white font-extrabold text-lg flex items-center justify-center">
+                              {getLearnerInitials(topThreeUser.fullName)}
+                            </div>
+                          )}
+                        </div>
+                        <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-orange-100 border border-orange-800 text-orange-900 font-serif font-bold text-[9px] flex items-center justify-center">
+                          #3
+                        </span>
+                      </div>
+                      <div className="font-bold text-sm text-slate-900 mt-2">
                         {topThreeUser.fullName}
                       </div>
                       <div className="text-[10px] font-mono text-slate-500">
                         {topThreeUser.displayIdentifier} • {formatLevelShort(topThreeUser.level)}
                       </div>
-                      <div className="grid grid-cols-2 gap-1.5 mt-1.5 pt-1.5 border-t border-slate-200 text-[10px] font-bold">
-                        <div className="rounded bg-orange-50/40 border border-slate-200 py-0.5">
+                      <div className="grid grid-cols-2 gap-1.5 mt-2 pt-2 border-t border-slate-200 text-[10px] font-bold">
+                        <div className="rounded bg-orange-50/40 border border-slate-200 py-1">
                           XP: {topThreeUser.xp.toLocaleString()}
                         </div>
-                        <div className="rounded bg-orange-50/40 border border-slate-200 py-0.5 text-amber-800">
-                          Streak: {topThreeUser.streakDays}d
+                        <div className="rounded bg-orange-50/40 border border-slate-200 py-1 text-amber-800">
+                          Streak: {topThreeUser.streakDays} Days
                         </div>
                       </div>
                     </div>
@@ -1698,37 +1870,6 @@ export const GlobalLeaderboard: React.FC<GlobalLeaderboardProps> = ({ progress }
                 </div>
               )}
             </div>
-
-            {/* Full Rankings Table */}
-            <table className="w-full text-left border-collapse border border-slate-300 text-[10px]">
-              <thead>
-                <tr className="bg-[#0f2447] text-white uppercase">
-                  <th className="py-1.5 px-2 text-center w-12">Rank</th>
-                  <th className="py-1.5 px-2">Learner & Account</th>
-                  <th className="py-1.5 px-2 text-center">Level</th>
-                  <th className="py-1.5 px-2 text-center">Streak</th>
-                  <th className="py-1.5 px-2 text-right">Earned XP</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {leaderboardList.map((u, idx) => (
-                  <tr key={u.id} className={idx === 0 ? 'bg-amber-50/60' : 'bg-white'}>
-                    <td className="py-1 px-2 text-center font-bold">#{idx + 1}</td>
-                    <td className="py-1 px-2">
-                      <span className="font-bold text-slate-900">{u.fullName}</span>
-                      <span className="text-slate-500 font-mono ml-1.5">({u.displayIdentifier})</span>
-                    </td>
-                    <td className="py-1 px-2 text-center font-semibold uppercase">
-                      {formatLevelShort(u.level)}
-                    </td>
-                    <td className="py-1 px-2 text-center font-semibold text-amber-800">
-                      {u.streakDays} Days
-                    </td>
-                    <td className="py-1 px-2 text-right font-bold">{u.xp.toLocaleString()} XP</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </div>
 
           {/* Secretary & Principal Signature Lines */}

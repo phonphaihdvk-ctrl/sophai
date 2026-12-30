@@ -42,6 +42,12 @@ import {
 } from './quiz/phoneticsQuizzes';
 import { BEGINNER_ALPHABET_QUIZ } from './quiz/alphabetFoundationQuiz';
 import { BEGINNER_OBJECT_QUIZ } from './whatIsAnObjectLesson';
+import { BEGINNER_PRONOUN_QUIZ } from './pronounLesson';
+import {
+  BEGINNER_ARTICLES_QUIZ,
+  INTERMEDIATE_ARTICLES_QUIZ,
+  ADVANCED_ARTICLES_QUIZ,
+} from './articlesLessons';
 import { GENERAL_STANDARDIZED_QUESTIONS } from './generalStandardizedQuizzes';
 
 export { GENERAL_STANDARDIZED_QUESTIONS };
@@ -64,6 +70,8 @@ const ALL_RAW_QUESTIONS: QuizQuestion[] = [
   ...BEGINNER_LESSON_7_QUIZ,
   ...BEGINNER_TIME_09_QUIZ,
   ...BEGINNER_OBJECT_QUIZ,
+  ...BEGINNER_PRONOUN_QUIZ,
+  ...BEGINNER_ARTICLES_QUIZ,
   ...INTERMEDIATE_PHONETICS_01_QUIZ,
   ...INTERMEDIATE_LESSON_1_QUIZ,
   ...INTERMEDIATE_LESSON_2_QUIZ,
@@ -74,12 +82,14 @@ const ALL_RAW_QUESTIONS: QuizQuestion[] = [
   ...INTERMEDIATE_LESSON_7_QUIZ,
   ...INTERMEDIATE_LESSON_8_QUIZ,
   ...INTERMEDIATE_TIME_09_QUIZ,
+  ...INTERMEDIATE_ARTICLES_QUIZ,
   ...ADVANCED_PHONETICS_01_QUIZ,
   ...ADVANCED_LESSON_1_QUIZ,
   ...ADVANCED_LESSON_2_QUIZ,
   ...ADVANCED_LESSON_3_QUIZ,
   ...ADVANCED_LESSON_4_QUIZ,
   ...ADVANCED_TIME_09_QUIZ,
+  ...ADVANCED_ARTICLES_QUIZ,
 ];
 
 // Strictly remove any duplicate questions across lessons/quizzes by ID and prompt
@@ -114,6 +124,8 @@ export const STRUCTURED_LESSON_QUIZZES: Record<string, QuizQuestion[]> = {
   'beg-7': BEGINNER_LESSON_7_QUIZ,
   'beg-time-09': BEGINNER_TIME_09_QUIZ,
   'lesson-what-is-an-object': BEGINNER_OBJECT_QUIZ,
+  'lesson-what-is-a-pronoun': BEGINNER_PRONOUN_QUIZ,
+  'lesson-articles-part-1': BEGINNER_ARTICLES_QUIZ,
   'int-phonetics-01': INTERMEDIATE_PHONETICS_01_QUIZ,
   'int-1': INTERMEDIATE_LESSON_1_QUIZ,
   'int-2': INTERMEDIATE_LESSON_2_QUIZ,
@@ -124,10 +136,12 @@ export const STRUCTURED_LESSON_QUIZZES: Record<string, QuizQuestion[]> = {
   'int-7': INTERMEDIATE_LESSON_7_QUIZ,
   'int-8': INTERMEDIATE_LESSON_8_QUIZ,
   'int-time-09': INTERMEDIATE_TIME_09_QUIZ,
+  'lesson-articles-part-2': INTERMEDIATE_ARTICLES_QUIZ,
   'adv-phonetics-01': ADVANCED_PHONETICS_01_QUIZ,
   'adv-1': ADVANCED_LESSON_1_QUIZ,
   'adv-2': ADVANCED_LESSON_2_QUIZ,
   'adv-3': ADVANCED_LESSON_3_QUIZ,
   'adv-4': ADVANCED_LESSON_4_QUIZ,
   'adv-time-09': ADVANCED_TIME_09_QUIZ,
+  'lesson-articles-part-3': ADVANCED_ARTICLES_QUIZ,
 };

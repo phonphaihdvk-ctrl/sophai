@@ -12,6 +12,19 @@ export interface ObjectQuizItem {
   explanationKh: string;
 }
 
+export interface ObjectFillQuizItem {
+  id: string;
+  beforeBlank: string;
+  afterBlank: string;
+  hintEn: string;
+  hintKh: string;
+  acceptedAnswers: string[];
+  displayAnswer: string;
+  typeLabel: string;
+  explanationEn: string;
+  explanationKh: string;
+}
+
 export const OBJECT_LESSON_DATA = {
   id: 'lesson-what-is-an-object',
   level: 'beginner' as const,
@@ -232,7 +245,89 @@ export const OBJECT_LESSON_DATA = {
       explanationEn: '"know" is a stative verb, so we use "I know the answer." (no -ing) with "the answer" as the Object.',
       explanationKh: '«know» ជា Stative Verb មិនប្រើ -ing ទេ ដូច្នេះ «I know the answer.» ត្រឹមត្រូវ។',
     },
+    {
+      id: 'obj-q6',
+      questionEn: 'In "I read a book.", what role does "a book" play?',
+      questionKh: 'ក្នុងប្រយោគ «I read a book.» តើ «a book» មានតួនាទីជាអ្វី?',
+      sentence: 'I read a book.',
+      highlightedWord: 'book',
+      options: [
+        { key: 'A', en: 'Subject', kh: 'ប្រធាន (Subject)' },
+        { key: 'B', en: 'Object (Noun)', kh: 'កម្មបទ (Object - នាម)' },
+        { key: 'C', en: 'Adjective Complement', kh: 'គុណនាមបំពេញន័យ' },
+        { key: 'D', en: 'Linking Verb', kh: 'កិរិយាសព្ទភ្ជាប់' },
+      ],
+      correctKey: 'B',
+      explanationEn: '"a book" receives the action verb "read", so it acts as the Object.',
+      explanationKh: '«a book» ទទួលអំពើពីកិរិយាសព្ទ «read» ដូច្នេះវាជា Object (កម្មបទ)។',
+    },
+    {
+      id: 'obj-q7',
+      questionEn: 'In "They are at school.", why is "at school" NOT an Object?',
+      questionKh: 'ក្នុង «They are at school.» ហេតុអ្វីបានជា «at school» មិនមែនជា Object?',
+      sentence: 'They are at school.',
+      highlightedWord: 'school',
+      options: [
+        { key: 'A', en: 'Because "are" is a linking verb followed by a place Complement', kh: 'ព្រោះ "are" ជា Linking Verb តាមដោយ Complement បង្ហាញទីកន្លែង' },
+        { key: 'B', en: 'Because "They" is plural', kh: 'ព្រោះ "They" ជាពហុវចនៈ' },
+        { key: 'C', en: 'Because "school" is a verb', kh: 'ព្រោះ "school" ជាកិរិយាសព្ទ' },
+        { key: 'D', en: 'Because it has a capital letter', kh: 'ព្រោះវាមានអក្សរធំ' },
+      ],
+      correctKey: 'A',
+      explanationEn: 'Linking verbs (be, seem, become) never take an Object; "at school" is a Place Complement (C).',
+      explanationKh: 'Linking Verbs មិនមាន Object ទេ ដូច្នេះ «at school» គឺជា Place Complement (C)។',
+    },
   ] as ObjectQuizItem[],
+  fillQuiz: [
+    {
+      id: 'obj-fill-1',
+      beforeBlank: 'I like ',
+      afterBlank: '. (noun object for songs/melody)',
+      hintEn: 'Noun Object from the lesson (music)',
+      hintKh: 'នាមជា Object ពីមេរៀន (music)',
+      acceptedAnswers: ['music'],
+      displayAnswer: 'music',
+      typeLabel: 'Stative Verb + Noun Object',
+      explanationEn: '"music" is a noun acting as the Object after the stative verb "like".',
+      explanationKh: '«music» ជានាមដែលធ្វើជា Object នៅក្រោយ Stative Verb «like»។',
+    },
+    {
+      id: 'obj-fill-2',
+      beforeBlank: 'She knows ',
+      afterBlank: '. (object pronoun for a man)',
+      hintEn: 'Object Pronoun (me / him / her)',
+      hintKh: 'សព្វនាមកម្មបទសម្រាប់បុរស (him)',
+      acceptedAnswers: ['him'],
+      displayAnswer: 'him',
+      typeLabel: 'Object Pronoun',
+      explanationEn: '"him" is an Object Pronoun receiving the stative verb "knows".',
+      explanationKh: '«him» គឺជាសព្វនាមកម្មបទ (Object Pronoun) នៅក្រោយ «knows»។',
+    },
+    {
+      id: 'obj-fill-3',
+      beforeBlank: 'I read a ',
+      afterBlank: ' every night.',
+      hintEn: 'Noun Object you read (book)',
+      hintKh: 'នាមជា Object ដែលអ្នកអាន (book)',
+      acceptedAnswers: ['book'],
+      displayAnswer: 'book',
+      typeLabel: 'Action Verb + Object',
+      explanationEn: '"book" is a Noun receiving the action verb "read" (Sub + Verb + Object).',
+      explanationKh: '«book» ជានាមដែលធ្វើជា Object ទទួលអំពើពីកិរិយាសព្ទ «read»។',
+    },
+    {
+      id: 'obj-fill-4',
+      beforeBlank: 'In "She is happy.", "happy" is a ',
+      afterBlank: ' (not an Object).',
+      hintEn: 'Word starting with C (Complement)',
+      hintKh: 'ពាក្យផ្តើមដោយ C (Complement)',
+      acceptedAnswers: ['complement', 'c'],
+      displayAnswer: 'Complement',
+      typeLabel: 'Linking Verb Rule',
+      explanationEn: 'After linking verb "is", an adjective like "happy" is a Complement (C), never an Object.',
+      explanationKh: 'នៅក្រោយ Linking Verb «is» គុណនាម «happy» គឺជា Complement (C) មិនមែន Object ទេ។',
+    },
+  ] as ObjectFillQuizItem[],
 };
 
 export const BEGINNER_OBJECT_LESSON: Lesson = {
@@ -342,27 +437,101 @@ export const BEGINNER_OBJECT_LESSON: Lesson = {
   },
 };
 
-export const BEGINNER_OBJECT_QUIZ: QuizQuestion[] = OBJECT_LESSON_DATA.quiz.map((q) => {
-  const promptWithSentence =
-    q.sentence && !q.questionEn.includes(q.sentence) && !q.sentence.startsWith('Choose') && !q.sentence.startsWith('Rule check') && !q.sentence.startsWith('Stative verbs')
-      ? `${q.questionEn} ("${q.sentence}")`
-      : q.questionEn;
+export const BEGINNER_OBJECT_QUIZ: QuizQuestion[] = [
+  ...OBJECT_LESSON_DATA.quiz.map((q) => {
+    const promptWithSentence =
+      q.sentence && !q.questionEn.includes(q.sentence) && !q.sentence.startsWith('Choose') && !q.sentence.startsWith('Rule check') && !q.sentence.startsWith('Stative verbs')
+        ? `${q.questionEn} ("${q.sentence}")`
+        : q.questionEn;
 
-  return {
-    id: q.id,
+    return {
+      id: q.id,
+      level: 'beginner' as const,
+      lessonId: OBJECT_LESSON_DATA.id,
+      type: 'grammar' as const,
+      promptEn: promptWithSentence,
+      promptKh: q.questionKh,
+      audioText: q.highlightedWord ? `${q.questionEn} ${q.sentence}` : q.questionEn,
+      options: q.options.map((opt) => ({
+        id: opt.key,
+        text: opt.en,
+        subtext: opt.kh,
+      })),
+      correctOptionId: q.correctKey,
+      explanationEn: q.explanationEn,
+      explanationKh: q.explanationKh,
+    };
+  }),
+  {
+    id: 'obj-q8',
     level: 'beginner',
     lessonId: OBJECT_LESSON_DATA.id,
     type: 'grammar',
-    promptEn: promptWithSentence,
-    promptKh: q.questionKh,
-    audioText: q.highlightedWord ? `${q.questionEn} ${q.sentence}` : q.questionEn,
-    options: q.options.map((opt) => ({
-      id: opt.key,
-      text: opt.en,
-      subtext: opt.kh,
-    })),
-    correctOptionId: q.correctKey,
-    explanationEn: q.explanationEn,
-    explanationKh: q.explanationKh,
-  };
-});
+    promptEn: 'Fill in the blank with an Object Pronoun: "She knows ___."',
+    promptKh: 'បំពេញដោយសព្វនាមកម្មបទ (Object Pronoun)៖ "She knows ___."',
+    audioText: 'She knows him.',
+    options: [
+      { id: 'A', text: 'he', subtext: 'Subject Pronoun' },
+      { id: 'B', text: 'him', subtext: 'Object Pronoun' },
+      { id: 'C', text: 'happy', subtext: 'Adjective' },
+      { id: 'D', text: 'tall', subtext: 'Adjective' },
+    ],
+    correctOptionId: 'B',
+    explanationEn: '"him" is an Object Pronoun that correctly receives the verb "knows".',
+    explanationKh: '«him» គឺជា Object Pronoun ដែលត្រឹមត្រូវនៅក្រោយកិរិយាសព្ទ «knows»។',
+  },
+  {
+    id: 'obj-q9',
+    level: 'beginner',
+    lessonId: OBJECT_LESSON_DATA.id,
+    type: 'grammar',
+    promptEn: 'In "Sophea is a student.", what is "a student"?',
+    promptKh: 'ក្នុង «Sophea is a student.» តើ «a student» ជាអ្វី?',
+    audioText: 'Sophea is a student.',
+    options: [
+      { id: 'A', text: 'Complement (C) after linking verb "is"', subtext: 'បំពេញន័យ (Complement)' },
+      { id: 'B', text: 'Direct Object', subtext: 'កម្មបទផ្ទាល់' },
+      { id: 'C', text: 'Stative Verb', subtext: 'កិរិយាសព្ទសភាព' },
+      { id: 'D', text: 'Pronoun', subtext: 'សព្វនាម' },
+    ],
+    correctOptionId: 'A',
+    explanationEn: 'Because "is" is a linking verb, "a student" is a Noun Complement (C), not an Object.',
+    explanationKh: 'ព្រោះ «is» ជា Linking Verb ដូច្នេះ «a student» ជា Noun Complement (C)។',
+  },
+  {
+    id: 'obj-q10',
+    level: 'beginner',
+    lessonId: OBJECT_LESSON_DATA.id,
+    type: 'grammar',
+    promptEn: 'In "I see Sophea.", what role does "Sophea" play?',
+    promptKh: 'ក្នុង «I see Sophea.» តើ «Sophea» មានតួនាទីជាអ្វី?',
+    audioText: 'I see Sophea.',
+    options: [
+      { id: 'A', text: 'Linking Verb', subtext: 'កិរិយាសព្ទភ្ជាប់' },
+      { id: 'B', text: 'Adjective', subtext: 'គុណនាម' },
+      { id: 'C', text: 'Object (Proper Noun)', subtext: 'កម្មបទ (នាមអសាធារណៈ)' },
+      { id: 'D', text: 'Place Complement', subtext: 'បំពេញន័យទីកន្លែង' },
+    ],
+    correctOptionId: 'C',
+    explanationEn: '"Sophea" receives the verb "see", so it is the Object of the sentence.',
+    explanationKh: '«Sophea» ទទួលកិរិយាសព្ទ «see» ដូច្នេះវាជា Object។',
+  },
+  {
+    id: 'obj-q11',
+    level: 'beginner',
+    lessonId: OBJECT_LESSON_DATA.id,
+    type: 'grammar',
+    promptEn: 'What is the core sentence order for an Object?',
+    promptKh: 'តើលំដាប់ប្រយោគស្នូលសម្រាប់ Object មានទម្រង់យ៉ាងដូចម្តេច?',
+    audioText: 'Subject plus Verb plus Object.',
+    options: [
+      { id: 'A', text: 'Object + Adjective + Subject', subtext: 'កម្មបទ + គុណនាម + ប្រធាន' },
+      { id: 'B', text: 'Subject + Verb + Object', subtext: 'ប្រធាន + កិរិយាសព្ទ + កម្មបទ' },
+      { id: 'C', text: 'Verb + Subject + Linking Verb', subtext: 'កិរិយាសព្ទ + ប្រធាន + ភ្ជាប់' },
+      { id: 'D', text: 'Adjective + Verb + Adverb', subtext: 'គុណនាម + កិរិយាសព្ទ + គុណកិរិយា' },
+    ],
+    correctOptionId: 'B',
+    explanationEn: 'The core English sentence pattern with an object is Subject + Verb + Object.',
+    explanationKh: 'ទម្រង់ប្រយោគស្នូលគឺ Subject + Verb + Object (ប្រធាន + កិរិយាសព្ទ + កម្មបទ)។',
+  },
+];

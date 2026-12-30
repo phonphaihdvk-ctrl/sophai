@@ -243,9 +243,9 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({
           className="group flex items-center gap-2.5 py-1 px-2.5 rounded-2xl hover:bg-slate-100/80 dark:hover:bg-slate-800 transition-colors cursor-pointer focus:outline-none shrink-0 select-none border border-transparent hover:border-slate-200/80 dark:hover:border-slate-700"
           title={`${cleanName} (${roleBadgeText}) - Menu & Settings`}
         >
-          {/* 1. Avatar Size & Display - Compact on md/lg, full (w-11 h-11) on xl+ */}
+          {/* 1. Avatar Size & Display - Larger & clear on laptop/desktop, preserves wide desktop (>= 1440px) */}
           <div className="relative shrink-0 flex items-center justify-center">
-            <div className="avatar-glowing-ring w-9 h-9 xl:w-11 xl:h-11 rounded-full shrink-0">
+            <div className="avatar-glowing-ring w-11 h-11 lg:w-[46px] lg:h-[46px] min-[1440px]:w-11 min-[1440px]:h-11 rounded-full shrink-0">
               <div className="avatar-glowing-ring-inner rounded-full overflow-hidden">
                 {progress.avatarUrl ? (
                   <img 
@@ -311,7 +311,7 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({
           className={`profile-dropdown top-full mt-2 bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700 rounded-2xl origin-top-right animate-in fade-in slide-in-from-top-2 duration-150 overflow-y-auto ${
             isMobile
               ? "w-[85vw] max-w-[270px] max-h-[80vh]"
-              : "w-[280px] max-h-[85vh]"
+              : "right-0 w-[280px] max-w-[280px] max-h-[75vh] min-[1440px]:max-h-[85vh] overflow-y-auto overflow-x-hidden"
           }`}
         >
           {/* Top Profile Summary Card - Synchronized with User Cover Theme & SVG Patterns */}
@@ -339,7 +339,7 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({
                 title={isEn ? "Click to upload new photo" : "ចុចដើម្បីប្តូររូបថតថ្មី"}
               >
                 <div
-                  className="w-12 h-12 rounded-full overflow-hidden bg-white/20 shadow-lg flex items-center justify-center backdrop-blur-md shrink-0"
+                  className={`${isMobile ? 'w-12 h-12' : 'w-14 h-14 min-[1440px]:w-12 min-[1440px]:h-12'} rounded-full overflow-hidden bg-white/20 shadow-lg flex items-center justify-center backdrop-blur-md shrink-0`}
                   style={{
                     border: '2px solid var(--primary)',
                     boxShadow: '0 0 0 2px var(--primary-ring)',
@@ -597,13 +597,8 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({
             </div>
           </div>
 
-          {/* SECTION: MY ACCOUNT */}
-          <div className="p-3 bg-white dark:bg-slate-900 space-y-1 border-b border-slate-100 dark:border-slate-800">
-            <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider px-2 py-1 flex items-center gap-1.5">
-              <User className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>{isEn ? 'My Account' : 'គណនីខ្ញុំ (My Account)'}</span>
-            </div>
-
+          {/* SECTION: MY ACCOUNT (Single clean entry without duplicate heading) */}
+          <div className="p-3 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800">
             {/* Profile Settings (Edit Name, Avatar, Personal Info, Security & Password) */}
             <button
               id="dropdown-btn-profile-settings"

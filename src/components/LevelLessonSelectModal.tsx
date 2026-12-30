@@ -27,6 +27,7 @@ import {
 import { DifficultyLevel, Lesson, UserProgress } from '../types';
 import { LESSONS } from '../data/curriculum';
 import { calculateLevelProgress, isLevelUnlocked, isUnrestrictedAdminOrDev, getLessonLockStatus } from '../utils/progression';
+import { isDeveloperTelegramIdentity } from '../utils/memberStorage';
 import { HandWaveSvg, ClockSvg, UtensilsSvg, FruitLeafSvg } from './LessonView';
 import { RedCloseCircleButton } from './RedCloseCircleButton';
 import { 
@@ -69,6 +70,10 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
   const userRole = progress.activeViewRole || progress.role || 'Student';
   const canBypassLock =
     isUnrestrictedAdminOrDev(progress) ||
+    isDeveloperTelegramIdentity({
+      username: progress.userName,
+      identifier: progress.userIdentifier || progress.email,
+    }) ||
     ['admin', 'teacher', 'developer', 'creator'].includes(userRole?.toLowerCase());
   const isUnlockedLevel = canBypassLock || (level ? isLevelUnlocked(level, progress) : false);
 
@@ -197,6 +202,8 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
     'beg-7': 'Days of the week and everyday time words.',
     'beg-time-09': 'Telling exact hours, AM/PM, and half past.',
     'lesson-what-is-an-object': 'Understand objects, compare nouns vs. objects, and complements.',
+    'lesson-what-is-a-pronoun': 'Learn pronouns, avoid repeating nouns, master all 7 types, and practice.',
+    'lesson-articles-part-1': 'Master where to place "the", unique/second-mention uses, and a/an vs the.',
     'int-phonetics-01': 'Key English consonant sounds and pairs.',
     'int-1': 'Airport check-in, boarding, and travel.',
     'int-2': 'Workplace communication and team meetings.',
@@ -207,12 +214,14 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
     'int-7': 'Global and Cambodian seasons vocabulary.',
     'int-8': 'Sequence words for step-by-step order.',
     'int-time-09': 'Quarter past/to and 12h/24h timetables.',
+    'lesson-articles-part-2': 'Superlatives, rivers/oceans, places, instruments, and Zero Article rules.',
     'adv-phonetics-01': 'Silent letters, word endings, and stress.',
     'adv-1': 'Business negotiations and formal agreements.',
     'adv-2': 'Executive presentations and data reports.',
     'adv-3': 'Large numbers, years, and financial figures.',
     'adv-4': 'Ordinal numbers and formal rankings.',
     'adv-time-09': 'Exact seconds, 24-hour speech, and UTC+7.',
+    'lesson-articles-part-3': 'The + adjective groups, species, and specific vs. general nouns.',
   };
 
   const LESSON_KH_DESCRIPTIONS: Record<string, string> = {
@@ -227,6 +236,8 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
     'beg-7': 'ថ្ងៃទាំង ៧ ក្នុងសប្ដាហ៍ និងពាក្យពេលវេលា។',
     'beg-time-09': 'ការប្រាប់ម៉ោងគត់ AM/PM និងម៉ោងកន្លះ។',
     'lesson-what-is-an-object': 'ស្វែងយល់ពី Object (កម្មបទ), Noun vs. Object និង Complement (C)។',
+    'lesson-what-is-a-pronoun': 'ស្វែងយល់ពី Pronoun (សព្វនាម), ប្រភេទទាំង ៧ និងលំហាត់ Quiz ឆ្លើយតបភ្លាមៗ។',
+    'lesson-articles-part-1': 'ទីតាំងដាក់ "the", ពេលប្រើ the (មានតែមួយ/លើកទី២), a/an + adj + noun និង a/an vs the។',
     'int-phonetics-01': 'សំឡេងព្យញ្ជនៈអង់គ្លេសសំខាន់ៗ។',
     'int-1': 'ការធ្វើដំណើរ និងការឆ្លងកាត់ព្រលានយន្តហោះ។',
     'int-2': 'ការប្រាស្រ័យទាក់ទង និងកិច្ចប្រជុំការងារ។',
@@ -237,12 +248,14 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
     'int-7': 'វាក្យសព្ទរដូវកាលសកល និងកម្ពុជា។',
     'int-8': 'ពាក្យភ្ជាប់បង្ហាញលំដាប់ហេតុការណ៍។',
     'int-time-09': 'Quarter past/to និងកាលវិភាគ ១២/២៤ ម៉ោង។',
+    'lesson-articles-part-2': 'Superlatives, ទន្លេ/មហាសមុទ្រ/កោះ, ឧបករណ៍ភ្លេង និងករណី Zero Article (∅)។',
     'adv-phonetics-01': 'អក្សរស្ងៀម ព្យាង្គចុង និងការសង្កត់សំឡេង។',
     'adv-1': 'ការចរចាពាណិជ្ជកម្ម និងកិច្ចព្រមព្រៀងផ្លូវការ។',
     'adv-2': 'ការធ្វើបទបង្ហាញ និងរបាយការណ៍ទិន្នន័យ។',
     'adv-3': 'ចំនួនលេខធំ ឆ្នាំ និងតួលេខហិរញ្ញវត្ថុ។',
     'adv-4': 'លេខរៀងផ្លូវការ និងការប្រើប្រាស់។',
     'adv-time-09': 'វិនាទី ការអាន ២៤ ម៉ោង និងម៉ោង ICT (UTC+7)។',
+    'lesson-articles-part-3': 'the + adjective សម្រាប់ក្រុមមនុស្ស, the + noun សម្រាប់ប្រភេទសត្វ និងនាមជាក់លាក់ទល់នឹងទូទៅ។',
   };
 
   const getLessonCefrFocusText = (lessonItem: Lesson): string | null => {
@@ -258,6 +271,8 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
       'beg-7': 'Key Focus: All 7 Days (Mon–Sun) & Using "on" with Days',
       'beg-time-09': 'Key Focus: Exact Hours (o\'clock), Half Past & AM / PM',
       'lesson-what-is-an-object': 'Key Focus: Subject + Verb + Object & Simple Sentence Order',
+      'lesson-what-is-a-pronoun': 'Key Focus: Replacing Nouns & All 7 Pronoun Types',
+      'lesson-articles-part-1': 'Key Focus: Placement of "the", Unique/2nd Mention & a/an vs. the',
       'int-phonetics-01': 'Key Focus: Clear Consonant Sounds (ch, sh, th, p, j)',
       'int-1': 'Key Focus: Polite Travel Requests with "Can" & "Could"',
       'int-2': 'Key Focus: Present Perfect (have / has + V3) at Work',
@@ -268,12 +283,14 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
       'int-7': 'Key Focus: Cambodian & Global Seasons + Weather Phrases',
       'int-8': 'Key Focus: Step-by-Step Words (First → Next → Then → Finally)',
       'int-time-09': 'Key Focus: Quarter Past / Quarter To & 12h / 24h Schedules',
+      'lesson-articles-part-2': 'Key Focus: Superlatives, Geography, Instruments & Zero Article (∅)',
       'adv-phonetics-01': 'Key Focus: Silent Letters, Word Endings & Natural Stress',
       'adv-1': 'Key Focus: Business Negotiation Phrases & Polite Agreements',
       'adv-2': 'Key Focus: Presenting Reports, Charts & Complex Sentences',
       'adv-3': 'Key Focus: Large Numbers (100–1,000,000) & Financial Figures',
       'adv-4': 'Key Focus: Ordinal Numbers (1st, 2nd, 3rd–100th) & Rankings',
       'adv-time-09': 'Key Focus: Exact Seconds, 24-Hour Official Time & UTC+7',
+      'lesson-articles-part-3': 'Key Focus: "the + adj" Groups, Species & Specific vs. General Nouns',
     };
     const mapKh: Record<string, string> = {
       'foundation-az-level-1': 'គោលដៅងាយយល់៖ Letters A–Z (អក្សរ A ដល់ Z) • ស្គាល់តួអក្សរ និងសំឡេងមូលដ្ឋាន',
@@ -287,6 +304,8 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
       'beg-7': 'គោលដៅងាយយល់៖ Days of the Week (ថ្ងៃទាំង ៧ ចន្ទ–អាទិត្យ) • ប្រើ "on" នៅមុខឈ្មោះថ្ងៃ',
       'beg-time-09': "គោលដៅងាយយល់៖ Telling Time (o'clock = ម៉ោងគត់, half past = កន្លះ) & AM/PM",
       'lesson-what-is-an-object': 'គោលដៅងាយយល់៖ Subject + Verb + Object (ប្រធាន + កិរិយាសព្ទ + កម្មបទ)',
+      'lesson-what-is-a-pronoun': 'គោលដៅងាយយល់៖ Pronoun (សព្វនាមជំនួសនាម) និងប្រភេទទាំង ៧',
+      'lesson-articles-part-1': 'គោលដៅងាយយល់៖ ការប្រើ "the" (ភាគទី ១) និង a / an vs. the',
       'int-phonetics-01': 'គោលដៅងាយយល់៖ Consonants (សំឡេងព្យញ្ជនៈ ch, sh, th) • ហាត់បញ្ចេញសំឡេងឱ្យត្រឹមត្រូវ',
       'int-1': 'គោលដៅងាយយល់៖ Can / Could (សំណើគួរសម) • ឃ្លាសន្ទនានៅព្រលានយន្តហោះ និងការធ្វើដំណើរ',
       'int-2': 'គោលដៅងាយយល់៖ Present Perfect (have/has + V3 = បាន...រួចហើយ) • សន្ទនាកន្លែងធ្វើការ',
@@ -297,12 +316,14 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
       'int-7': 'គោលដៅងាយយល់៖ Seasons (រដូវកាលនៅកម្ពុជា និងសកល) • ការប្រើធ្នាក់ "in" ជាមួយរដូវ',
       'int-8': 'គោលដៅងាយយល់៖ Sequence Words (First = ដំបូង, Next, Then, Finally = ចុងក្រោយ)',
       'int-time-09': 'គោលដៅងាយយល់៖ Quarter past / to (លើស/ខ្វះ ១៥ នាទី) • ម៉ោង ១២ ម៉ោង និង ២៤ ម៉ោង',
+      'lesson-articles-part-2': 'គោលដៅងាយយល់៖ ក្បួនប្រើ "the" (ភាគទី ២) និងករណីមិនប្រើ Article (∅)',
       'adv-phonetics-01': 'គោលដៅងាយយល់៖ Silent Letters (អក្សរស្ងៀមមិនបញ្ចេញសំឡេង) & Word Stress (ការសង្កត់សំឡេង)',
       'adv-1': 'គោលដៅងាយយល់៖ Negotiation (ការចរចាការងារ/អាជីវកម្ម) • ឃ្លាបញ្ចេញមតិបែបផ្លូវការ',
       'adv-2': 'គោលដៅងាយយល់៖ Presentations (ការធ្វើបទបង្ហាញ) • ការពន្យល់ទិន្នន័យ និងប្រយោគភ្ជាប់',
       'adv-3': 'គោលដៅងាយយល់៖ Large Numbers (ពាន់ thousand, លាន million) • តួលេខហិរញ្ញវត្ថុ និងឆ្នាំ',
       'adv-4': 'គោលដៅងាយយល់៖ Ordinal Numbers (1st = ទី១, 2nd = ទី២, 3rd = ទី៣ ដល់ 100th)',
       'adv-time-09': 'គោលដៅងាយយល់៖ Official 24h Time & Seconds (ម៉ោងផ្លូវការ វិនាទី និងម៉ោងអន្តរជាតិ UTC+7)',
+      'lesson-articles-part-3': 'គោលដៅងាយយល់៖ កម្រិតស៊ីជម្រៅនៃ "the" (ភាគទី ៣) • the + adj & នាមជាក់លាក់/ទូទៅ',
     };
     return (isEn ? mapEn[lessonItem.id] : mapKh[lessonItem.id]) || null;
   };
@@ -673,7 +694,11 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
                 iconNode = <Type className={`w-4 h-4 ${textAccent}`} />;
               } else if (lesson.id.includes('-phonetics-')) {
                 iconNode = <Volume2 className={`w-4 h-4 ${textAccent}`} />;
-              } else if (lesson.id === 'lesson-what-is-an-object') {
+              } else if (
+                lesson.id === 'lesson-what-is-an-object' ||
+                lesson.id === 'lesson-what-is-a-pronoun' ||
+                lesson.id.startsWith('lesson-articles-part-')
+              ) {
                 iconNode = <BookOpen className={`w-4 h-4 ${textAccent}`} />;
               }
 
@@ -719,7 +744,9 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
                             <Type className="w-6 h-6 text-white drop-shadow-xs" />
                           ) : lesson.id.includes('-phonetics-') ? (
                             <Volume2 className="w-6 h-6 text-white drop-shadow-xs" />
-                          ) : lesson.id === 'lesson-what-is-an-object' ? (
+                          ) : lesson.id === 'lesson-what-is-an-object' ||
+                            lesson.id === 'lesson-what-is-a-pronoun' ||
+                            lesson.id.startsWith('lesson-articles-part-') ? (
                             <BookOpen className="w-6 h-6 text-white drop-shadow-xs" />
                           ) : level === 'beginner' ? (
                             <Sprout className="w-6 h-6 text-emerald-100 drop-shadow-xs" />

@@ -88,8 +88,15 @@ export function getComprehensiveQuizForLesson(lessonId: string, animalSubCategor
     }
   }
 
-  // Text-only grammar quiz for "What Is an Object?" (never attach side illustrations)
-  if (lessonId === 'lesson-what-is-an-object' && structuredQuizzes[lessonId]?.length) {
+  // Text-only grammar quizzes for Object, Pronoun, and 3-Part Articles ("the") lessons (never attach side illustrations)
+  if (
+    (lessonId === 'lesson-what-is-an-object' ||
+      lessonId === 'lesson-what-is-a-pronoun' ||
+      lessonId === 'lesson-articles-part-1' ||
+      lessonId === 'lesson-articles-part-2' ||
+      lessonId === 'lesson-articles-part-3') &&
+    structuredQuizzes[lessonId]?.length
+  ) {
     return [...structuredQuizzes[lessonId]];
   }
 

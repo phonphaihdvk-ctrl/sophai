@@ -1080,6 +1080,20 @@ function AppContent() {
   const isInActiveLesson = activeTab === 'lessons' && isInLesson;
   const isTakingActiveQuiz = activeTab === 'quiz' && isTakingQuiz;
   const isBlankStudyScreen = isInActiveLesson || isTakingActiveQuiz;
+  const isMainHomeView =
+    activeTab === 'lessons' &&
+    !isInLesson &&
+    !isTakingQuiz &&
+    !isFullscreenGameActive &&
+    !isSettingsOpen &&
+    !isEditingProfile &&
+    !isAdminBrandingOpen &&
+    !isAdminMembersOpen &&
+    !isCertificateOpen &&
+    !isPersonalQrOpen &&
+    !isChangePasswordOpen &&
+    !isPlacementModalVisible &&
+    !isLogoutConfirmOpen;
   const patternSurface = effectiveTheme;
   const shellPatternClass =
     isBlankStudyScreen || activeBackgroundPattern === 'minimal' ? 'pattern-none' : '';
@@ -1403,9 +1417,13 @@ function AppContent() {
 
       </main>
 
-      {/* Dynamic Branded Footer (hidden during full-screen games; z-[5] strictly below z-50/z-[60] modals) */}
+      {/* Dynamic Branded Footer (pinned only on Home view for 768px–1439px; hidden/unpinned in Profile, Settings, modals & sub-views) */}
       {!isFullscreenGameActive && (
-        <footer className="relative z-[5] mt-auto border-t border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 py-3 sm:py-4 print:hidden">
+        <footer
+          id="main-app-footer"
+          data-home-pinned={isMainHomeView ? 'true' : 'false'}
+          className="relative z-[5] mt-auto border-t border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 py-3 sm:py-4 print:hidden"
+        >
           <div className="w-full max-w-none px-4 sm:px-6 md:px-10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
             <div className="flex items-center gap-2">
               <PiHomeScreenBrand

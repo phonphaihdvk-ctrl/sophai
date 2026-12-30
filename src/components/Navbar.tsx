@@ -308,7 +308,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* ========================================================
               LEFT SIDE: App Logo & Scrollable Compact Desktop Nav Bar
              ======================================================== */}
-          <div className="flex flex-1 items-center gap-1.5 sm:gap-2 lg:gap-2.5 xl:gap-3.5 min-w-0 flex-nowrap overflow-hidden">
+          <div id="top-navbar-left" className="flex flex-1 items-center gap-1.5 sm:gap-2 lg:gap-2.5 xl:gap-3.5 min-w-0 flex-nowrap overflow-hidden">
             {/* App Header Logo - Exact White Pill with Rainbow π Badge */}
             <div
               className="transition-opacity duration-150 shrink-0"
@@ -681,7 +681,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               RIGHT SIDE: Utility icons cleanly on far right
               (Theme, Language EN, Notifications, Profile)
              ======================================================== */}
-          <div className="hidden md:flex items-center gap-1 lg:gap-1.5 xl:gap-2 shrink-0 ml-auto z-50 flex-nowrap overflow-visible">
+          <div id="top-navbar-desktop-actions" className="hidden md:flex items-center gap-1 lg:gap-1.5 xl:gap-2 shrink-0 ml-auto z-50 flex-nowrap overflow-visible">
             {/* Role Switcher Toggle (Developer/Admin strictly authorized only) */}
             {canSwitchRole && (
               <button

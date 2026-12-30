@@ -17,6 +17,12 @@ import {
 } from './phoneticsLessons';
 import { BEGINNER_ALPHABET_LESSON } from './alphabetFoundationLesson';
 import { BEGINNER_OBJECT_LESSON } from './whatIsAnObjectLesson';
+import { BEGINNER_PRONOUN_LESSON } from './pronounLesson';
+import {
+  BEGINNER_ARTICLES_LESSON,
+  INTERMEDIATE_ARTICLES_LESSON,
+  ADVANCED_ARTICLES_LESSON,
+} from './articlesLessons';
 
 import imgFruitCoconut from '../assets/images/green_coconut_fruit_1790667794692.jpg';
 import imgFruitMango from '../assets/images/fruit_mango_isolated_1790525344672.jpg';
@@ -1376,6 +1382,8 @@ export const LESSONS: Lesson[] = [
   },
   ...BEGINNER_TIME_LESSONS,
   BEGINNER_OBJECT_LESSON,
+  BEGINNER_PRONOUN_LESSON,
+  BEGINNER_ARTICLES_LESSON,
 
   // ==========================================
   // INTERMEDIATE LEVEL (កម្រិតមធ្យម)
@@ -2803,6 +2811,7 @@ export const LESSONS: Lesson[] = [
     ]
   },
   ...INTERMEDIATE_TIME_LESSONS,
+  INTERMEDIATE_ARTICLES_LESSON,
 
   // ==========================================
   // ADVANCED LEVEL (កម្រិតខ្ពស់)
@@ -3570,7 +3579,8 @@ export const LESSONS: Lesson[] = [
       }
     ]
   },
-  ...ADVANCED_TIME_LESSONS
+  ...ADVANCED_TIME_LESSONS,
+  ADVANCED_ARTICLES_LESSON,
 ];
 
 export const BADGES: Badge[] = [

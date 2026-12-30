@@ -2632,7 +2632,7 @@ export const QuizArena: React.FC<QuizArenaProps> = ({
                                         return <span>{cleanText}</span>;
                                       })()}
                                     </div>
-                                    {!isEnglishMode && option.subtext && currentQuestion.lessonId === 'lesson-what-is-an-object' && (
+                                    {!isEnglishMode && option.subtext && (currentQuestion.lessonId === 'lesson-what-is-an-object' || currentQuestion.lessonId === 'lesson-what-is-a-pronoun' || currentQuestion.lessonId?.startsWith('lesson-articles-part-')) && (
                                       <div className="text-xs font-khmer text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
                                         {option.subtext}
                                       </div>
