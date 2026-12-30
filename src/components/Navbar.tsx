@@ -130,19 +130,45 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   // Lessons Dropdown Menu State (showLessonsDropdown)
   const [showLessonsDropdown, setShowLessonsDropdown] = useState(false);
+  const [lessonsDropdownPos, setLessonsDropdownPos] = useState<{ top: number; left: number }>({ top: 64, left: 16 });
   const lessonsDropdownRef = useRef<HTMLDivElement>(null);
+  const lessonsPopoverRef = useRef<HTMLDivElement>(null);
+  const desktopNavScrollRef = useRef<HTMLElement>(null);
+
+  const updateLessonsDropdownPosition = () => {
+    const triggerEl = lessonsDropdownRef.current;
+    if (!triggerEl) return;
+    const rect = triggerEl.getBoundingClientRect();
+    const popoverWidth = 288; // w-72
+    const maxLeft = Math.max(8, window.innerWidth - popoverWidth - 8);
+    setLessonsDropdownPos({
+      top: Math.round(rect.bottom + 8),
+      left: Math.round(Math.max(8, Math.min(rect.left, maxLeft))),
+    });
+  };
 
   useEffect(() => {
+    if (!showLessonsDropdown) return;
+    updateLessonsDropdownPosition();
+
     const handleClickOutside = (event: MouseEvent) => {
-      if (lessonsDropdownRef.current && !lessonsDropdownRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      const inTrigger = lessonsDropdownRef.current?.contains(target);
+      const inPopover = lessonsPopoverRef.current?.contains(target);
+      if (!inTrigger && !inPopover) {
         setShowLessonsDropdown(false);
       }
     };
-    if (showLessonsDropdown) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
+    const handleReposition = () => updateLessonsDropdownPosition();
+    const navEl = desktopNavScrollRef.current;
+
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('resize', handleReposition);
+    navEl?.addEventListener('scroll', handleReposition, { passive: true });
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('resize', handleReposition);
+      navEl?.removeEventListener('scroll', handleReposition);
     };
   }, [showLessonsDropdown]);
 
@@ -276,13 +302,13 @@ export const Navbar: React.FC<NavbarProps> = ({
       >
         <div 
           id="top-navbar-container"
-          className="relative z-50 w-full max-w-[1400px] mx-auto min-h-16 px-2 sm:px-3 md:px-4 flex flex-nowrap items-center justify-between gap-1 sm:gap-2 md:gap-3 overflow-visible"
+          className="relative z-50 w-full max-w-[1440px] mx-auto min-h-16 px-2 sm:px-3 xl:px-4 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 xl:gap-3 overflow-visible"
         >
           
           {/* ========================================================
-              LEFT SIDE: App Logo & Desktop Navigation Bar
+              LEFT SIDE: App Logo & Scrollable Compact Desktop Nav Bar
              ======================================================== */}
-          <div className="flex items-center gap-1.5 sm:gap-3 lg:gap-4 min-w-0 flex-nowrap shrink-0 overflow-visible">
+          <div className="flex flex-1 items-center gap-1.5 sm:gap-2 lg:gap-2.5 xl:gap-3.5 min-w-0 flex-nowrap overflow-hidden">
             {/* App Header Logo - Exact White Pill with Rainbow π Badge */}
             <div
               className="transition-opacity duration-150 shrink-0"
@@ -301,17 +327,26 @@ export const Navbar: React.FC<NavbarProps> = ({
               />
             </div>
 
-            {/* Desktop Navigation Tabs: Bilingual Khmer on top / English below in parentheses; Pure English when EN */}
+            {/* Desktop Navigation Tabs: Horizontally scrollable & compact on narrow viewports so Zoom 100% never clips */}
             <nav 
+              ref={desktopNavScrollRef}
               id="main-nav-tabs-desktop"
-              className="hidden md:flex items-center gap-1 lg:gap-1.5 flex-nowrap overflow-visible"
+              onWheel={(e) => {
+                const nav = desktopNavScrollRef.current;
+                if (!nav || nav.scrollWidth <= nav.clientWidth) return;
+                if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                  e.preventDefault();
+                  nav.scrollLeft += e.deltaY;
+                }
+              }}
+              className="hidden md:flex flex-1 min-w-0 items-center gap-0.5 lg:gap-1 xl:gap-1.5 flex-nowrap overflow-x-auto no-scrollbar py-1 px-0.5 scroll-smooth"
             >
               {navItems.map((item) => {
                 const isActive = activeTab === item.id;
                 return (
                   <div 
                     key={item.id} 
-                    className="relative flex items-center"
+                    className="relative flex items-center shrink-0"
                     ref={item.hasDropdown ? lessonsDropdownRef : undefined}
                   >
                     {isActive ? (
@@ -330,15 +365,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                                 mainContent.scrollIntoView({ behavior: 'smooth' });
                               }
                             }}
-                            className={`nav-item ${item.hasDropdown ? 'rounded-l-[10.5px] pr-1.5' : 'rounded-[10.5px]'} flex items-center gap-2 cursor-pointer select-none ${item.activeBgLight} dark:bg-slate-800/95 dark:text-white group`}
+                            className={`nav-item ${item.hasDropdown ? 'rounded-l-[10.5px] pr-1 xl:pr-1.5' : 'rounded-[10.5px]'} flex items-center gap-1 lg:gap-1.5 xl:gap-2 cursor-pointer select-none ${item.activeBgLight} dark:bg-slate-800/95 dark:text-white group`}
                           >
-                            <NavFeatureIcon type={item.iconType} active={true} size={20} className="w-5 h-5 shrink-0" />
+                            <NavFeatureIcon type={item.iconType} active={true} size={20} className="w-4 h-4 xl:w-5 xl:h-5 shrink-0" />
                             <div className="flex flex-col text-left justify-center leading-none">
-                              <span className={`text-xs lg:text-[13px] font-bold leading-tight ${item.activeLabelLight} dark:text-white whitespace-nowrap ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                              <span className={`text-[11px] lg:text-xs xl:text-[13px] font-bold leading-tight ${item.activeLabelLight} dark:text-white whitespace-nowrap ${isEn ? 'font-sans' : 'font-khmer'}`}>
                                 {isEn ? item.labelEnText : item.labelKh}
                               </span>
                               {!isEn && (
-                                <span className={`text-[9.5px] lg:text-[10px] leading-tight ${item.activeSubLight} dark:text-slate-200 font-semibold font-sans whitespace-nowrap`}>
+                                <span className={`text-[9px] xl:text-[10px] leading-tight ${item.activeSubLight} dark:text-slate-200 font-semibold font-sans whitespace-nowrap`}>
                                   {item.labelEn}
                                 </span>
                               )}
@@ -353,9 +388,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                               title={isEn ? "Select Lesson Level (A1-C2, Tenses, Quiz)" : "ជ្រើសរើសកម្រិតមេរៀន (A1-C2, Tenses, Quiz)"}
                               onClick={(e) => {
                                 e.stopPropagation();
+                                updateLessonsDropdownPosition();
                                 setShowLessonsDropdown((prev) => !prev);
                               }}
-                              className={`py-2 px-1 lg:px-1.5 rounded-r-[10.5px] transition-all cursor-pointer select-none text-indigo-700 dark:text-white hover:bg-indigo-100/70 dark:hover:bg-slate-700 ${
+                              className={`py-1.5 px-1 xl:py-2 xl:px-1.5 rounded-r-[10.5px] transition-all cursor-pointer select-none text-indigo-700 dark:text-white hover:bg-indigo-100/70 dark:hover:bg-slate-700 ${
                                 showLessonsDropdown ? 'bg-indigo-100 dark:bg-slate-700 text-indigo-800 dark:text-white' : ''
                               }`}
                             >
@@ -370,7 +406,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       </div>
                     ) : (
                       /* Inactive Tab */
-                      <div className="flex items-center rounded-xl">
+                      <div className="flex items-center rounded-xl shrink-0">
                         <button
                           id={`desktop-tab-${item.id}`}
                           type="button"
@@ -382,15 +418,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                               mainContent.scrollIntoView({ behavior: 'smooth' });
                             }
                           }}
-                          className={`nav-item ${item.hasDropdown ? 'rounded-l-xl pr-1.5' : 'rounded-xl'} flex items-center gap-2 transition-all cursor-pointer select-none border border-transparent text-slate-800 dark:text-slate-100 ${item.hoverText} dark:hover:text-white ${item.hoverBgLight} dark:hover:bg-slate-800/80 group`}
+                          className={`nav-item ${item.hasDropdown ? 'rounded-l-xl pr-1 xl:pr-1.5' : 'rounded-xl'} flex items-center gap-1 lg:gap-1.5 xl:gap-2 transition-all cursor-pointer select-none border border-transparent text-slate-800 dark:text-slate-100 ${item.hoverText} dark:hover:text-white ${item.hoverBgLight} dark:hover:bg-slate-800/80 group`}
                         >
-                          <NavFeatureIcon type={item.iconType} active={false} size={20} className="w-5 h-5 shrink-0" />
+                          <NavFeatureIcon type={item.iconType} active={false} size={20} className="w-4 h-4 xl:w-5 xl:h-5 shrink-0" />
                           <div className="flex flex-col text-left justify-center leading-none">
-                            <span className={`text-xs lg:text-[13px] font-bold leading-tight text-slate-800 dark:text-white ${item.hoverText} dark:group-hover:text-white whitespace-nowrap ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                            <span className={`text-[11px] lg:text-xs xl:text-[13px] font-bold leading-tight text-slate-800 dark:text-white ${item.hoverText} dark:group-hover:text-white whitespace-nowrap ${isEn ? 'font-sans' : 'font-khmer'}`}>
                               {isEn ? item.labelEnText : item.labelKh}
                             </span>
                             {!isEn && (
-                              <span className="text-[9.5px] lg:text-[10px] leading-tight text-slate-500 dark:text-slate-300 font-medium font-sans whitespace-nowrap">
+                              <span className="text-[9px] xl:text-[10px] leading-tight text-slate-500 dark:text-slate-300 font-medium font-sans whitespace-nowrap">
                                 {item.labelEn}
                               </span>
                             )}
@@ -405,9 +441,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                             title={isEn ? "Select Lesson Level (A1-C2, Tenses, Quiz)" : "ជ្រើសរើសកម្រិតមេរៀន (A1-C2, Tenses, Quiz)"}
                             onClick={(e) => {
                               e.stopPropagation();
+                              updateLessonsDropdownPosition();
                               setShowLessonsDropdown((prev) => !prev);
                             }}
-                            className={`py-2 px-1 lg:px-1.5 rounded-r-xl border border-l-0 border-transparent transition-all cursor-pointer select-none text-slate-400 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800 ${
+                            className={`py-1.5 px-1 xl:py-2 xl:px-1.5 rounded-r-xl border border-l-0 border-transparent transition-all cursor-pointer select-none text-slate-400 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800 ${
                               showLessonsDropdown ? 'bg-indigo-100/90 dark:bg-slate-800 text-indigo-700 dark:text-white border-indigo-300 dark:border-slate-700' : ''
                             }`}
                           >
@@ -420,233 +457,238 @@ export const Navbar: React.FC<NavbarProps> = ({
                         )}
                       </div>
                     )}
-
-                    {/* Lessons Dropdown Menu Popover (📖 មេរៀន ▼) */}
-                    {item.hasDropdown && showLessonsDropdown && (
-                      <div
-                        id="popover-lessons-dropdown"
-                        className="absolute left-0 top-full mt-2 w-72 rounded-2xl bg-white/98 dark:bg-[#1E293B] backdrop-blur-md border border-slate-200/90 dark:border-slate-700 shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150"
-                      >
-                        {/* Header with QUICK SELECT badge */}
-                        <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-700 mb-1 flex items-center justify-between">
-                          <span className={`text-xs font-bold text-slate-800 dark:text-white ${isEn ? 'font-sans' : 'font-khmer'}`}>
-                            {isEn ? 'SELECT LESSON / QUIZ' : 'ជ្រើសរើសមេរៀន / QUIZ'}
-                          </span>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800/80 font-sans">
-                            {isEn ? 'QUICK SELECT' : 'រហ័ស'}
-                          </span>
-                        </div>
-
-                        {/* Dropdown Options */}
-                        <div className="space-y-1">
-                          {/* 1. Beginner */}
-                          <button
-                            id="dropdown-opt-beginner"
-                            type="button"
-                            onClick={() => {
-                              setShowLessonsDropdown(false);
-                              setActiveTab('lessons');
-                              onLevelChange?.('beginner');
-                              onOpenLevelSelect?.('beginner');
-                              const mainContent = document.getElementById('main-app-content');
-                              if (mainContent) mainContent.scrollIntoView({ behavior: 'smooth' });
-                            }}
-                            className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-emerald-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-white hover:text-emerald-900 dark:hover:text-emerald-200 transition-colors group cursor-pointer"
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <span className="text-base">🌱</span>
-                              <div>
-                                <div className={`text-xs font-bold leading-snug text-slate-900 dark:text-white ${isEn ? 'font-sans' : 'font-khmer'}`}>
-                                  {isEn ? 'Beginner Level' : 'កម្រិតដំបូង'}
-                                </div>
-                                <div className="text-[10px] text-slate-500 dark:text-slate-200 group-hover:text-emerald-700 dark:group-hover:text-emerald-300 font-sans">
-                                  {isEn ? 'Beginner • A1-A2 Foundation' : 'Beginner • A1-A2'}
-                                </div>
-                              </div>
-                            </div>
-                            <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-300 group-hover:text-emerald-600 dark:group-hover:text-emerald-300 transition-transform" />
-                          </button>
-
-                          {/* 2. Intermediate */}
-                          <button
-                            id="dropdown-opt-intermediate"
-                            type="button"
-                            onClick={() => {
-                              setShowLessonsDropdown(false);
-                              setActiveTab('lessons');
-                              onLevelChange?.('intermediate');
-                              onOpenLevelSelect?.('intermediate');
-                              const mainContent = document.getElementById('main-app-content');
-                              if (mainContent) mainContent.scrollIntoView({ behavior: 'smooth' });
-                            }}
-                            className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-blue-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-white hover:text-blue-900 dark:hover:text-blue-200 transition-colors group cursor-pointer"
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <span className="text-base">⚡</span>
-                              <div>
-                                <div className={`text-xs font-bold leading-snug text-slate-900 dark:text-white ${isEn ? 'font-sans' : 'font-khmer'}`}>
-                                  {isEn ? 'Intermediate Level' : 'កម្រិតមធ្យម'}
-                                </div>
-                                <div className="text-[10px] text-slate-500 dark:text-slate-200 group-hover:text-blue-700 dark:group-hover:text-blue-300 font-sans">
-                                  {isEn ? 'Intermediate • B1-B2 Fluency' : 'Intermediate • B1-B2'}
-                                </div>
-                              </div>
-                            </div>
-                            <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-300 group-hover:text-blue-600 dark:group-hover:text-blue-300 transition-transform" />
-                          </button>
-
-                          {/* 3. Advanced */}
-                          <button
-                            id="dropdown-opt-advanced"
-                            type="button"
-                            onClick={() => {
-                              setShowLessonsDropdown(false);
-                              setActiveTab('lessons');
-                              onLevelChange?.('advanced');
-                              onOpenLevelSelect?.('advanced');
-                              const mainContent = document.getElementById('main-app-content');
-                              if (mainContent) mainContent.scrollIntoView({ behavior: 'smooth' });
-                            }}
-                            className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-rose-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-white hover:text-rose-900 dark:hover:text-rose-200 transition-colors group cursor-pointer"
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <span className="text-base">👑</span>
-                              <div>
-                                <div className={`text-xs font-bold leading-snug text-slate-900 dark:text-white ${isEn ? 'font-sans' : 'font-khmer'}`}>
-                                  {isEn ? 'Advanced Level' : 'កម្រិតខ្ពស់'}
-                                </div>
-                                <div className="text-[10px] text-slate-500 dark:text-slate-200 group-hover:text-rose-700 dark:group-hover:text-rose-300 font-sans">
-                                  {isEn ? 'Advanced • C1-C2 Mastery' : 'Advanced • C1-C2'}
-                                </div>
-                              </div>
-                            </div>
-                            <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-300 group-hover:text-rose-600 dark:group-hover:text-rose-300 transition-transform" />
-                          </button>
-
-                          {/* 4. 12 English Tenses */}
-                          <button
-                            id="dropdown-opt-tenses"
-                            type="button"
-                            onClick={() => {
-                              setShowLessonsDropdown(false);
-                              setActiveTab('tenses');
-                              const mainContent = document.getElementById('main-app-content');
-                              if (mainContent) mainContent.scrollIntoView({ behavior: 'smooth' });
-                            }}
-                            className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-purple-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-white hover:text-purple-900 dark:hover:text-purple-200 transition-colors group cursor-pointer"
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <span className="text-base">⏳</span>
-                              <div>
-                                <div className={`text-xs font-bold leading-snug text-slate-900 dark:text-white ${isEn ? 'font-sans' : 'font-khmer'}`}>
-                                  {isEn ? '12 English Tenses' : 'កាលទាំង ១២'}
-                                </div>
-                                <div className="text-[10px] text-slate-500 dark:text-slate-200 group-hover:text-purple-700 dark:group-hover:text-purple-300 font-sans">
-                                  {isEn ? 'Master All 12 English Tenses' : '12 English Tenses'}
-                                </div>
-                              </div>
-                            </div>
-                            <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-300 group-hover:text-purple-600 dark:group-hover:text-purple-300 transition-transform" />
-                          </button>
-
-                          {/* 5. Quiz Arena */}
-                          <button
-                            id="dropdown-opt-quiz-arena"
-                            type="button"
-                            onClick={() => {
-                              setShowLessonsDropdown(false);
-                              setActiveTab('quiz');
-                              const mainContent = document.getElementById('main-app-content');
-                              if (mainContent) mainContent.scrollIntoView({ behavior: 'smooth' });
-                            }}
-                            className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-amber-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-white hover:text-amber-900 dark:hover:text-amber-200 transition-colors group cursor-pointer"
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <span className="text-base">🎯</span>
-                              <div>
-                                <div className={`text-xs font-bold leading-snug text-slate-900 dark:text-white ${isEn ? 'font-sans' : 'font-khmer'}`}>
-                                  {isEn ? 'Quiz Arena' : 'កម្រង Quiz ទាំងអស់'}
-                                </div>
-                                <div className="text-[10px] text-slate-500 dark:text-slate-200 group-hover:text-amber-700 dark:group-hover:text-amber-300 font-sans">
-                                  {isEn ? 'Interactive Practice & Quizzes' : 'Quiz Arena'}
-                                </div>
-                              </div>
-                            </div>
-                            <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-300 group-hover:text-amber-600 dark:group-hover:text-amber-300 transition-transform" />
-                          </button>
-
-                          {/* 6. Placement Test (Locked after 2 attempts for learners) */}
-                          {(() => {
-                            const placementAttempts = getPlacementTestAttempts(progress);
-                            const placementLocked = isPlacementTestLocked(progress);
-                            return (
-                              <button
-                                id="dropdown-opt-placement-test"
-                                type="button"
-                                disabled={placementLocked}
-                                onClick={() => {
-                                  if (placementLocked) return;
-                                  setShowLessonsDropdown(false);
-                                  onOpenPlacementTest?.();
-                                }}
-                                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left transition-colors group ${
-                                  placementLocked
-                                    ? 'bg-slate-100/80 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-75'
-                                    : 'hover:bg-indigo-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-white hover:text-indigo-900 dark:hover:text-indigo-200 cursor-pointer'
-                                }`}
-                              >
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                  <span className="text-base shrink-0">
-                                    {placementLocked ? <Lock className="w-4 h-4 text-slate-400" /> : '🎓'}
-                                  </span>
-                                  <div className="min-w-0">
-                                    <div className={`text-xs font-bold leading-snug ${
-                                      placementLocked ? 'text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-white'
-                                    } ${isEn ? 'font-sans' : 'font-khmer'}`}>
-                                      {isEn ? 'Placement Test' : 'តេស្តវាស់ស្ទង់'}
-                                    </div>
-                                    <div className="text-[10px] text-slate-500 dark:text-slate-300 font-sans truncate">
-                                      {placementLocked
-                                        ? (isEn
-                                          ? `Locked (${MAX_PLACEMENT_ATTEMPTS}/${MAX_PLACEMENT_ATTEMPTS} attempts used)`
-                                          : `ចាក់សោ (${MAX_PLACEMENT_ATTEMPTS}/${MAX_PLACEMENT_ATTEMPTS} ដង)`)
-                                        : isEn
-                                        ? `Assess English Level (${placementAttempts}/${MAX_PLACEMENT_ATTEMPTS} used)`
-                                        : `វាស់កម្រិតភាសា (${placementAttempts}/${MAX_PLACEMENT_ATTEMPTS} ដង)`}
-                                    </div>
-                                  </div>
-                                </div>
-                                {placementLocked ? (
-                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold shrink-0">
-                                    {isEn ? 'Locked' : 'ចាក់សោ'}
-                                  </span>
-                                ) : (
-                                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-transform shrink-0" />
-                                )}
-                              </button>
-                            );
-                          })()}
-                        </div>
-                      </div>
-                    )}
                   </div>
                 );
               })}
             </nav>
           </div>
+          {/* Lessons Dropdown Menu Popover rendered outside scrollable nav so it never clips */}
+          {showLessonsDropdown && (
+            <div
+              ref={lessonsPopoverRef}
+              id="popover-lessons-dropdown"
+              style={{
+                position: 'fixed',
+                top: `${lessonsDropdownPos.top}px`,
+                left: `${lessonsDropdownPos.left}px`,
+              }}
+              className="w-72 rounded-2xl bg-white/98 dark:bg-[#1E293B] backdrop-blur-md border border-slate-200/90 dark:border-slate-700 shadow-2xl p-2 z-[60] animate-in fade-in slide-in-from-top-2 duration-150"
+            >
+              {/* Header with QUICK SELECT badge */}
+              <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-700 mb-1 flex items-center justify-between">
+                <span className={`text-xs font-bold text-slate-800 dark:text-white ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                  {isEn ? 'SELECT LESSON / QUIZ' : 'ជ្រើសរើសមេរៀន / QUIZ'}
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800/80 font-sans">
+                  {isEn ? 'QUICK SELECT' : 'រហ័ស'}
+                </span>
+              </div>
+
+              {/* Dropdown Options */}
+              <div className="space-y-1">
+                {/* 1. Beginner */}
+                <button
+                  id="dropdown-opt-beginner"
+                  type="button"
+                  onClick={() => {
+                    setShowLessonsDropdown(false);
+                    setActiveTab('lessons');
+                    onLevelChange?.('beginner');
+                    onOpenLevelSelect?.('beginner');
+                    const mainContent = document.getElementById('main-app-content');
+                    if (mainContent) mainContent.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-emerald-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-white hover:text-emerald-900 dark:hover:text-emerald-200 transition-colors group cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-base">🌱</span>
+                    <div>
+                      <div className={`text-xs font-bold leading-snug text-slate-900 dark:text-white ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                        {isEn ? 'Beginner Level' : 'កម្រិតដំបូង'}
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-200 group-hover:text-emerald-700 dark:group-hover:text-emerald-300 font-sans">
+                        {isEn ? 'Beginner • A1-A2 Foundation' : 'Beginner • A1-A2'}
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-300 group-hover:text-emerald-600 dark:group-hover:text-emerald-300 transition-transform" />
+                </button>
+
+                {/* 2. Intermediate */}
+                <button
+                  id="dropdown-opt-intermediate"
+                  type="button"
+                  onClick={() => {
+                    setShowLessonsDropdown(false);
+                    setActiveTab('lessons');
+                    onLevelChange?.('intermediate');
+                    onOpenLevelSelect?.('intermediate');
+                    const mainContent = document.getElementById('main-app-content');
+                    if (mainContent) mainContent.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-blue-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-white hover:text-blue-900 dark:hover:text-blue-200 transition-colors group cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-base">⚡</span>
+                    <div>
+                      <div className={`text-xs font-bold leading-snug text-slate-900 dark:text-white ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                        {isEn ? 'Intermediate Level' : 'កម្រិតមធ្យម'}
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-200 group-hover:text-blue-700 dark:group-hover:text-blue-300 font-sans">
+                        {isEn ? 'Intermediate • B1-B2 Fluency' : 'Intermediate • B1-B2'}
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-300 group-hover:text-blue-600 dark:group-hover:text-blue-300 transition-transform" />
+                </button>
+
+                {/* 3. Advanced */}
+                <button
+                  id="dropdown-opt-advanced"
+                  type="button"
+                  onClick={() => {
+                    setShowLessonsDropdown(false);
+                    setActiveTab('lessons');
+                    onLevelChange?.('advanced');
+                    onOpenLevelSelect?.('advanced');
+                    const mainContent = document.getElementById('main-app-content');
+                    if (mainContent) mainContent.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-rose-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-white hover:text-rose-900 dark:hover:text-rose-200 transition-colors group cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-base">👑</span>
+                    <div>
+                      <div className={`text-xs font-bold leading-snug text-slate-900 dark:text-white ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                        {isEn ? 'Advanced Level' : 'កម្រិតខ្ពស់'}
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-200 group-hover:text-rose-700 dark:group-hover:text-rose-300 font-sans">
+                        {isEn ? 'Advanced • C1-C2 Mastery' : 'Advanced • C1-C2'}
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-300 group-hover:text-rose-600 dark:group-hover:text-rose-300 transition-transform" />
+                </button>
+
+                {/* 4. 12 English Tenses */}
+                <button
+                  id="dropdown-opt-tenses"
+                  type="button"
+                  onClick={() => {
+                    setShowLessonsDropdown(false);
+                    setActiveTab('tenses');
+                    const mainContent = document.getElementById('main-app-content');
+                    if (mainContent) mainContent.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-purple-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-white hover:text-purple-900 dark:hover:text-purple-200 transition-colors group cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-base">⏳</span>
+                    <div>
+                      <div className={`text-xs font-bold leading-snug text-slate-900 dark:text-white ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                        {isEn ? '12 English Tenses' : 'កាលទាំង ១២'}
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-200 group-hover:text-purple-700 dark:group-hover:text-purple-300 font-sans">
+                        {isEn ? 'Master All 12 English Tenses' : '12 English Tenses'}
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-300 group-hover:text-purple-600 dark:group-hover:text-purple-300 transition-transform" />
+                </button>
+
+                {/* 5. Quiz Arena */}
+                <button
+                  id="dropdown-opt-quiz-arena"
+                  type="button"
+                  onClick={() => {
+                    setShowLessonsDropdown(false);
+                    setActiveTab('quiz');
+                    const mainContent = document.getElementById('main-app-content');
+                    if (mainContent) mainContent.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left hover:bg-amber-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-white hover:text-amber-900 dark:hover:text-amber-200 transition-colors group cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-base">🎯</span>
+                    <div>
+                      <div className={`text-xs font-bold leading-snug text-slate-900 dark:text-white ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                        {isEn ? 'Quiz Arena' : 'កម្រង Quiz ទាំងអស់'}
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-200 group-hover:text-amber-700 dark:group-hover:text-amber-300 font-sans">
+                        {isEn ? 'Interactive Practice & Quizzes' : 'Quiz Arena'}
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-300 group-hover:text-amber-600 dark:group-hover:text-amber-300 transition-transform" />
+                </button>
+
+                {/* 6. Placement Test (Locked after 2 attempts for learners) */}
+                {(() => {
+                  const placementAttempts = getPlacementTestAttempts(progress);
+                  const placementLocked = isPlacementTestLocked(progress);
+                  return (
+                    <button
+                      id="dropdown-opt-placement-test"
+                      type="button"
+                      disabled={placementLocked}
+                      onClick={() => {
+                        if (placementLocked) return;
+                        setShowLessonsDropdown(false);
+                        onOpenPlacementTest?.();
+                      }}
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-left transition-colors group ${
+                        placementLocked
+                          ? 'bg-slate-100/80 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-75'
+                          : 'hover:bg-indigo-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-white hover:text-indigo-900 dark:hover:text-indigo-200 cursor-pointer'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="text-base shrink-0">
+                          {placementLocked ? <Lock className="w-4 h-4 text-slate-400" /> : '🎓'}
+                        </span>
+                        <div className="min-w-0">
+                          <div className={`text-xs font-bold leading-snug ${
+                            placementLocked ? 'text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-white'
+                          } ${isEn ? 'font-sans' : 'font-khmer'}`}>
+                            {isEn ? 'Placement Test' : 'តេស្តវាស់ស្ទង់'}
+                          </div>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-300 font-sans truncate">
+                            {placementLocked
+                              ? (isEn
+                                ? `Locked (${MAX_PLACEMENT_ATTEMPTS}/${MAX_PLACEMENT_ATTEMPTS} attempts used)`
+                                : `ចាក់សោ (${MAX_PLACEMENT_ATTEMPTS}/${MAX_PLACEMENT_ATTEMPTS} ដង)`)
+                              : isEn
+                              ? `Assess English Level (${placementAttempts}/${MAX_PLACEMENT_ATTEMPTS} used)`
+                              : `វាស់កម្រិតភាសា (${placementAttempts}/${MAX_PLACEMENT_ATTEMPTS} ដង)`}
+                          </div>
+                        </div>
+                      </div>
+                      {placementLocked ? (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold shrink-0">
+                          {isEn ? 'Locked' : 'ចាក់សោ'}
+                        </span>
+                      ) : (
+                        <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-transform shrink-0" />
+                      )}
+                    </button>
+                  );
+                })()}
+              </div>
+            </div>
+          )}
 
           {/* ========================================================
               RIGHT SIDE: Utility icons cleanly on far right
               (Theme, Language EN, Notifications, Profile)
              ======================================================== */}
-          <div className="hidden md:flex items-center gap-1.5 sm:gap-2 lg:gap-2.5 shrink-0 ml-auto z-50 flex-nowrap overflow-visible">
+          <div className="hidden md:flex items-center gap-1 lg:gap-1.5 xl:gap-2 shrink-0 ml-auto z-50 flex-nowrap overflow-visible">
             {/* Role Switcher Toggle (Developer/Admin strictly authorized only) */}
             {canSwitchRole && (
               <button
                 id="btn-desktop-role-switcher"
                 type="button"
                 onClick={handleCycleRole}
-                className="w-9 h-9 rounded-xl border border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 flex items-center justify-center transition-all cursor-pointer shadow-2xs active:scale-95 group shrink-0"
+                className="w-8 h-8 xl:w-9 xl:h-9 rounded-xl border border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 flex items-center justify-center transition-all cursor-pointer shadow-2xs active:scale-95 group shrink-0"
                 aria-label={`Switch Role (Current: ${activeRole})`}
                 title={isEn ? `Switch Role (Current: ${activeRole})` : `ប្ដូរតួនាទី (បច្ចុប្បន្ន: ${activeRole})`}
               >
@@ -660,11 +702,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 id="btn-desktop-personal-qr"
                 type="button"
                 onClick={onOpenPersonalQr}
-                className="w-9 h-9 rounded-xl bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-xs transition-all flex items-center justify-center cursor-pointer shrink-0 active:scale-95 group"
+                className="w-8 h-8 xl:w-9 xl:h-9 rounded-xl bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-xs transition-all flex items-center justify-center cursor-pointer shrink-0 active:scale-95 group"
                 aria-label={isEn ? "Personal Digital QR ID Badge" : "ប័ណ្ណសម្គាល់ QR (Personal QR)"}
                 title={isEn ? "Personal Digital QR ID Badge" : "ប័ណ្ណសម្គាល់ QR (Personal QR)"}
               >
-                <QrCode className="w-5 h-5 text-blue-600 dark:text-blue-400 group-hover:scale-110 transition-transform" />
+                <QrCode className="w-4 h-4 xl:w-5 xl:h-5 text-blue-600 dark:text-blue-400 group-hover:scale-110 transition-transform" />
               </button>
             )}
 
@@ -673,7 +715,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               id="btn-desktop-theme-toggle"
               type="button"
               onClick={handleToggleTheme}
-              className="w-9 h-9 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-2xs transition-all flex items-center justify-center cursor-pointer shrink-0 active:scale-95"
+              className="w-8 h-8 xl:w-9 xl:h-9 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-2xs transition-all flex items-center justify-center cursor-pointer shrink-0 active:scale-95"
               aria-label={
                 currentBrightness === 'light'
                   ? (isEn ? 'Switch to Warm Mode (☕)' : 'ប្ដូរទៅពណ៌កក់ក្ដៅ (☕)')
@@ -690,11 +732,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               }
             >
               {currentBrightness === 'light' ? (
-                <Sun className="w-4.5 h-4.5 text-amber-500 hover:rotate-45 transition-transform" />
+                <Sun className="w-4 h-4 xl:w-4.5 xl:h-4.5 text-amber-500 hover:rotate-45 transition-transform" />
               ) : currentBrightness === 'warm' ? (
-                <Coffee className="w-4.5 h-4.5 text-amber-700 hover:scale-110 transition-transform" />
+                <Coffee className="w-4 h-4 xl:w-4.5 xl:h-4.5 text-amber-700 hover:scale-110 transition-transform" />
               ) : (
-                <Moon className="w-4.5 h-4.5 text-indigo-400 hover:-rotate-12 transition-transform" />
+                <Moon className="w-4 h-4 xl:w-4.5 xl:h-4.5 text-indigo-400 hover:-rotate-12 transition-transform" />
               )}
             </button>
 
@@ -703,7 +745,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               id="btn-desktop-lang-toggle"
               type="button"
               onClick={handleToggleLanguage}
-              className="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-white border border-slate-200/80 dark:border-slate-700 shadow-2xs transition-all flex items-center justify-center cursor-pointer shrink-0 active:scale-95 font-bold text-xs tracking-wider"
+              className="w-8 h-8 xl:w-9 xl:h-9 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-white border border-slate-200/80 dark:border-slate-700 shadow-2xs transition-all flex items-center justify-center cursor-pointer shrink-0 active:scale-95 font-bold text-[11px] xl:text-xs tracking-wider"
               title={isEn ? "Current: English (Click for Khmer)" : "បច្ចុប្បន្ន: ភាសាខ្មែរ (ចុចប្តូរទៅ English)"}
               aria-label={isEn ? "Current: English. Click to switch to Khmer" : "បច្ចុប្បន្ន: ភាសាខ្មែរ។ ចុចដើម្បីប្ដូរទៅ English"}
             >

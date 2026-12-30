@@ -1389,20 +1389,20 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
       >
         {/* 1) TITLE TYPOGRAPHY & HIGHLIGHT ACCENT CARD */}
         <div className="bg-gradient-to-r from-blue-50/80 via-slate-50 to-indigo-50/50 dark:from-slate-850 dark:via-slate-900 dark:to-slate-850 border border-blue-100/90 dark:border-slate-700 rounded-2xl p-3 sm:p-3.5 shadow-2xs">
-          <div className="flex items-center justify-between gap-2.5 flex-wrap">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-950 text-white flex items-center justify-center font-bold shadow-2xs shrink-0">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 min-w-0">
+            <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-950 text-white flex items-center justify-center font-bold shadow-2xs shrink-0 mt-0.5 sm:mt-0">
                 <Calendar className="w-4 h-4 sm:w-5 sm:h-5 text-blue-200" />
               </div>
               <div className="min-w-0 flex-1">
-                <h2 className="text-blue-950 dark:text-white font-bold text-base sm:text-xl font-khmer tracking-wide leading-snug break-words">
+                <h2 className="text-blue-950 dark:text-white font-bold text-base sm:text-xl font-khmer tracking-normal sm:tracking-wide leading-snug break-normal">
                   {isEn
                     ? 'Weekly English Study Plan (WEEKLY ENGLISH TIMETABLE GRID)'
                     : 'ផែនការសិក្សាភាសាអង់គ្លេសប្រចាំសប្ដាហ៍ (WEEKLY ENGLISH TIMETABLE GRID)'}
                 </h2>
                 <p
                   id="timetable-header-subtitle"
-                  className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-200 font-khmer truncate sm:whitespace-normal"
+                  className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-200 font-khmer leading-relaxed whitespace-normal mt-0.5"
                 >
                   {isEn
                     ? 'Easy 7-day study guide • Select multiple skills per day & practice live Speaking with Gemini AI.'
@@ -1413,10 +1413,10 @@ export const WeeklyStudyPlanTable: React.FC<WeeklyStudyPlanTableProps> = ({
 
             <span
               data-html2canvas-ignore="true"
-              className="print:hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-slate-800 border border-indigo-200 dark:border-slate-700 text-[11px] font-bold text-indigo-800 dark:text-indigo-200 shrink-0"
+              className="print:hidden self-start sm:self-center inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-slate-800 border border-indigo-200 dark:border-slate-700 text-[11px] font-bold text-indigo-800 dark:text-indigo-200 shrink-0 max-w-full"
             >
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              <span>
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span className="truncate">
                 {isEn
                   ? 'Multi-Skill Select + Auto-Saved'
                   : 'ជ្រើសរើសបានច្រើនជំនាញ • រក្សាទុកស្វ័យប្រវត្តិ'}

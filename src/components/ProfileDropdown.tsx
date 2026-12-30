@@ -243,9 +243,9 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({
           className="group flex items-center gap-2.5 py-1 px-2.5 rounded-2xl hover:bg-slate-100/80 dark:hover:bg-slate-800 transition-colors cursor-pointer focus:outline-none shrink-0 select-none border border-transparent hover:border-slate-200/80 dark:hover:border-slate-700"
           title={`${cleanName} (${roleBadgeText}) - Menu & Settings`}
         >
-          {/* 1. Avatar Size & Display - Large (w-11 h-11) on desktop */}
+          {/* 1. Avatar Size & Display - Compact on md/lg, full (w-11 h-11) on xl+ */}
           <div className="relative shrink-0 flex items-center justify-center">
-            <div className="avatar-glowing-ring w-11 h-11 rounded-full shrink-0">
+            <div className="avatar-glowing-ring w-9 h-9 xl:w-11 xl:h-11 rounded-full shrink-0">
               <div className="avatar-glowing-ring-inner rounded-full overflow-hidden">
                 {progress.avatarUrl ? (
                   <img 
@@ -262,9 +262,9 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({
             </div>
           </div>
 
-          {/* 2. Text Layout: Vertical flex column with gap-0.5, text-sm font-bold on desktop */}
-          <div className="flex flex-col items-start gap-0.5 text-left justify-center min-w-0 pr-0.5 shrink-0">
-            <span className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-colors truncate leading-tight max-w-[160px] block">
+          {/* 2. Text Layout: Hidden on narrow md, compact on lg, full on xl+ */}
+          <div className="hidden lg:flex flex-col items-start gap-0.5 text-left justify-center min-w-0 pr-0.5 shrink-0">
+            <span className="text-xs xl:text-sm font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-colors truncate leading-tight max-w-[100px] xl:max-w-[140px] block">
               {cleanName}
             </span>
             <div className="flex items-center shrink-0">

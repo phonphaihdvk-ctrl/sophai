@@ -1,4 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Battambang:wght@400;700;900&family=Bayon&family=Hanuman:wght@400;700;900&family=Inter:wght@400;500;600;700;800&family=Kantumruy+Pro:wght@400;500;600;700;800&family=Koh+Santepheap:wght@400;700;900&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Montserrat:ital,wght@0,400..900;1,400..900&family=Moul&family=Nokora:wght@400;700;900&family=Noto+Sans+Khmer:wght@400;500;600;700;800;900&family=Nunito:ital,wght@0,400..900;1,400..900&family=Outfit:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:ital,wght@0,400..800;1,400..800&family=Poppins:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Quicksand:wght@400;500;600;700&family=Siemreap&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Hanuman:wght@400;700;900&family=Noto+Sans+Khmer:wght@400;500;600;700&family=Siemreap&family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Battambang:wght@400;700;900&family=Bayon&family=Kantumruy+Pro:wght@400;500;600;700;800&family=Koh+Santepheap:wght@400;700;900&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Montserrat:ital,wght@0,400..900;1,400..900&family=Moul&family=Nokora:wght@400;700;900&family=Nunito:ital,wght@0,400..900;1,400..900&family=Outfit:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:ital,wght@0,400..800;1,400..800&family=Poppins:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Quicksand:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -6,7 +7,8 @@
 
 @theme {
   --breakpoint-xs: 480px;
-  --font-khmer: 'Khmer OS Siemreap', 'Siemreap', 'Kantumruy Pro', 'Khmer OS Battambang', 'Battambang', system-ui, sans-serif;
+  --font-sans: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif;
+  --font-khmer: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif;
 }
 
 @layer base {
@@ -16,7 +18,8 @@
     width: 100%;
     max-width: 100%;
     overflow-x: hidden;
-    font-family: var(--active-english-font), var(--active-khmer-font), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif;
+    font-feature-settings: "kern" 1, "liga" 1;
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -37,9 +40,9 @@
 }
 
 :root {
-  /* Standard International English Typography paired with Khmer OS Battambang */
-  --active-english-font: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --active-khmer-font: 'Khmer OS Battambang', 'Battambang', system-ui, sans-serif;
+  /* Global Khmer OS Hanuman + Noto Sans Khmer + Khmer OS Siemreap + Inter Typography */
+  --active-english-font: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif;
+  --active-khmer-font: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif;
 
   /* Global Dynamic Accent Theme Variables */
   --primary: #8b5cf6;
@@ -835,11 +838,11 @@ html[data-theme="warm"] header#main-top-navbar {
 }
 
 .font-english, .font-en {
-  font-family: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif;
 }
 
 .font-battambang {
-  font-family: 'Khmer OS Battambang', 'Battambang', system-ui, sans-serif !important;
+  font-family: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif !important;
   line-height: 1.68;
   letter-spacing: 0.01em;
 }
@@ -848,7 +851,7 @@ html[data-theme="warm"] header#main-top-navbar {
 .khmer-subtitles,
 [lang="km"],
 .khmer-text {
-  font-family: 'Khmer OS Battambang', 'Battambang', system-ui, sans-serif !important;
+  font-family: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif !important;
   line-height: 1.68;
   letter-spacing: 0.01em;
   font-feature-settings: "kern" 1, "liga" 1;
@@ -858,7 +861,7 @@ html[data-theme="warm"] header#main-top-navbar {
 }
 
 .font-khmer-lesson {
-  font-family: 'Inter', 'Khmer OS Siemreap', 'Siemreap', 'Kantumruy Pro', 'Khmer OS Battambang', 'Battambang', system-ui, sans-serif !important;
+  font-family: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif !important;
   line-height: 1.72;
   letter-spacing: 0.008em;
   font-feature-settings: "kern" 1, "liga" 1;
@@ -868,7 +871,7 @@ html[data-theme="warm"] header#main-top-navbar {
 }
 
 .font-cover-ui {
-  font-family: 'Kantumruy Pro', 'Khmer OS Siemreap', 'Siemreap', 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif;
   line-height: 1.55;
   letter-spacing: 0.005em;
   font-feature-settings: "kern" 1, "liga" 1;
@@ -1086,11 +1089,26 @@ html[data-theme="warm"] header#main-top-navbar {
   z-index: 1000;
 }
 
-/* Navigation Item Sizing & Spacing */
+/* Navigation Item Sizing & Spacing (compact on narrow viewports, full on xl+) */
 .nav-item {
   white-space: nowrap;
-  font-size: 13px;
-  padding: 4px 8px;
+  font-size: 12px;
+  padding: 4px 6px;
+}
+
+@media (min-width: 1280px) {
+  .nav-item {
+    font-size: 13px;
+    padding: 4px 8px;
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 
@@ -1260,44 +1278,44 @@ html[data-theme="warm"] header#main-top-navbar {
   animation: install-border-shimmer 2.2s ease-in-out infinite;
 }
 
-/* Option 5: Standard Battambang Khmer */
+/* Option 5: Standard Khmer OS Hanuman */
 .font-pair-system, .khmer-font-ptom, .khmer-font-battambang {
-  --active-english-font: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
-  --active-khmer-font: 'Khmer OS Battambang', 'Battambang', system-ui, sans-serif;
+  --active-english-font: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif;
+  --active-khmer-font: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif;
 }
 
 /* =========================================================
    DYNAMIC DUAL-LANGUAGE FONT PAIRS (English + Khmer)
    ========================================================= */
 
-/* Option 1 (Default Standard): 'Inter' / 'Poppins' + 'Battambang' */
+/* Option 1 (Default Standard): 'Khmer OS Hanuman' + 'Noto Sans Khmer' + 'Khmer OS Siemreap' + 'Inter' */
 .font-pair-modern, .khmer-font-kantumruy {
-  --active-english-font: 'Plus Jakarta Sans', 'Inter', 'Poppins', sans-serif;
-  --active-khmer-font: 'Khmer OS Battambang', 'Battambang', 'Koh Santepheap', 'Noto Sans Khmer', system-ui, sans-serif;
+  --active-english-font: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif;
+  --active-khmer-font: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif;
 }
 
-/* Option 2 (Friendly Rounded): 'Nunito' / 'Quicksand' + 'Khmer Rounded' (Siemreap) */
+/* Option 2 (Friendly Rounded): 'Khmer OS Hanuman' + 'Noto Sans Khmer' + 'Khmer OS Siemreap' + 'Inter' */
 .font-pair-rounded, .khmer-font-siemreap {
-  --active-english-font: 'Nunito', 'Quicksand', sans-serif;
-  --active-khmer-font: 'Siemreap', 'Khmer OS Battambang', 'Battambang', system-ui, sans-serif;
+  --active-english-font: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif;
+  --active-khmer-font: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif;
 }
 
-/* Option 3 (Classic Elegant): 'Playfair Display' / 'Merriweather' + 'Moul' */
+/* Option 3 (Classic Elegant): 'Playfair Display' / 'Merriweather' + 'Khmer OS Hanuman' */
 .font-pair-elegant, .khmer-font-moul {
   --active-english-font: 'Playfair Display', 'Merriweather', Georgia, serif;
-  --active-khmer-font: 'Moul', 'Hanuman', cursive;
+  --active-khmer-font: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif;
 }
 
-/* Option 4 (Tech Bold): 'Montserrat' / 'Outfit' + 'Battambang' */
+/* Option 4 (Tech Bold): 'Khmer OS Hanuman' + 'Noto Sans Khmer' + 'Khmer OS Siemreap' + 'Inter' */
 .font-pair-tech, .khmer-font-battambang {
-  --active-english-font: 'Montserrat', 'Outfit', sans-serif;
-  --active-khmer-font: 'Khmer OS Battambang', 'Battambang', system-ui, sans-serif;
+  --active-english-font: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif;
+  --active-khmer-font: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif;
 }
 
 /* Option 5: PTOM Khmer / PLP Standard Font style (រូបគំរូទី ៥ ស្តង់ដារខ្មែរ) */
 .font-pair-system, .khmer-font-ptom {
-  --active-english-font: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --active-khmer-font: 'Khmer OS Battambang', 'Battambang', 'Koh Santepheap', 'Noto Sans Khmer', 'Siemreap', system-ui, sans-serif;
+  --active-english-font: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif;
+  --active-khmer-font: 'Khmer OS Hanuman', 'Hanuman', 'Noto Sans Khmer', 'Khmer OS Siemreap', 'Inter', sans-serif;
 }
 
 /* Traditional Individual Khmer Fonts for backwards compatibility */

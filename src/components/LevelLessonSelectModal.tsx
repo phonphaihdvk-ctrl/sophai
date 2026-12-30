@@ -29,11 +29,6 @@ import { LESSONS } from '../data/curriculum';
 import { calculateLevelProgress, isLevelUnlocked, isUnrestrictedAdminOrDev, getLessonLockStatus } from '../utils/progression';
 import { HandWaveSvg, ClockSvg, UtensilsSvg, FruitLeafSvg } from './LessonView';
 import { RedCloseCircleButton } from './RedCloseCircleButton';
-import {
-  GeminiLiveSpeakingModal,
-  GeminiSpeakingButton,
-  GeminiSpeakingContext,
-} from './GeminiLiveSpeakingModal';
 import { 
   loadLevelCardCustomizations, 
   getThemeById, 
@@ -90,7 +85,6 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
 
   const [modalCategoryFilter, setModalCategoryFilter] = useState<'all' | 'pronunciation' | 'vocabulary' | 'grammar' | 'conversation'>('all');
   const [isModalMobileCategoryOpen, setIsModalMobileCategoryOpen] = useState(false);
-  const [speakingContext, setSpeakingContext] = useState<GeminiSpeakingContext | null>(null);
   const modalMobileCategoryRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -801,32 +795,6 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
                           )}
                         </div>
 
-                        {isUnlocked &&
-                          (lesson.category === 'conversation' ||
-                            lesson.category === 'pronunciation' ||
-                            Boolean(lesson.dialogue && lesson.dialogue.length > 0)) && (
-                            <div className="pt-0.5">
-                              <GeminiSpeakingButton
-                                id={`btn-modal-gemini-speaking-${lesson.id}`}
-                                compact
-                                isEn={isEn}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSpeakingContext({
-                                    level: lesson.level,
-                                    topic: lesson.titleEn,
-                                    topicKh: lesson.titleKh,
-                                    contextLabel: `Lesson ${paddedOrder} • ${lesson.level.toUpperCase()}`,
-                                    sampleWords: (lesson.vocabulary || [])
-                                      .slice(0, 8)
-                                      .map((v) => v.english.replace(/\s*\([^)]*\)/g, '').trim())
-                                      .filter(Boolean),
-                                  });
-                                }}
-                              />
-                            </div>
-                          )}
-
                         {!isUnlocked && (lockStatus.reasonEn || prevLesson) && (
                           <p className="text-[11px] text-amber-700 dark:text-amber-300 font-khmer-lesson flex items-center gap-1.5 mt-1">
                             <span>🔒</span>
@@ -964,13 +932,6 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
           </button>
         </div>
       </div>
-
-      <GeminiLiveSpeakingModal
-        isOpen={speakingContext !== null}
-        onClose={() => setSpeakingContext(null)}
-        context={speakingContext}
-        isEn={isEn}
-      />
     </div>
   );
 };
