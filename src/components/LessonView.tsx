@@ -111,6 +111,7 @@ import { VERIFIED_ANIMAL_IMAGE_MAP, TENSES_GUIDE_NEW_ICON } from '../utils/verif
 import { WhatIsAnObjectLessonView } from './WhatIsAnObjectLessonView';
 import { PronounLessonView } from './PronounLessonView';
 import { ArticlesLessonView } from './ArticlesLessonView';
+import { ArticlesPluralsDemoLessonView } from './ArticlesPluralsDemoLessonView';
 import { isDeveloperTelegramIdentity } from '../utils/memberStorage';
 
 const isCustomNotebookLesson = (lessonId?: string): boolean =>
@@ -118,7 +119,10 @@ const isCustomNotebookLesson = (lessonId?: string): boolean =>
   lessonId === 'lesson-what-is-a-pronoun' ||
   lessonId === 'lesson-articles-part-1' ||
   lessonId === 'lesson-articles-part-2' ||
-  lessonId === 'lesson-articles-part-3';
+  lessonId === 'lesson-articles-part-3' ||
+  lessonId === 'lesson-articles-plurals-part-1' ||
+  lessonId === 'lesson-articles-plurals-part-2' ||
+  lessonId === 'lesson-articles-plurals-part-3';
 import {
   GeminiLiveSpeakingModal,
   GeminiSpeakingButton,
@@ -2669,6 +2673,30 @@ export const LessonView: React.FC<LessonViewProps> = ({
                 selectedLesson.id === 'lesson-articles-part-2' ||
                 selectedLesson.id === 'lesson-articles-part-3') && (
                 <ArticlesLessonView
+                  lessonId={selectedLesson.id}
+                  isKh={showKhmerTranslation}
+                  speechRate={speechRate}
+                  isCompleted={progress.completedLessonIds.includes(selectedLesson.id)}
+                  isDeveloperBypass={isDeveloperQuizBypass}
+                  scrollContainerRef={lessonStudyScrollRef}
+                  onJumpToLessonId={(targetId) => {
+                    const target = LESSONS.find((l) => l.id === targetId);
+                    if (target) {
+                      setSelectedLesson(target);
+                      setHasFinishedReading(false);
+                    }
+                  }}
+                  onCompleteLesson={() => {
+                    setHasFinishedReading(true);
+                    playFanfareSound();
+                    onCompleteLesson(selectedLesson.id, selectedLesson.xpReward);
+                  }}
+                />
+              )}
+              {(selectedLesson.id === 'lesson-articles-plurals-part-1' ||
+                selectedLesson.id === 'lesson-articles-plurals-part-2' ||
+                selectedLesson.id === 'lesson-articles-plurals-part-3') && (
+                <ArticlesPluralsDemoLessonView
                   lessonId={selectedLesson.id}
                   isKh={showKhmerTranslation}
                   speechRate={speechRate}

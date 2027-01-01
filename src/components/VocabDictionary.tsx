@@ -34,13 +34,23 @@ import { searchOnlineDictionary, findCloseSuggestions } from '../utils/onlineDic
 import { isKhmerText } from '../utils/khmerDictionaryMap';
 import { resolveDisplayPhonetic } from '../utils/phonetics';
 import { FlashcardsView } from './FlashcardsView';
+import { ALL_SYNONYM_CONTRAST_ITEMS } from '../data/synonymContrastPacks';
+
+function loadMergedDictionaryVocab(): VocabItem[] {
+  const base = getAllVocab();
+  const seen = new Set(base.map((v) => v.english.toLowerCase().trim()));
+  const extras = ALL_SYNONYM_CONTRAST_ITEMS.filter(
+    (item) => !seen.has(item.english.toLowerCase().trim())
+  );
+  return [...base, ...extras];
+}
 
 interface VocabDictionaryProps {
   progress: UserProgress;
   onToggleSaveVocab: (vocabId: string) => void;
   onToggleMasterVocab: (vocabId: string) => void;
-  initialSubTab?: 'dictionary' | 'flashcards';
-  onSubTabChange?: (tab: 'dictionary' | 'flashcards') => void;
+  initialSubTab?: 'dictionary' | 'flashcards' | 'synonyms';
+  onSubTabChange?: (tab: 'dictionary' | 'flashcards' | 'synonyms') => void;
 }
 
 const RECENT_SEARCHES_STORAGE_KEY = 'eng_kh_recent_searches_history';
@@ -119,8 +129,8 @@ export const VocabDictionary: React.FC<VocabDictionaryProps> = ({
 }) => {
   const isEn = progress.appLanguage === 'en';
 
-  // Active Sub-module Tab: Dictionary Search vs Smart Flashcards
-  const [activeModuleTab, setActiveModuleTab] = useState<'dictionary' | 'flashcards'>(initialSubTab);
+  // Active Sub-module Tab: Dictionary Search vs Smart Flashcards vs Synonyms
+  const [activeModuleTab, setActiveModuleTab] = useState<'dictionary' | 'flashcards' | 'synonyms'>(initialSubTab);
 
   useEffect(() => {
     if (initialSubTab) {
@@ -128,7 +138,7 @@ export const VocabDictionary: React.FC<VocabDictionaryProps> = ({
     }
   }, [initialSubTab]);
 
-  const handleSelectModuleTab = (tab: 'dictionary' | 'flashcards') => {
+  const handleSelectModuleTab = (tab: 'dictionary' | 'flashcards' | 'synonyms') => {
     setActiveModuleTab(tab);
     if (onSubTabChange) {
       onSubTabChange(tab);
@@ -172,7 +182,7 @@ export const VocabDictionary: React.FC<VocabDictionaryProps> = ({
   // Vocabulary list in state
   const [vocabList, setVocabList] = useState<VocabItem[]>(() => {
     try {
-      return getAllVocab();
+      return loadMergedDictionaryVocab();
     } catch {
       return [];
     }
@@ -181,7 +191,7 @@ export const VocabDictionary: React.FC<VocabDictionaryProps> = ({
   // Client-side hydration
   useEffect(() => {
     try {
-      setVocabList(getAllVocab());
+      setVocabList(loadMergedDictionaryVocab());
     } catch (err) {
       console.warn('Vocab mount load warning:', err);
     }
@@ -421,7 +431,7 @@ export const VocabDictionary: React.FC<VocabDictionaryProps> = ({
       const existing = vocabList.find((v) => v.english.toLowerCase() === 'right');
       if (existing && (!existing.posGroups || existing.posGroups.length === 0)) {
         clearCachedWord('right');
-        const refreshed = getAllVocab();
+        const refreshed = loadMergedDictionaryVocab();
         setVocabList(refreshed);
       }
     }
@@ -540,7 +550,7 @@ export const VocabDictionary: React.FC<VocabDictionaryProps> = ({
         id="vocab-dual-module-switcher"
         className="bg-slate-100 dark:bg-slate-850/80 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-3xl p-2 sm:p-2.5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
       >
-        <div className="flex items-center gap-1.5 sm:gap-2 p-1 bg-white/80 dark:bg-slate-800/90 rounded-xl sm:rounded-2xl border border-slate-200/60 dark:border-slate-700/60 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 p-1 bg-white/80 dark:bg-slate-800/90 rounded-xl sm:rounded-2xl border border-slate-200/60 dark:border-slate-700/60 w-full sm:w-auto">
           {/* Tab 1: Dictionary & Search */}
           <button
             type="button"
@@ -573,6 +583,21 @@ export const VocabDictionary: React.FC<VocabDictionaryProps> = ({
               3D Flip
             </span>
           </button>
+
+          {/* Tab 3: Synonyms (Word-Contrast Packs) */}
+          <button
+            type="button"
+            id="btn-vocab-view-synonyms"
+            onClick={() => handleSelectModuleTab('synonyms')}
+            className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer select-none ${
+              activeModuleTab === 'synonyms'
+                ? 'bg-violet-600 text-white shadow-xs font-black'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/60'
+            }`}
+          >
+            <ArrowLeftRight className="w-4 h-4" />
+            <span>{isEn ? 'Synonyms (Word Contrast)' : 'Synonyms (ពាក្យប្រៀបធៀប)'}</span>
+          </button>
         </div>
 
         <div className="hidden sm:flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 font-medium px-3">
@@ -582,11 +607,13 @@ export const VocabDictionary: React.FC<VocabDictionaryProps> = ({
       </div>
 
       {/* ACTIVE MODULE VIEW */}
-      {activeModuleTab === 'flashcards' ? (
+      {activeModuleTab === 'flashcards' || activeModuleTab === 'synonyms' ? (
         <div className="animate-in fade-in duration-200">
           <FlashcardsView
+            key={activeModuleTab}
             progress={progress}
             currentLevel={progress.currentLevel}
+            mode={activeModuleTab}
             onToggleMasterVocab={onToggleMasterVocab}
             onToggleSaveVocab={onToggleSaveVocab}
           />
@@ -1001,7 +1028,7 @@ export const VocabDictionary: React.FC<VocabDictionaryProps> = ({
               onClick={() => {
                 purgeStaleWordCache();
                 clearCachedWord('right');
-                const fresh = getAllVocab();
+                const fresh = loadMergedDictionaryVocab();
                 setVocabList(fresh);
                 setOnlineMessage(isEn ? 'Dictionary cache refreshed!' : 'បានសម្អាត និងធ្វើបច្ចុប្បន្នភាពទិន្នន័យវចនានុក្រមជោគជ័យ!');
                 setTimeout(() => setOnlineMessage(null), 3000);

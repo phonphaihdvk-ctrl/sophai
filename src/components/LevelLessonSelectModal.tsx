@@ -204,6 +204,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
     'lesson-what-is-an-object': 'Understand objects, compare nouns vs. objects, and complements.',
     'lesson-what-is-a-pronoun': 'Learn pronouns, avoid repeating nouns, master all 7 types, and practice.',
     'lesson-articles-part-1': 'Master where to place "the", unique/second-mention uses, and a/an vs the.',
+    'lesson-articles-plurals-part-1': 'a/an by sound (university, hour, honor), basic plurals, and this/that/these/those.',
     'int-phonetics-01': 'Key English consonant sounds and pairs.',
     'int-1': 'Airport check-in, boarding, and travel.',
     'int-2': 'Workplace communication and team meetings.',
@@ -215,6 +216,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
     'int-8': 'Sequence words for step-by-step order.',
     'int-time-09': 'Quarter past/to and 12h/24h timetables.',
     'lesson-articles-part-2': 'Superlatives, rivers/oceans, places, instruments, and Zero Article rules.',
+    'lesson-articles-plurals-part-2': 'Quick recap, -f/-fe → -ves, paired nouns (glasses, headphones), and contrast with "the".',
     'adv-phonetics-01': 'Silent letters, word endings, and stress.',
     'adv-1': 'Business negotiations and formal agreements.',
     'adv-2': 'Executive presentations and data reports.',
@@ -222,6 +224,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
     'adv-4': 'Ordinal numbers and formal rankings.',
     'adv-time-09': 'Exact seconds, 24-hour speech, and UTC+7.',
     'lesson-articles-part-3': 'The + adjective groups, species, and specific vs. general nouns.',
+    'lesson-articles-plurals-part-3': 'Quick recap, academic Latin–Greek plurals (diagnoses, analyses, phenomena, indices, appendices).',
   };
 
   const LESSON_KH_DESCRIPTIONS: Record<string, string> = {
@@ -238,6 +241,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
     'lesson-what-is-an-object': 'ស្វែងយល់ពី Object (កម្មបទ), Noun vs. Object និង Complement (C)។',
     'lesson-what-is-a-pronoun': 'ស្វែងយល់ពី Pronoun (សព្វនាម), ប្រភេទទាំង ៧ និងលំហាត់ Quiz ឆ្លើយតបភ្លាមៗ។',
     'lesson-articles-part-1': 'ទីតាំងដាក់ "the", ពេលប្រើ the (មានតែមួយ/លើកទី២), a/an + adj + noun និង a/an vs the។',
+    'lesson-articles-plurals-part-1': 'a/an តាមសំឡេង (university, hour, honor), ពហុវចនៈមូលដ្ឋាន និង this/that/these/those។',
     'int-phonetics-01': 'សំឡេងព្យញ្ជនៈអង់គ្លេសសំខាន់ៗ។',
     'int-1': 'ការធ្វើដំណើរ និងការឆ្លងកាត់ព្រលានយន្តហោះ។',
     'int-2': 'ការប្រាស្រ័យទាក់ទង និងកិច្ចប្រជុំការងារ។',
@@ -249,6 +253,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
     'int-8': 'ពាក្យភ្ជាប់បង្ហាញលំដាប់ហេតុការណ៍។',
     'int-time-09': 'Quarter past/to និងកាលវិភាគ ១២/២៤ ម៉ោង។',
     'lesson-articles-part-2': 'Superlatives, ទន្លេ/មហាសមុទ្រ/កោះ, ឧបករណ៍ភ្លេង និងករណី Zero Article (∅)។',
+    'lesson-articles-plurals-part-2': 'រំលឹកភាគ ១, -f/-fe → -ves, នាមជាគូ (glasses, headphones) និងប្រៀបធៀបជាមួយ "the"។',
     'adv-phonetics-01': 'អក្សរស្ងៀម ព្យាង្គចុង និងការសង្កត់សំឡេង។',
     'adv-1': 'ការចរចាពាណិជ្ជកម្ម និងកិច្ចព្រមព្រៀងផ្លូវការ។',
     'adv-2': 'ការធ្វើបទបង្ហាញ និងរបាយការណ៍ទិន្នន័យ។',
@@ -256,6 +261,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
     'adv-4': 'លេខរៀងផ្លូវការ និងការប្រើប្រាស់។',
     'adv-time-09': 'វិនាទី ការអាន ២៤ ម៉ោង និងម៉ោង ICT (UTC+7)។',
     'lesson-articles-part-3': 'the + adjective សម្រាប់ក្រុមមនុស្ស, the + noun សម្រាប់ប្រភេទសត្វ និងនាមជាក់លាក់ទល់នឹងទូទៅ។',
+    'lesson-articles-plurals-part-3': 'រំលឹកភាគ ១–២ និងពហុវចនៈសិក្សា ឡាតាំង-ក្រិក (diagnoses, analyses, phenomena, indices, appendices)។',
   };
 
   const getLessonCefrFocusText = (lessonItem: Lesson): string | null => {
@@ -273,6 +279,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
       'lesson-what-is-an-object': 'Key Focus: Subject + Verb + Object & Simple Sentence Order',
       'lesson-what-is-a-pronoun': 'Key Focus: Replacing Nouns & All 7 Pronoun Types',
       'lesson-articles-part-1': 'Key Focus: Placement of "the", Unique/2nd Mention & a/an vs. the',
+      'lesson-articles-plurals-part-1': 'Key Focus: a/an by Sound, Basic Plurals & Demonstratives (Adj vs. Pronoun)',
       'int-phonetics-01': 'Key Focus: Clear Consonant Sounds (ch, sh, th, p, j)',
       'int-1': 'Key Focus: Polite Travel Requests with "Can" & "Could"',
       'int-2': 'Key Focus: Present Perfect (have / has + V3) at Work',
@@ -284,6 +291,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
       'int-8': 'Key Focus: Step-by-Step Words (First → Next → Then → Finally)',
       'int-time-09': 'Key Focus: Quarter Past / Quarter To & 12h / 24h Schedules',
       'lesson-articles-part-2': 'Key Focus: Superlatives, Geography, Instruments & Zero Article (∅)',
+      'lesson-articles-plurals-part-2': 'Key Focus: -f/-fe → -ves, Paired Nouns & Contrast with "the"',
       'adv-phonetics-01': 'Key Focus: Silent Letters, Word Endings & Natural Stress',
       'adv-1': 'Key Focus: Business Negotiation Phrases & Polite Agreements',
       'adv-2': 'Key Focus: Presenting Reports, Charts & Complex Sentences',
@@ -291,6 +299,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
       'adv-4': 'Key Focus: Ordinal Numbers (1st, 2nd, 3rd–100th) & Rankings',
       'adv-time-09': 'Key Focus: Exact Seconds, 24-Hour Official Time & UTC+7',
       'lesson-articles-part-3': 'Key Focus: "the + adj" Groups, Species & Specific vs. General Nouns',
+      'lesson-articles-plurals-part-3': 'Key Focus: Academic & Latin–Greek Plurals (diagnoses, analyses, phenomena...)',
     };
     const mapKh: Record<string, string> = {
       'foundation-az-level-1': 'គោលដៅងាយយល់៖ Letters A–Z (អក្សរ A ដល់ Z) • ស្គាល់តួអក្សរ និងសំឡេងមូលដ្ឋាន',
@@ -306,6 +315,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
       'lesson-what-is-an-object': 'គោលដៅងាយយល់៖ Subject + Verb + Object (ប្រធាន + កិរិយាសព្ទ + កម្មបទ)',
       'lesson-what-is-a-pronoun': 'គោលដៅងាយយល់៖ Pronoun (សព្វនាមជំនួសនាម) និងប្រភេទទាំង ៧',
       'lesson-articles-part-1': 'គោលដៅងាយយល់៖ ការប្រើ "the" (ភាគទី ១) និង a / an vs. the',
+      'lesson-articles-plurals-part-1': 'គោលដៅងាយយល់៖ a/an តាមសំឡេង, ពហុវចនៈមូលដ្ឋាន និង this/that/these/those',
       'int-phonetics-01': 'គោលដៅងាយយល់៖ Consonants (សំឡេងព្យញ្ជនៈ ch, sh, th) • ហាត់បញ្ចេញសំឡេងឱ្យត្រឹមត្រូវ',
       'int-1': 'គោលដៅងាយយល់៖ Can / Could (សំណើគួរសម) • ឃ្លាសន្ទនានៅព្រលានយន្តហោះ និងការធ្វើដំណើរ',
       'int-2': 'គោលដៅងាយយល់៖ Present Perfect (have/has + V3 = បាន...រួចហើយ) • សន្ទនាកន្លែងធ្វើការ',
@@ -317,6 +327,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
       'int-8': 'គោលដៅងាយយល់៖ Sequence Words (First = ដំបូង, Next, Then, Finally = ចុងក្រោយ)',
       'int-time-09': 'គោលដៅងាយយល់៖ Quarter past / to (លើស/ខ្វះ ១៥ នាទី) • ម៉ោង ១២ ម៉ោង និង ២៤ ម៉ោង',
       'lesson-articles-part-2': 'គោលដៅងាយយល់៖ ក្បួនប្រើ "the" (ភាគទី ២) និងករណីមិនប្រើ Article (∅)',
+      'lesson-articles-plurals-part-2': 'គោលដៅងាយយល់៖ -f/-fe → -ves, នាមជាគូ (glasses, headphones) & ប្រៀបធៀប "the"',
       'adv-phonetics-01': 'គោលដៅងាយយល់៖ Silent Letters (អក្សរស្ងៀមមិនបញ្ចេញសំឡេង) & Word Stress (ការសង្កត់សំឡេង)',
       'adv-1': 'គោលដៅងាយយល់៖ Negotiation (ការចរចាការងារ/អាជីវកម្ម) • ឃ្លាបញ្ចេញមតិបែបផ្លូវការ',
       'adv-2': 'គោលដៅងាយយល់៖ Presentations (ការធ្វើបទបង្ហាញ) • ការពន្យល់ទិន្នន័យ និងប្រយោគភ្ជាប់',
@@ -324,6 +335,7 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
       'adv-4': 'គោលដៅងាយយល់៖ Ordinal Numbers (1st = ទី១, 2nd = ទី២, 3rd = ទី៣ ដល់ 100th)',
       'adv-time-09': 'គោលដៅងាយយល់៖ Official 24h Time & Seconds (ម៉ោងផ្លូវការ វិនាទី និងម៉ោងអន្តរជាតិ UTC+7)',
       'lesson-articles-part-3': 'គោលដៅងាយយល់៖ កម្រិតស៊ីជម្រៅនៃ "the" (ភាគទី ៣) • the + adj & នាមជាក់លាក់/ទូទៅ',
+      'lesson-articles-plurals-part-3': 'គោលដៅងាយយល់៖ ពហុវចនៈសិក្សា (diagnoses, analyses, phenomena, indices, appendices)',
     };
     return (isEn ? mapEn[lessonItem.id] : mapKh[lessonItem.id]) || null;
   };
@@ -697,7 +709,8 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
               } else if (
                 lesson.id === 'lesson-what-is-an-object' ||
                 lesson.id === 'lesson-what-is-a-pronoun' ||
-                lesson.id.startsWith('lesson-articles-part-')
+                lesson.id.startsWith('lesson-articles-part-') ||
+                lesson.id.startsWith('lesson-articles-plurals-part-')
               ) {
                 iconNode = <BookOpen className={`w-4 h-4 ${textAccent}`} />;
               }
@@ -746,7 +759,8 @@ export const LevelLessonSelectModal: React.FC<LevelLessonSelectModalProps> = ({
                             <Volume2 className="w-6 h-6 text-white drop-shadow-xs" />
                           ) : lesson.id === 'lesson-what-is-an-object' ||
                             lesson.id === 'lesson-what-is-a-pronoun' ||
-                            lesson.id.startsWith('lesson-articles-part-') ? (
+                            lesson.id.startsWith('lesson-articles-part-') ||
+                            lesson.id.startsWith('lesson-articles-plurals-part-') ? (
                             <BookOpen className="w-6 h-6 text-white drop-shadow-xs" />
                           ) : level === 'beginner' ? (
                             <Sprout className="w-6 h-6 text-emerald-100 drop-shadow-xs" />
