@@ -362,8 +362,7 @@ export const QuizArena: React.FC<QuizArenaProps> = ({
   const [isExitModalOpen, setIsExitModalOpen] = useState<boolean>(false);
   const [showSkipConfirmModal, setShowSkipConfirmModal] = useState<boolean>(false);
   const [showKhmerTranslation, setShowKhmerTranslation] = useState<boolean>(!isEn);
-  const [showNumberKhmer, setShowNumberKhmer] = useState<boolean>(false);
-  const prevAppLanguageRef = useRef(progress.appLanguage);
+  const [showNumberKhmer, setShowNumberKhmer] = useState<boolean>(!isEn);
 
   useEffect(() => {
     onActiveQuizChange?.(isQuizActive);
@@ -373,11 +372,9 @@ export const QuizArena: React.FC<QuizArenaProps> = ({
   }, [isQuizActive, onActiveQuizChange]);
 
   useEffect(() => {
-    setShowKhmerTranslation(!isEn);
-    if (prevAppLanguageRef.current !== progress.appLanguage) {
-      prevAppLanguageRef.current = progress.appLanguage;
-      setShowNumberKhmer(progress.appLanguage === 'kh');
-    }
+    const khOn = !isEn;
+    setShowKhmerTranslation(khOn);
+    setShowNumberKhmer(khOn);
   }, [isEn, progress.appLanguage]);
   const [audioSpeed, setAudioSpeed] = useState<number>(() => getSpeechRate());
   const [voiceType, setVoiceType] = useState<VoiceType>(() => getVoiceType());
@@ -1899,11 +1896,10 @@ export const QuizArena: React.FC<QuizArenaProps> = ({
                   isEn={!headerKhmerActive}
                   showKhmerTranslation={headerKhmerActive}
                   onToggleTranslation={() => {
-                    if (qIsNumber) {
-                      setShowNumberKhmer((prev) => !prev);
-                    } else {
-                      setShowKhmerTranslation((prev) => !prev);
-                    }
+                    const nextLang = (qIsNumber ? showNumberKhmer : showKhmerTranslation) ? 'en' : 'kh';
+                    setShowKhmerTranslation(nextLang === 'kh');
+                    setShowNumberKhmer(nextLang === 'kh');
+                    onUpdateProgress?.({ appLanguage: nextLang });
                   }}
                 />
               </div>

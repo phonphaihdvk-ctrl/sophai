@@ -129,16 +129,34 @@ export const AudioControlWithPopover: React.FC<AudioControlWithPopoverProps> = (
         setOpen(false);
       }
     };
+    const handleTouchOutside = (e: TouchEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setOpen(false);
       }
     };
+    const handleScrollOrResize = (e: Event) => {
+      const target = e.target as Node | null;
+      if (target && containerRef.current && containerRef.current.contains(target)) {
+        return;
+      }
+      setOpen(false);
+    };
     document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleTouchOutside, { passive: true });
     document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('scroll', handleScrollOrResize, { capture: true, passive: true });
+    window.addEventListener('resize', handleScrollOrResize, { passive: true });
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleTouchOutside);
       document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('scroll', handleScrollOrResize, { capture: true });
+      window.removeEventListener('resize', handleScrollOrResize);
     };
   }, [open]);
 
@@ -248,7 +266,7 @@ export const AudioControlWithPopover: React.FC<AudioControlWithPopoverProps> = (
           role="menu"
           className={`absolute ${
             align === 'right' ? 'right-0' : 'left-0'
-          } ${compact ? 'top-8' : 'top-10'} z-40 w-44 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 shadow-xl flex flex-col gap-1 text-xs animate-in fade-in zoom-in-95 duration-100`}
+          } ${compact ? 'top-8' : 'top-10'} z-[60] w-44 max-w-[calc(100vw-1rem)] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] p-2 shadow-2xl flex flex-col gap-1 text-xs animate-in fade-in zoom-in-95 duration-100`}
         >
           <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
             SPEED

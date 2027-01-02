@@ -1322,6 +1322,7 @@ function AppContent() {
                 progress={progress}
                 onToggleSaveVocab={handleToggleSaveVocab}
                 onToggleMasterVocab={handleToggleMasterVocab}
+                onChangeLanguage={(lang) => handleUpdateSettings({ appLanguage: lang })}
                 initialSubTab={activeTab === 'flashcards' ? 'flashcards' : 'dictionary'}
               />
             </motion.div>

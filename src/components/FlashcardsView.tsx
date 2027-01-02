@@ -14,8 +14,33 @@ import {
   Lock,
   ShieldCheck,
   BookOpen,
-  Maximize2,
   Play,
+  Check,
+  Inbox,
+  Ban,
+  ArrowDownRight,
+  KeyRound,
+  MessageSquare,
+  Send,
+  Mic,
+  MessagesSquare,
+  Eye,
+  MonitorPlay,
+  AlertCircle,
+  AlertTriangle,
+  Scale,
+  Flame,
+  Zap,
+  EyeOff,
+  Compass,
+  Lightbulb,
+  ThumbsUp,
+  ListChecks,
+  HeartHandshake,
+  MapPin,
+  BookMarked,
+  ArrowRight,
+  Clock,
 } from 'lucide-react';
 import { VocabItem, DifficultyLevel, UserProgress } from '../types';
 import { getAllVocab } from '../utils/customContentStorage';
@@ -30,6 +55,7 @@ import {
 import { AudioControlWithPopover, VoiceType } from './AudioControlWithPopover';
 import { RedCloseCircleButton } from './RedCloseCircleButton';
 import { ExitConfirmationModal } from './ExitConfirmationModal';
+import { formatDigitalTimer } from './LearningHeader';
 import { resolveDisplayPhonetic } from '../utils/phonetics';
 import { cleanAnimalKhmer } from '../utils/quizIllustrationResolver';
 import {
@@ -52,6 +78,7 @@ interface FlashcardsViewProps {
   mode?: 'flashcards' | 'synonyms';
   onToggleMasterVocab: (vocabId: string) => void;
   onToggleSaveVocab: (vocabId: string) => void;
+  onChangeLanguage?: (lang: 'kh' | 'en') => void;
 }
 
 const CONTRAST_TONE_STYLES: Record<
@@ -114,6 +141,109 @@ function isSynonymContrastItem(item: VocabItem): item is SynonymContrastItem {
   return 'packId' in item && 'contrastNoteEn' in item;
 }
 
+function getSynonymCompactBadge(item: SynonymContrastItem): {
+  icon: React.ReactNode;
+  badgeClass: string;
+} {
+  const iconCls = 'w-3.5 h-3.5 shrink-0';
+  const badgeByTone: Record<SynonymContrastItem['tone'], string> = {
+    emerald:
+      'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/80 dark:text-emerald-200 dark:border-emerald-700/70',
+    sky:
+      'bg-sky-100 text-sky-800 border-sky-300 dark:bg-sky-950/80 dark:text-sky-200 dark:border-sky-700/70',
+    rose:
+      'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/80 dark:text-rose-200 dark:border-rose-700/70',
+    amber:
+      'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/80 dark:text-amber-200 dark:border-amber-700/70',
+    lavender:
+      'bg-violet-100 text-violet-800 border-violet-300 dark:bg-violet-950/80 dark:text-violet-200 dark:border-violet-700/70',
+  };
+
+  let icon: React.ReactNode;
+  switch (item.id) {
+    case 'syn-accept':
+      icon = <Check className={iconCls} />;
+      break;
+    case 'syn-receive':
+      icon = <Inbox className={iconCls} />;
+      break;
+    case 'syn-reject':
+      icon = <Ban className={iconCls} />;
+      break;
+    case 'syn-decline':
+      icon = <ArrowDownRight className={iconCls} />;
+      break;
+    case 'syn-admit':
+      icon = <KeyRound className={iconCls} />;
+      break;
+    case 'syn-say':
+      icon = <MessageSquare className={iconCls} />;
+      break;
+    case 'syn-tell':
+      icon = <Send className={iconCls} />;
+      break;
+    case 'syn-speak':
+      icon = <Mic className={iconCls} />;
+      break;
+    case 'syn-talk':
+      icon = <MessagesSquare className={iconCls} />;
+      break;
+    case 'syn-look':
+      icon = <Eye className={iconCls} />;
+      break;
+    case 'syn-watch':
+      icon = <MonitorPlay className={iconCls} />;
+      break;
+    case 'syn-see':
+      icon = <Eye className={iconCls} />;
+      break;
+    case 'syn-mistake':
+      icon = <AlertCircle className={iconCls} />;
+      break;
+    case 'syn-error':
+      icon = <AlertTriangle className={iconCls} />;
+      break;
+    case 'syn-fault':
+      icon = <Scale className={iconCls} />;
+      break;
+    case 'syn-blunder':
+      icon = <Flame className={iconCls} />;
+      break;
+    case 'syn-slip-up':
+      icon = <Zap className={iconCls} />;
+      break;
+    case 'syn-oversight':
+      icon = <EyeOff className={iconCls} />;
+      break;
+    case 'syn-advise':
+      icon = <Compass className={iconCls} />;
+      break;
+    case 'syn-suggest':
+      icon = <Lightbulb className={iconCls} />;
+      break;
+    case 'syn-recommend':
+      icon = <ThumbsUp className={iconCls} />;
+      break;
+    case 'syn-instruct':
+      icon = <ListChecks className={iconCls} />;
+      break;
+    case 'syn-encourage':
+      icon = <HeartHandshake className={iconCls} />;
+      break;
+    case 'syn-guide':
+      icon = <MapPin className={iconCls} />;
+      break;
+    case 'syn-counsel':
+      icon = <BookMarked className={iconCls} />;
+      break;
+    default:
+      icon = <BookOpen className={iconCls} />;
+      break;
+  }
+
+  return { icon, badgeClass: badgeByTone[item.tone] };
+}
+
 function extractHighlightKeywords(item: VocabItem): string[] {
   if (isSynonymContrastItem(item) && item.highlightKeywords.length > 0) {
     return item.highlightKeywords;
@@ -164,6 +294,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
   mode = 'flashcards',
   onToggleMasterVocab,
   onToggleSaveVocab,
+  onChangeLanguage,
 }) => {
   const isSynonymsMode = mode === 'synonyms';
   const [allVocab, setAllVocab] = useState<VocabItem[]>(() => {
@@ -190,7 +321,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       identifier: progress.userIdentifier || progress.email,
     });
 
-  const [levelFilter, setLevelFilter] = useState<DifficultyLevel | 'all'>(currentLevel);
+  const [levelFilter, setLevelFilter] = useState<DifficultyLevel | 'all'>('all');
   const [activeFilter, setActiveFilter] = useState<'all' | 'saved' | 'unmastered'>('all');
   const [activeSynonymPackId, setActiveSynonymPackId] = useState<string>(
     SYNONYM_CONTRAST_PACKS[0].id
@@ -199,10 +330,26 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
     [SYNONYM_CONTRAST_PACKS[0].id]: true,
   });
   const [synonymQuery, setSynonymQuery] = useState<string>('');
+  const [flashcardQuery, setFlashcardQuery] = useState<string>('');
+  const [fsElapsedSeconds, setFsElapsedSeconds] = useState<number>(0);
   const [viewedSynonymIds, setViewedSynonymIds] = useState<Record<string, boolean>>({});
+  const synonymPackStorageKey = `eng_kh_completed_synonym_packs_${
+    (progress.userIdentifier || progress.email || 'guest').trim().toLowerCase()
+  }`;
+  const [completedSynonymPackIds, setCompletedSynonymPackIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(synonymPackStorageKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
   const [pulseDetailsBtn, setPulseDetailsBtn] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isExitConfirmOpen, setIsExitConfirmOpen] = useState<boolean>(false);
+  const [isNextPackConfirmOpen, setIsNextPackConfirmOpen] = useState<boolean>(false);
+  const fullscreenScrollRef = useRef<HTMLDivElement>(null);
   const [failedVisualUrls, setFailedVisualUrls] = useState<Record<string, boolean>>({});
 
   // Khmer-first search ranking & accordion grouping for Synonyms mode
@@ -291,13 +438,23 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
         (item) => item.packId === activeSynonymPackId
       );
     }
-    if (activeFilter === 'saved') {
-      return savedPool;
-    }
-    if (activeFilter === 'unmastered') {
-      return levelScopedVocab.filter((v) => !progress.masteredVocabIds.includes(v.id));
-    }
-    return levelScopedVocab;
+    const basePool =
+      activeFilter === 'saved'
+        ? savedPool
+        : activeFilter === 'unmastered'
+        ? levelScopedVocab.filter((v) => !progress.masteredVocabIds.includes(v.id))
+        : levelScopedVocab;
+
+    const q = flashcardQuery.trim().toLowerCase();
+    if (!q) return basePool;
+    return basePool.filter(
+      (v) =>
+        v.english.toLowerCase().includes(q) ||
+        (v.khmerMeaning || '').toLowerCase().includes(q) ||
+        (v.phonetic || '').toLowerCase().includes(q) ||
+        Boolean(v.meaningsKh?.some((m) => m.toLowerCase().includes(q))) ||
+        (v.exampleEn || '').toLowerCase().includes(q)
+    );
   }, [
     isSynonymsMode,
     activeSynonymPackId,
@@ -305,28 +462,73 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
     savedPool,
     levelScopedVocab,
     progress.masteredVocabIds,
+    flashcardQuery,
   ]);
 
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [isFlipped, setIsFlipped] = useState<boolean>(false);
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.matchMedia('(max-width: 1439px)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 1439px)');
+    const update = () => setIsMobileViewport(mq.matches);
+    update();
+    mq.addEventListener?.('change', update);
+    return () => mq.removeEventListener?.('change', update);
+  }, []);
 
   const safeIndex = Math.min(currentIndex, Math.max(0, filteredVocab.length - 1));
   const currentItem: VocabItem | undefined = filteredVocab[safeIndex];
 
   const isCurrentSynonym = Boolean(currentItem && isSynonymContrastItem(currentItem));
+  const isMobileSynonyms = isSynonymsMode && isMobileViewport;
+  const isLastCard = filteredVocab.length > 0 && safeIndex === filteredVocab.length - 1;
+  const currentPackIdx = SYNONYM_CONTRAST_PACKS.findIndex((p) => p.id === activeSynonymPackId);
+  const nextSynonymPack =
+    SYNONYM_CONTRAST_PACKS[(Math.max(0, currentPackIdx) + 1) % SYNONYM_CONTRAST_PACKS.length];
   const hasViewedCurrentDetails = Boolean(currentItem && viewedSynonymIds[currentItem.id]);
-  const isNextLocked =
-    isSynonymsMode &&
-    isCurrentSynonym &&
-    !isDeveloperBypass &&
-    !hasViewedCurrentDetails;
+  const isNextLocked = false;
+
+  const isPackUnlocked = (packId: string): boolean => {
+    if (isDeveloperBypass) return true;
+    const packIdx = SYNONYM_CONTRAST_PACKS.findIndex((p) => p.id === packId);
+    if (packIdx <= 0) return true;
+    const prevPackId = SYNONYM_CONTRAST_PACKS[packIdx - 1].id;
+    return completedSynonymPackIds.includes(prevPackId);
+  };
+
+  const markSynonymPackCompleted = (packId: string) => {
+    if (!packId) return;
+    setCompletedSynonymPackIds((prev) => {
+      if (prev.includes(packId)) return prev;
+      const updated = [...prev, packId];
+      try {
+        localStorage.setItem(synonymPackStorageKey, JSON.stringify(updated));
+      } catch {
+        // ignore storage errors
+      }
+      return updated;
+    });
+  };
+
+  useEffect(() => {
+    if (isSynonymsMode && isFullscreen && isLastCard && activeSynonymPackId) {
+      markSynonymPackCompleted(activeSynonymPackId);
+    }
+  }, [isSynonymsMode, isFullscreen, isLastCard, activeSynonymPackId]);
 
   const handleEnterPackFullscreen = (packId: string, startIndex = 0) => {
+    if (!isPackUnlocked(packId)) return;
     setActiveSynonymPackId(packId);
     setCurrentIndex(startIndex);
     setIsFlipped(false);
     setPulseDetailsBtn(false);
     setIsExitConfirmOpen(false);
+    setIsNextPackConfirmOpen(false);
     setIsFullscreen(true);
   };
 
@@ -345,9 +547,9 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
   };
 
   const handleNext = () => {
-    if (isNextLocked) {
-      setPulseDetailsBtn(true);
-      window.setTimeout(() => setPulseDetailsBtn(false), 1200);
+    if (isSynonymsMode && isLastCard) {
+      markSynonymPackCompleted(activeSynonymPackId);
+      setIsNextPackConfirmOpen(true);
       return;
     }
     setIsFlipped(false);
@@ -356,6 +558,16 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
     } else {
       setCurrentIndex(0);
     }
+  };
+
+  const handleConfirmSwitchToNextPack = () => {
+    markSynonymPackCompleted(activeSynonymPackId);
+    setIsNextPackConfirmOpen(false);
+    setActiveSynonymPackId(nextSynonymPack.id);
+    setCurrentIndex(0);
+    setIsFlipped(false);
+    setPulseDetailsBtn(false);
+    fullscreenScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handlePrev = () => {
@@ -367,9 +579,19 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
     }
   };
 
-  // Fullscreen keyboard shortcuts (ESC triggers exit confirmation in Synonyms mode; Left/Right arrows step)
+  // Fullscreen keyboard shortcuts (ESC triggers confirmation/close; Left/Right arrows step)
   useEffect(() => {
-    if (!isFullscreen || isExitConfirmOpen) return;
+    if (!isFullscreen) return;
+    if (isNextPackConfirmOpen) {
+      const onEsc = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') {
+          setIsNextPackConfirmOpen(false);
+        }
+      };
+      window.addEventListener('keydown', onEsc);
+      return () => window.removeEventListener('keydown', onEsc);
+    }
+    if (isExitConfirmOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         handleRequestExitFullscreen();
@@ -388,6 +610,19 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   });
+
+  // Track elapsed study seconds inside Fullscreen mode (test-style header timer pill)
+  useEffect(() => {
+    if (!isFullscreen) {
+      setFsElapsedSeconds(0);
+      return;
+    }
+    setFsElapsedSeconds(0);
+    const id = window.setInterval(() => {
+      setFsElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [isFullscreen]);
 
   const [speechRate, setSpeechRate] = useState<number>(() => getSpeechRate());
   const [voiceType, setVoiceType] = useState<VoiceType>(() => getVoiceType());
@@ -410,15 +645,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
   };
 
   const isEn = progress.appLanguage === 'en';
-  const [showNumberKhmer, setShowNumberKhmer] = useState<boolean>(false);
-  const prevAppLanguageRef = useRef(progress.appLanguage);
-
-  useEffect(() => {
-    if (prevAppLanguageRef.current !== progress.appLanguage) {
-      prevAppLanguageRef.current = progress.appLanguage;
-      setShowNumberKhmer(progress.appLanguage === 'kh');
-    }
-  }, [progress.appLanguage]);
+  const showNumberKhmer = !isEn;
 
   const isMastered = currentItem ? progress.masteredVocabIds.includes(currentItem.id) : false;
   const isSaved = currentItem ? progress.savedVocabIds.includes(currentItem.id) : false;
@@ -456,7 +683,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
     showGeneralKhmer: !isEn,
   });
 
-  const showBackKhmer = !isNumberCard || showNumberKhmer || !isEn;
+  const showBackKhmer = !isEn || isAlwaysKhmerCard;
 
   const getFurthestUnlockedForPack = (packItems: SynonymContrastItem[]): number => {
     if (isDeveloperBypass) return Math.max(0, packItems.length - 1);
@@ -494,7 +721,9 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
         id={`${dockIdPrefix}-prev`}
         type="button"
         onClick={handlePrev}
-        className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+        className={`flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+          isMobileSynonyms ? 'synonyms-mobile-btn-prev' : ''
+        }`}
       >
         <ChevronLeft className="w-4 h-4" />
         <span className={isEn ? 'font-sans' : 'font-khmer'}>
@@ -505,37 +734,246 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       <button
         id={`${dockIdPrefix}-next`}
         type="button"
-        disabled={isNextLocked}
         onClick={handleNext}
-        title={
-          isNextLocked
-            ? isEn
-              ? 'Click «មើលការបកស្រាយ និងលម្អិត» first to unlock Next'
-              : 'សូមចុច «មើលការបកស្រាយ និងលម្អិត» ជាមុនសិន'
-            : undefined
-        }
-        className={`flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
-          isNextLocked
-            ? 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-300/80 dark:border-slate-700 cursor-not-allowed opacity-80'
-            : 'btn-accent-next text-white cursor-pointer active:scale-95'
-        }`}
+        className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-semibold transition-all btn-accent-next text-white cursor-pointer active:scale-95"
       >
-        {isNextLocked && <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />}
         <span className={isEn ? 'font-sans' : 'font-khmer'}>
-          {isNextLocked
-            ? isEn
-              ? 'Next (View Details First)'
-              : 'បន្ទាប់ (មើលលម្អិតសិន)'
+          {isSynonymsMode
+            ? isLastCard
+              ? isEn
+                ? 'Next Word Set'
+                : 'បន្តពាក្យថ្មី'
+              : isEn
+              ? 'Next'
+              : 'បន្ទាប់'
             : isEn
             ? 'Next'
             : 'បន្ទាប់'}
         </span>
-        {!isNextLocked && <ChevronRight className="w-4 h-4" />}
+        <ChevronRight className="w-4 h-4" />
       </button>
     </>
   );
 
-  const renderCardStageContent = (inFullscreen: boolean) => (
+  const renderCardStageContent = (inFullscreen: boolean) => {
+    if (isSynonymsMode && synonymItem && isMobileViewport) {
+      const compactBadge = getSynonymCompactBadge(synonymItem);
+      return (
+        <div className="min-[1440px]:hidden space-y-3">
+          {/* Mobile Cluster Word Strip (All reachable immediately, no locks or extra icons) */}
+          <div
+            id={inFullscreen ? 'fs-synonym-cluster-header' : 'synonym-cluster-header'}
+            className="synonyms-mobile-card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1120] p-3 space-y-2"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-extrabold text-slate-900 dark:text-white font-khmer">
+                {synonymItem.khmerClusterHeader}
+              </span>
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                {synonymItem.clusterTitleEn}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {synonymItem.clusterWords.map((cw) => {
+                const targetIdx = filteredVocab.findIndex(
+                  (v) => v.english.toLowerCase() === cw.toLowerCase()
+                );
+                const isCurrentWord =
+                  cw.toLowerCase() === synonymItem.english.toLowerCase();
+                return (
+                  <button
+                    key={cw}
+                    type="button"
+                    disabled={targetIdx < 0}
+                    onClick={() => {
+                      if (targetIdx < 0) return;
+                      setCurrentIndex(targetIdx);
+                      setIsFlipped(false);
+                    }}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-bold border transition cursor-pointer ${
+                      isCurrentWord
+                        ? 'bg-violet-600 text-white border-violet-500 shadow-xs'
+                        : 'synonyms-mobile-chip bg-slate-50 dark:bg-[#111827] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700/80 hover:border-violet-400'
+                    }`}
+                  >
+                    {cw.toLowerCase()}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Mobile Inline Synonyms Study Card: NO graphic box, 1 small icon (Autumn leaf badge style), Khmer + nuance + examples directly inline */}
+          <div
+            id={inFullscreen ? 'fs-interactive-flashcard' : 'interactive-flashcard'}
+            className="synonyms-mobile-card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1120] p-4 space-y-3.5 shadow-sm"
+          >
+            {/* Top Row: POS + Level + Audio Speed/Play */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span
+                  id={inFullscreen ? 'fs-flashcard-pos-badge' : 'flashcard-pos-badge'}
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold lowercase border ${getPosBadgeStyle(
+                    synonymItem.partOfSpeech
+                  )}`}
+                >
+                  {synonymItem.posDisplay || synonymItem.partOfSpeech}
+                  {synonymItem.partOfSpeechKhmer ? ` · ${synonymItem.partOfSpeechKhmer}` : ''}
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700">
+                  {synonymItem.level}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <AudioControlWithPopover
+                  compact
+                  playButtonId={inFullscreen ? 'fs-btn-flashcard-audio' : 'btn-flashcard-audio'}
+                  align="right"
+                  stopPropagation
+                  speed={speechRate}
+                  onChangeSpeed={handleChangeSpeechRate}
+                  voice={voiceType}
+                  onChangeVoice={handleChangeVoiceType}
+                  onPlay={({ rate, voice }) =>
+                    speakEnglish(synonymItem.english, rate, voice)
+                  }
+                  title="Listen to pronunciation"
+                />
+              </div>
+            </div>
+
+            {/* Word Head + Phonetic + ONLY 1 Small Icon in Compact Autumn-Leaf Badge Style */}
+            <div className="space-y-2">
+              <div className="flex items-baseline justify-between gap-2 flex-wrap">
+                <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+                  {synonymItem.english}
+                </h3>
+                <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                  {synonymItem.phonetic}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                {!isEn ? (
+                  <span className="font-khmer text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/70">
+                    អានថា: {resolveDisplayPhonetic(synonymItem.english, synonymItem.khmerPhonetic, synonymItem.phonetic)}
+                  </span>
+                ) : (
+                  <span className="font-mono text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/70">
+                    Pronunciation: {synonymItem.phonetic}
+                  </span>
+                )}
+
+                {/* Single compact Autumn-leaf-style badge with 1 small icon */}
+                <span
+                  id={inFullscreen ? 'fs-synonym-compact-badge' : 'synonym-compact-badge'}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-xs font-semibold font-khmer ${compactBadge.badgeClass}`}
+                >
+                  {compactBadge.icon}
+                  <span>{isEn ? synonymItem.nuanceTagEn : synonymItem.nuanceTagKh}</span>
+                </span>
+              </div>
+            </div>
+
+            {/* Inline Translation / Meaning */}
+            <div className="synonyms-mobile-subcard rounded-xl border border-indigo-200/80 border-l-[3px] border-l-indigo-500 dark:border-slate-700/80 dark:border-l-indigo-400 bg-indigo-50/40 dark:bg-[#0f172a] p-3 space-y-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 font-khmer">
+                {isEn ? 'Meaning' : 'អត្ថន័យខ្មែរ (Translation)'}
+              </div>
+              {!isEn && (
+                <div className="text-base font-extrabold text-slate-900 dark:text-white font-khmer leading-snug">
+                  {synonymItem.khmerMeaning}
+                </div>
+              )}
+              {synonymItem.definitionEn && (
+                <p className={`leading-relaxed font-sans ${isEn ? 'text-sm font-bold text-slate-900 dark:text-white' : 'text-xs text-slate-700 dark:text-slate-300'}`}>
+                  {synonymItem.definitionEn}
+                </p>
+              )}
+              {!isEn && synonymItem.meaningsKh && synonymItem.meaningsKh.length > 0 && (
+                <ul className="space-y-1 pt-0.5">
+                  {synonymItem.meaningsKh.map((mk, mIdx) => (
+                    <li
+                      key={mIdx}
+                      className="text-xs text-slate-700 dark:text-slate-200 font-khmer leading-relaxed flex items-start gap-1.5"
+                    >
+                      <span className="text-indigo-600 dark:text-indigo-400 font-bold">•</span>
+                      <span>{mk}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {/* Inline Nuance & Contrast Note */}
+            <div className="synonyms-mobile-subcard rounded-xl border border-amber-200/80 border-l-[3px] border-l-amber-500 dark:border-slate-700/80 dark:border-l-amber-400 bg-amber-50/45 dark:bg-[#0f172a] p-3 space-y-1.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 font-khmer">
+                  {isEn ? 'Nuance' : 'ភាពខុសគ្នា (Nuance)'}
+                </span>
+                <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                  {synonymItem.nuanceTagEn}
+                </span>
+              </div>
+              <p className="text-xs text-slate-800 dark:text-slate-100 leading-relaxed">
+                {renderHighlightedSentence(
+                  synonymItem.contrastNoteEn,
+                  synonymItem.highlightKeywords,
+                  activeTone.highlight
+                )}
+              </p>
+              {!isEn && (
+                <p className="text-xs font-khmer text-slate-700 dark:text-slate-300 leading-relaxed">
+                  {synonymItem.contrastNoteKh}
+                </p>
+              )}
+            </div>
+
+            {/* Inline Examples */}
+            {(synonymItem.exampleEn || (!isEn && synonymItem.exampleKh)) && (
+              <div className="synonyms-mobile-subcard rounded-xl border border-emerald-200/80 border-l-[3px] border-l-emerald-500 dark:border-slate-700/80 dark:border-l-emerald-400 bg-emerald-50/45 dark:bg-[#0f172a] p-3 space-y-1.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 font-khmer">
+                  {isEn ? 'Example' : 'ឧទាហរណ៍ (Example)'}
+                </div>
+                {synonymItem.exampleEn && (
+                  <div className="flex items-start justify-between gap-2 text-xs text-slate-900 dark:text-white font-semibold leading-relaxed">
+                    <span>
+                      {renderHighlightedSentence(
+                        synonymItem.exampleEn,
+                        cardKeywords,
+                        activeTone.highlight
+                      )}
+                    </span>
+                    <AudioControlWithPopover
+                      compact
+                      speakerOnly
+                      align="right"
+                      stopPropagation
+                      speed={speechRate}
+                      onChangeSpeed={handleChangeSpeechRate}
+                      voice={voiceType}
+                      onChangeVoice={handleChangeVoiceType}
+                      onPlay={({ rate, voice }) =>
+                        speakEnglish(synonymItem.exampleEn!, rate, voice)
+                      }
+                      title="Listen to example sentence"
+                    />
+                  </div>
+                )}
+                {!isEn && synonymItem.exampleKh && (
+                  <p className="text-xs font-khmer text-slate-700 dark:text-slate-300 leading-relaxed">
+                    {synonymItem.exampleKh}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    return (
     <>
       {/* Khmer Base-Meaning Cluster Header (Synonyms mode) */}
       {synonymItem && (
@@ -560,9 +998,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
               );
               const isCurrentWord =
                 cw.toLowerCase() === synonymItem.english.toLowerCase();
-              const isReachable =
-                targetIdx >= 0 &&
-                (isDeveloperBypass || targetIdx <= furthestUnlockedIndex);
+              const isReachable = targetIdx >= 0;
               return (
                 <button
                   key={cw}
@@ -576,12 +1012,9 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                   className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold border transition ${
                     isCurrentWord
                       ? 'bg-violet-600 text-white border-violet-600 shadow-xs cursor-default'
-                      : isReachable
-                      ? 'bg-white/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-violet-50 cursor-pointer'
-                      : 'bg-slate-100/80 dark:bg-slate-800/60 text-slate-400 dark:text-slate-500 border-slate-200/70 dark:border-slate-700/60 cursor-not-allowed'
+                      : 'bg-white/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-violet-50 cursor-pointer'
                   }`}
                 >
-                  {!isReachable && <Lock className="w-2.5 h-2.5" />}
                   <span>{cw.toLowerCase()}</span>
                 </button>
               );
@@ -595,14 +1028,8 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
         <div
           id={inFullscreen ? 'fs-interactive-flashcard' : 'interactive-flashcard'}
           onClick={() => {
-            if (
-              isSynonymsMode &&
-              isCurrentSynonym &&
-              !isDeveloperBypass &&
-              !hasViewedCurrentDetails
-            ) {
-              setPulseDetailsBtn(true);
-              window.setTimeout(() => setPulseDetailsBtn(false), 1200);
+            if (!inFullscreen && !isSynonymsMode) {
+              setIsFullscreen(true);
               return;
             }
             setIsFlipped(!isFlipped);
@@ -641,27 +1068,6 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
-              {isNumberCard && (
-                <button
-                  type="button"
-                  id={inFullscreen ? 'fs-btn-flashcard-kh-toggle' : 'btn-flashcard-kh-toggle'}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShowNumberKhmer((prev) => !prev);
-                  }}
-                  className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
-                    showNumberKhmer
-                      ? 'bg-emerald-50 border-emerald-300 text-emerald-800 dark:bg-emerald-950/60 dark:border-emerald-700 dark:text-emerald-300'
-                      : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-                  }`}
-                  title={
-                    showNumberKhmer ? 'Hide Khmer translation' : 'Show Khmer translation'
-                  }
-                >
-                  {showNumberKhmer ? '🇰🇭 KH' : '🇬🇧 EN'}
-                </button>
-              )}
-
               <AudioControlWithPopover
                 playButtonId={inFullscreen ? 'fs-btn-flashcard-audio' : 'btn-flashcard-audio'}
                 align="right"
@@ -779,13 +1185,6 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                           : 'មើលការបកស្រាយ និងលម្អិត'}
                       </span>
                     </button>
-                    {!hasViewedCurrentDetails && !isDeveloperBypass && (
-                      <p className="mt-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300 font-khmer">
-                        {isEn
-                          ? 'Click this button to reveal meaning & unlock Next'
-                          : 'សូមចុចប៊ូតុងនេះដើម្បីមើលការបកស្រាយ និងដោះសោ Next'}
-                      </p>
-                    )}
                   </div>
                 ) : (
                   <div
@@ -1030,14 +1429,14 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
           <div className="flex items-center justify-center gap-1.5 text-xs text-slate-400 font-medium pt-4 border-t border-slate-100 dark:border-slate-800">
             <RotateCw className="w-3.5 h-3.5" />
             <span className={isEn ? 'font-sans' : 'font-khmer'}>
-              {isFlipped
+              {!inFullscreen && !isSynonymsMode
+                ? isEn
+                  ? 'Click card to start studying'
+                  : 'ចុចលើប័ណ្ណដើម្បីចាប់ផ្តើមសិក្សា'
+                : isFlipped
                 ? isEn
                   ? 'Click card to return to front'
                   : 'ចុចលើប័ណ្ណដើម្បីត្រឡប់ទៅមុខ'
-                : synonymItem && !hasViewedCurrentDetails && !isDeveloperBypass
-                ? isEn
-                  ? 'Click «មើលការបកស្រាយ និងលម្អិត» above to unlock'
-                  : 'ចុច «មើលការបកស្រាយ និងលម្អិត» ខាងលើដើម្បីមើល'
                 : isEn
                 ? 'Click card to flip'
                 : 'Click card to flip / ត្រឡប់ប័ណ្ណ'}
@@ -1047,6 +1446,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       )}
     </>
   );
+  };
 
   return (
     <div className="max-w-2xl lg:max-w-3xl mx-auto space-y-5">
@@ -1060,10 +1460,14 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                   <button
                     key={lvl}
                     type="button"
+                    id={`btn-flashcard-level-${lvl}`}
                     onClick={() => {
                       setLevelFilter(lvl);
                       setCurrentIndex(0);
                       setIsFlipped(false);
+                      if (lvl !== 'all') {
+                        setIsFullscreen(true);
+                      }
                     }}
                     className={`px-2.5 py-1 rounded-lg font-medium transition-all capitalize cursor-pointer ${
                       levelFilter === lvl
@@ -1109,6 +1513,35 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                 >
                   Saved{savedPool.length > 0 ? ` (${savedPool.length})` : ''}
                 </button>
+                <div className="relative flex items-center">
+                  <Search className="w-3 h-3 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="input-flashcards-search"
+                    type="text"
+                    value={flashcardQuery}
+                    onChange={(e) => {
+                      setFlashcardQuery(e.target.value);
+                      setCurrentIndex(0);
+                      setIsFlipped(false);
+                    }}
+                    placeholder={isEn ? 'Find word...' : 'ស្វែងរកពាក្យ...'}
+                    aria-label="Search flashcards"
+                    className="w-32 sm:w-40 pl-7 pr-6 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-emerald-400 focus:outline-none font-khmer"
+                  />
+                  {flashcardQuery && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFlashcardQuery('');
+                        setCurrentIndex(0);
+                      }}
+                      aria-label="Clear flashcard search"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -1121,23 +1554,9 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
               <div className="flex items-center gap-2.5 flex-wrap">
                 <span className={isEn ? 'font-sans' : 'font-khmer'}>
                   {isEn
-                    ? 'Click card to flip and view definitions'
-                    : 'ចុចលើប័ណ្ណដើម្បីត្រឡប់មើលអត្ថន័យ'}
+                    ? 'Select a level or click card to study'
+                    : 'ជ្រើសរើសកម្រិត ឬចុចលើប័ណ្ណដើម្បីសិក្សា'}
                 </span>
-                {filteredVocab.length > 0 && (
-                  <button
-                    id="btn-flashcard-fullscreen"
-                    type="button"
-                    onClick={() => setIsFullscreen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/60 px-2.5 py-1 text-[11px] font-bold text-indigo-700 dark:text-indigo-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition cursor-pointer"
-                    title={isEn ? 'Open Fullscreen Study' : 'បើករបៀបសិក្សាពេញអេក្រង់'}
-                  >
-                    <Maximize2 className="w-3.5 h-3.5" />
-                    <span className="font-khmer">
-                      {isEn ? 'Fullscreen' : 'ពេញអេក្រង់'}
-                    </span>
-                  </button>
-                )}
               </div>
             </div>
           </div>
@@ -1162,6 +1581,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                 onClick={() => {
                   setLevelFilter('all');
                   setActiveFilter('all');
+                  setFlashcardQuery('');
                 }}
                 className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
               >
@@ -1188,12 +1608,15 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
         </>
       ) : (
         /* ==================== SYNONYMS (WORD CONTRAST) ACCORDION DIRECTORY ==================== */
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
+        <div
+          id="synonyms-directory-shell"
+          className="synonyms-mobile-shell bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4"
+        >
           {/* Header + Khmer-First Search Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="relative z-20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-0.5">
               <div className="inline-flex items-center gap-2 text-sm font-extrabold text-violet-900 dark:text-violet-200">
-                <ArrowLeftRight className="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
+                <ArrowLeftRight className="hidden min-[1440px]:inline-block w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0" />
                 <span className="font-khmer">
                   {isEn ? 'Khmer Root Word-Contrast Packs' : 'កញ្ចប់ប្រៀបធៀប៖'}
                 </span>
@@ -1224,7 +1647,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                     : 'ស្វែងរកតាមឫសខ្មែរ ឬពាក្យ (ឧ. ទទួល, បដិសេធ, accept)...'
                 }
                 aria-label="Search Khmer root packs and synonym words"
-                className="w-full pl-8 pr-8 py-2 rounded-xl border border-violet-200 dark:border-slate-700 bg-violet-50/45 dark:bg-slate-800 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-violet-400 focus:outline-none font-khmer"
+                className="synonyms-mobile-input w-full pl-8 pr-8 py-2 rounded-xl border border-violet-200 dark:border-slate-700 bg-violet-50/45 dark:bg-slate-800 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-violet-400 focus:outline-none font-khmer"
               />
               {synonymQuery && (
                 <button
@@ -1241,7 +1664,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
 
           {/* Expandable / Collapsible (Accordion) Scrollable List of Khmer Root Packs */}
           {filteredSynonymPacks.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-8 text-center space-y-3">
+            <div className="synonyms-mobile-subcard rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-8 text-center space-y-3">
               <ArrowLeftRight className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
               <div className="text-sm font-bold text-slate-800 dark:text-slate-100 font-khmer">
                 {isEn
@@ -1259,16 +1682,18 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
           ) : (
             <div
               id="synonyms-pack-accordion"
-              className="max-h-[58vh] overflow-y-auto space-y-2.5 pr-1"
+              className="min-[1440px]:max-h-[58vh] min-[1440px]:overflow-y-auto space-y-2.5 min-[1440px]:pr-1"
             >
               {filteredSynonymPacks.map(({ pack, items }) => {
                 const fullPackItems = ALL_SYNONYM_CONTRAST_ITEMS.filter(
                   (it) => it.packId === pack.id
                 );
+                const packUnlocked = isPackUnlocked(pack.id);
+                const isPackCompleted = completedSynonymPackIds.includes(pack.id);
                 const isExpanded =
-                  Boolean(synonymQuery.trim()) || Boolean(expandedPackIds[pack.id]);
+                  packUnlocked &&
+                  (Boolean(synonymQuery.trim()) || Boolean(expandedPackIds[pack.id]));
                 const packTone = CONTRAST_TONE_STYLES[pack.tone];
-                const furthestIdx = getFurthestUnlockedForPack(fullPackItems);
                 const completedCount = fullPackItems.filter(
                   (it) => viewedSynonymIds[it.id]
                 ).length;
@@ -1277,38 +1702,53 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                   <div
                     key={pack.id}
                     id={`accordion-pack-${pack.id}`}
-                    className={`rounded-2xl border transition-all overflow-hidden ${packTone.box}`}
+                    aria-disabled={!packUnlocked}
+                    className={`synonyms-mobile-card rounded-2xl border transition-all overflow-hidden ${packTone.box} ${
+                      !packUnlocked
+                        ? 'opacity-50 pointer-events-none select-none'
+                        : ''
+                    }`}
                   >
                     {/* Accordion Header Row */}
                     <div className="p-3 sm:p-3.5 flex items-center justify-between gap-2.5">
                       <button
                         type="button"
+                        disabled={!packUnlocked}
                         aria-expanded={isExpanded}
                         aria-label={`Toggle ${pack.khmerRootTitle}`}
-                        onClick={() =>
+                        onClick={() => {
+                          if (!packUnlocked) return;
                           setExpandedPackIds((prev) => ({
                             ...prev,
                             [pack.id]: !prev[pack.id],
-                          }))
-                        }
-                        className="p-1.5 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-white transition cursor-pointer shrink-0"
+                          }));
+                        }}
+                        className="synonyms-mobile-toggle p-1.5 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-white transition cursor-pointer shrink-0 disabled:cursor-not-allowed"
                       >
-                        {isExpanded ? (
+                        {!packUnlocked ? (
+                          <Lock className="w-4 h-4 text-slate-400" />
+                        ) : isExpanded ? (
                           <ChevronDown className="w-4 h-4" />
                         ) : (
                           <ChevronRight className="w-4 h-4" />
                         )}
                       </button>
 
-                      {/* Clicking the Khmer pack enters Fullscreen study mode immediately */}
+                      {/* Clicking an unlocked Khmer pack enters Fullscreen study mode immediately */}
                       <button
                         id={`btn-synonym-pack-${pack.id}`}
                         type="button"
+                        disabled={!packUnlocked}
                         onClick={() => handleEnterPackFullscreen(pack.id, 0)}
-                        className="flex-1 min-w-0 text-left flex items-center justify-between gap-3 cursor-pointer group"
+                        className={`flex-1 min-w-0 text-left flex items-center justify-between gap-3 group ${
+                          packUnlocked ? 'cursor-pointer' : 'cursor-not-allowed'
+                        }`}
                       >
                         <div className="min-w-0 space-y-0.5">
                           <div className="flex items-center gap-2 flex-wrap">
+                            {!packUnlocked && (
+                              <Lock className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                            )}
                             <span className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white font-khmer group-hover:text-violet-700 dark:group-hover:text-violet-300 transition-colors">
                               {pack.khmerRootTitle}
                             </span>
@@ -1319,9 +1759,11 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                                 ? `${fullPackItems.length} words`
                                 : `${fullPackItems.length} ពាក្យ`}
                             </span>
-                            {completedCount > 0 && (
-                              <span className="rounded-full bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-200 tabular-nums">
-                                {completedCount}/{fullPackItems.length} ✓
+                            {(isPackCompleted || completedCount > 0) && (
+                              <span className="hidden min-[1440px]:inline-block rounded-full bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-200 tabular-nums">
+                                {isPackCompleted
+                                  ? `${fullPackItems.length}/${fullPackItems.length} ✓`
+                                  : `${completedCount}/${fullPackItems.length} ✓`}
                               </span>
                             )}
                           </div>
@@ -1330,67 +1772,116 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                           </p>
                         </div>
 
-                        <span className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 group-hover:bg-violet-700 px-3 py-2 text-xs font-bold text-white shadow-xs shrink-0 transition font-khmer">
-                          <Play className="w-3.5 h-3.5 fill-current" />
-                          <span>{isEn ? 'Study' : 'សិក្សា'}</span>
-                        </span>
+                        {packUnlocked ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 group-hover:bg-violet-700 px-3 py-2 text-xs font-bold text-white shadow-xs shrink-0 transition font-khmer">
+                            <Play className="hidden min-[1440px]:inline-block w-3.5 h-3.5 fill-current" />
+                            <span>{isEn ? 'Study' : 'សិក្សា'}</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-200/90 dark:bg-slate-800 border border-slate-300/80 dark:border-slate-700 px-3 py-2 text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0 font-khmer">
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>{isEn ? 'Locked' : 'ចាក់សោ'}</span>
+                          </span>
+                        )}
                       </button>
                     </div>
 
                     {/* Expanded Inner Words List */}
                     {isExpanded && (
-                      <div className="border-t border-slate-200/70 dark:border-slate-700/60 bg-white/80 dark:bg-slate-900/75 px-3.5 py-2.5 space-y-1.5">
+                      <div className="synonyms-mobile-list border-t border-slate-200/70 dark:border-slate-700/60 bg-white/80 dark:bg-slate-900/75 px-3 sm:px-3.5 py-2.5 space-y-2">
                         {items.map((item) => {
                           const realIdx = fullPackItems.findIndex(
                             (it) => it.id === item.id
                           );
                           const isViewed = Boolean(viewedSynonymIds[item.id]);
-                          const isReachable =
-                            isDeveloperBypass || realIdx <= furthestIdx;
+                          const compactBadge = getSynonymCompactBadge(item);
 
                           return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              disabled={!isReachable}
-                              onClick={() => {
-                                if (!isReachable) return;
-                                handleEnterPackFullscreen(
-                                  pack.id,
-                                  Math.max(0, realIdx)
-                                );
-                              }}
-                              className={`w-full rounded-xl border px-3 py-2 text-left flex items-center justify-between gap-2.5 transition ${
-                                isReachable
-                                  ? 'border-slate-200/85 dark:border-slate-700 bg-white dark:bg-slate-800/90 hover:border-violet-300 hover:bg-violet-50/40 cursor-pointer'
-                                  : 'border-slate-200/60 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 opacity-65 cursor-not-allowed'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                                <span
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold lowercase border ${getPosBadgeStyle(
-                                    item.partOfSpeech
-                                  )}`}
-                                >
-                                  {item.posDisplay || item.partOfSpeech}
-                                </span>
-                                <span className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
-                                  {item.english}
-                                </span>
-                                <span className="text-xs text-slate-600 dark:text-slate-300 font-khmer truncate">
-                                  — {item.khmerMeaning}
-                                </span>
-                              </div>
-                              <div className="shrink-0">
-                                {isViewed ? (
-                                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                                ) : isReachable ? (
-                                  <ChevronRight className="w-4 h-4 text-violet-600 dark:text-violet-400" />
-                                ) : (
-                                  <Lock className="w-3.5 h-3.5 text-slate-400" />
+                            <React.Fragment key={item.id}>
+                              {/* Compact (<1440px): Inline Khmer translation + nuance + example, 1 small icon (Autumn leaf style), NO lock */}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleEnterPackFullscreen(
+                                    pack.id,
+                                    Math.max(0, realIdx)
+                                  )
+                                }
+                                className="min-[1440px]:hidden synonyms-mobile-subcard w-full rounded-xl border border-slate-200/85 dark:border-slate-800 bg-white dark:bg-[#0f172a] p-3 text-left space-y-1.5 transition active:scale-[0.99] cursor-pointer"
+                              >
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-sm font-extrabold text-slate-900 dark:text-white">
+                                      {item.english}
+                                    </span>
+                                    <span
+                                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold lowercase border ${getPosBadgeStyle(
+                                        item.partOfSpeech
+                                      )}`}
+                                    >
+                                      {item.posDisplay || item.partOfSpeech}
+                                    </span>
+                                  </div>
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-semibold font-khmer ${compactBadge.badgeClass}`}
+                                  >
+                                    {compactBadge.icon}
+                                    <span>{isEn ? item.nuanceTagEn : item.nuanceTagKh}</span>
+                                  </span>
+                                </div>
+                                <div className="text-xs font-bold text-indigo-700 dark:text-indigo-300 font-khmer">
+                                  {isEn ? (item.definitionEn || item.khmerMeaning) : item.khmerMeaning}
+                                </div>
+                                <p className="text-[11px] text-slate-600 dark:text-slate-300 font-khmer leading-relaxed">
+                                  {isEn ? item.contrastNoteEn : item.contrastNoteKh}
+                                </p>
+                                {item.exampleEn && (
+                                  <div className="synonyms-mobile-example-inset text-[11px] text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-[#090e1a] border border-slate-200/70 dark:border-slate-800 rounded-lg px-2.5 py-1.5 space-y-0.5">
+                                    <div className="font-semibold">{item.exampleEn}</div>
+                                    {!isEn && item.exampleKh && (
+                                      <div className="font-khmer text-slate-500 dark:text-slate-400">
+                                        {item.exampleKh}
+                                      </div>
+                                    )}
+                                  </div>
                                 )}
-                              </div>
-                            </button>
+                              </button>
+
+                              {/* Wide Desktop (>=1440px): All words inside an unlocked pack are clickable */}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleEnterPackFullscreen(
+                                    pack.id,
+                                    Math.max(0, realIdx)
+                                  )
+                                }
+                                className="hidden min-[1440px]:flex w-full rounded-xl border px-3 py-2 text-left items-center justify-between gap-2.5 transition border-slate-200/85 dark:border-slate-700 bg-white dark:bg-slate-800/90 hover:border-violet-300 hover:bg-violet-50/40 cursor-pointer"
+                              >
+                                <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold lowercase border ${getPosBadgeStyle(
+                                      item.partOfSpeech
+                                    )}`}
+                                  >
+                                    {item.posDisplay || item.partOfSpeech}
+                                  </span>
+                                  <span className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+                                    {item.english}
+                                  </span>
+                                  <span className="text-xs text-slate-600 dark:text-slate-300 font-khmer truncate">
+                                    — {item.khmerMeaning}
+                                  </span>
+                                </div>
+                                <div className="shrink-0">
+                                  {isViewed ? (
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                                  ) : (
+                                    <ChevronRight className="w-4 h-4 text-violet-600 dark:text-violet-400" />
+                                  )}
+                                </div>
+                              </button>
+                            </React.Fragment>
                           );
                         })}
                       </div>
@@ -1407,13 +1898,19 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       {isFullscreen && filteredVocab.length > 0 && (
         <div
           id="flashcard-fullscreen-overlay"
-          className="fixed inset-0 z-50 flex flex-col bg-slate-50/98 dark:bg-slate-950/98 backdrop-blur-md animate-in fade-in duration-150"
+          className={`fixed inset-0 z-50 flex flex-col bg-slate-50/98 dark:bg-slate-950/98 min-[1440px]:backdrop-blur-md animate-in fade-in duration-150 ${
+            isSynonymsMode ? 'synonyms-mobile-overlay' : ''
+          }`}
           role="dialog"
           aria-modal="true"
           aria-label="Fullscreen Vocabulary Study"
         >
           {/* Pinned Top Bar with Top-Right X Confirmation Trigger */}
-          <header className="shrink-0 border-b border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-4 sm:px-6 py-3">
+          <header
+            className={`relative z-30 shrink-0 border-b border-slate-200/90 dark:border-slate-800 bg-white min-[1440px]:bg-white/95 dark:bg-[#070b14] min-[1440px]:dark:bg-slate-900/95 min-[1440px]:backdrop-blur-md px-4 sm:px-6 py-3 ${
+              isSynonymsMode ? 'synonyms-mobile-bar' : ''
+            }`}
+          >
             <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span
@@ -1424,13 +1921,15 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                   }`}
                 >
                   {isSynonymsMode ? (
-                    <ArrowLeftRight className="w-3.5 h-3.5" />
+                    <ArrowLeftRight className="hidden min-[1440px]:inline-block w-3.5 h-3.5" />
                   ) : (
                     <Layers className="w-3.5 h-3.5" />
                   )}
                   <span>
                     {isSynonymsMode
-                      ? activePackMeta?.khmerRootTitle || 'ពាក្យប្រៀបធៀប'
+                      ? isEn
+                        ? activePackMeta?.titleEn || 'Word Contrast'
+                        : activePackMeta?.khmerRootTitle || 'ពាក្យប្រៀបធៀប'
                       : isEn
                       ? 'Flashcards Study'
                       : 'ប័ណ្ណពាក្យ'}
@@ -1447,8 +1946,44 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-3">
-                <div className="hidden sm:block w-28 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                {onChangeLanguage && (
+                  <button
+                    type="button"
+                    id="btn-fs-vocab-lang-toggle"
+                    onClick={() => onChangeLanguage(isEn ? 'kh' : 'en')}
+                    title={isEn ? 'Switch to Khmer (KH)' : 'ប្តូរទៅភាសាអង់គ្លេស (EN)'}
+                    aria-label={isEn ? 'Language: EN (click to switch to KH)' : 'Language: KH (click to switch to EN)'}
+                    className={`inline-flex items-center justify-center min-w-[32px] px-2 py-1 rounded-lg border shadow-2xs shrink-0 text-[11px] font-bold tracking-wider text-white transition cursor-pointer active:scale-95 ${
+                      isEn
+                        ? 'bg-emerald-600 hover:bg-emerald-700 border-emerald-500/80'
+                        : 'bg-blue-600 hover:bg-blue-700 border-blue-500/80'
+                    }`}
+                  >
+                    {isEn ? 'EN' : 'KH'}
+                  </button>
+                )}
+
+                <div
+                  id="fs-study-timer-badge"
+                  className="border shadow-2xs rounded-lg px-2 py-0.5 flex items-center gap-1 select-none shrink-0 bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                  title={isEn ? 'Study time' : 'រយៈពេលសិក្សា'}
+                >
+                  <Clock className="w-3 h-3 shrink-0 text-violet-600 dark:text-violet-400" />
+                  <span
+                    className="font-bold tabular-nums text-[11px] sm:text-xs tracking-wide leading-none"
+                    style={{
+                      fontVariantNumeric: 'tabular-nums',
+                      fontFeatureSettings: '"tnum" 1, "zero" 0',
+                      fontFamily:
+                        "'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif",
+                    }}
+                  >
+                    {formatDigitalTimer(fsElapsedSeconds)}
+                  </span>
+                </div>
+
+                <div className="hidden sm:block w-24 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${
                       isSynonymsMode ? 'bg-violet-600' : 'bg-emerald-600'
@@ -1467,7 +2002,10 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
           </header>
 
           {/* Scrollable Card Body */}
-          <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-5">
+          <div
+            ref={fullscreenScrollRef}
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain overflow-x-hidden px-3 sm:px-6 py-4 sm:py-5"
+          >
             <div className="max-w-3xl mx-auto space-y-4">
               {renderCardStageContent(true)}
             </div>
@@ -1476,7 +2014,9 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
           {/* Pinned Bottom Dock for "< ថយក្រោយ" and "បន្ទាប់ >" */}
           <footer
             id="flashcard-fullscreen-bottom-dock"
-            className="shrink-0 border-t border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-4 sm:px-6 py-3 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]"
+            className={`relative z-30 shrink-0 border-t border-slate-200/90 dark:border-slate-800 bg-white min-[1440px]:bg-white/95 dark:bg-[#070b14] min-[1440px]:dark:bg-slate-900/95 min-[1440px]:backdrop-blur-md px-4 sm:px-6 py-3 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] ${
+              isSynonymsMode ? 'synonyms-mobile-dock' : ''
+            }`}
           >
             <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
               {renderNavButtons('btn-fs-flashcard')}
@@ -1500,6 +2040,87 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
         messageKh="តើអ្នកពិតជាចង់ចាកចេញពីការសិក្សាកញ្ចប់ពាក្យនេះមែនទេ?"
         messageEn="Are you sure you want to exit this word-contrast study session?"
       />
+
+      {/* Next Word Set Confirmation Dialog ("ពិតជាចង់បន្តទៅរៀនពាក្យថ្មីមែនទេ?") */}
+      {isNextPackConfirmOpen && (
+        <div
+          id="synonyms-next-pack-dialog-backdrop"
+          className="fixed inset-0 z-[10000] bg-slate-950/65 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="next-pack-modal-title"
+          aria-describedby="next-pack-modal-message"
+          onClick={() => setIsNextPackConfirmOpen(false)}
+        >
+          <div
+            id="synonyms-next-pack-dialog-card"
+            className="w-full max-w-sm sm:max-w-md rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-700 shadow-2xl p-6 text-center space-y-4 animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-12 h-12 rounded-2xl bg-violet-100 dark:bg-violet-950/80 border border-violet-200 dark:border-violet-700/70 text-violet-700 dark:text-violet-300 flex items-center justify-center mx-auto">
+              <BookOpen className="w-6 h-6" />
+            </div>
+
+            <div className="space-y-1.5">
+              <h3
+                id="next-pack-modal-title"
+                className={`text-lg font-extrabold text-slate-900 dark:text-white ${
+                  isEn ? 'font-sans' : 'font-khmer'
+                }`}
+              >
+                {isEn ? 'Continue to New Words' : 'បន្តពាក្យថ្មី'}
+              </h3>
+              <p
+                id="next-pack-modal-message"
+                className={`text-sm text-slate-600 dark:text-slate-300 leading-relaxed ${
+                  isEn ? 'font-sans' : 'font-khmer'
+                }`}
+              >
+                {isEn
+                  ? 'Are you sure you want to continue to learn a new word set?'
+                  : 'ពិតជាចង់បន្តទៅរៀនពាក្យថ្មីមែនទេ?'}
+              </p>
+              <div className="pt-1">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border border-violet-200 dark:border-violet-700/80 bg-violet-50 dark:bg-violet-950/60 px-3 py-1 text-xs font-bold text-violet-800 dark:text-violet-200 ${
+                    isEn ? 'font-sans' : 'font-khmer'
+                  }`}
+                >
+                  <span>
+                    {isEn
+                      ? `Next: ${nextSynonymPack.titleEn}`
+                      : `បន្ទាប់៖ ${nextSynonymPack.khmerRootTitle}`}
+                  </span>
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <button
+                type="button"
+                id="btn-cancel-next-pack"
+                onClick={() => setIsNextPackConfirmOpen(false)}
+                className={`w-full py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-sm transition cursor-pointer ${
+                  isEn ? 'font-sans' : 'font-khmer'
+                }`}
+              >
+                {isEn ? 'No' : 'ទេ'}
+              </button>
+              <button
+                type="button"
+                id="btn-confirm-next-pack"
+                onClick={handleConfirmSwitchToNextPack}
+                className={`w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-bold text-sm shadow-md shadow-violet-500/25 transition cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                  isEn ? 'font-sans' : 'font-khmer'
+                }`}
+              >
+                <span>{isEn ? 'Yes, Continue' : 'បាទ/ចាស បន្ត'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -93,8 +93,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
   };
 
-  const handleToggleLanguage = () => {
-    const nextLang = isEn ? 'kh' : 'en';
+  const handleSelectLanguage = (nextLang: 'kh' | 'en') => {
     try {
       localStorage.setItem('currentLang', nextLang);
       localStorage.setItem('eng_kh_app_language', nextLang);
@@ -102,6 +101,10 @@ export const Navbar: React.FC<NavbarProps> = ({
       // ignore
     }
     onUpdateSettings({ appLanguage: nextLang });
+  };
+
+  const handleToggleLanguage = () => {
+    handleSelectLanguage(isEn ? 'kh' : 'en');
   };
 
   const currentBrightness: ThemeBrightness = 
@@ -740,12 +743,27 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </button>
 
-            {/* Compact Header Language Toggle */}
+            {/* Compact Header Language Toggle: single cycling KH/EN button on 768px-1439px; unchanged >=1440px */}
+            <button
+              id="btn-desktop-lang-toggle-pill"
+              type="button"
+              onClick={handleToggleLanguage}
+              className={`hidden md:inline-flex min-[1440px]:hidden items-center justify-center min-w-[34px] px-2 py-1 rounded-lg border shadow-2xs shrink-0 text-[11px] font-bold tracking-wider text-white transition cursor-pointer active:scale-95 ${
+                isEn
+                  ? 'bg-emerald-600 hover:bg-emerald-700 border-emerald-500/80'
+                  : 'bg-blue-600 hover:bg-blue-700 border-blue-500/80'
+              }`}
+              title={isEn ? "Current: English (Click for Khmer)" : "បច្ចុប្បន្ន: ភាសាខ្មែរ (ចុចប្តូរទៅ English)"}
+              aria-label={isEn ? "Current: English. Click to switch to Khmer" : "បច្ចុប្បន្ន: ភាសាខ្មែរ។ ចុចដើម្បីប្ដូរទៅ English"}
+            >
+              {isEn ? 'EN' : 'KH'}
+            </button>
+
             <button
               id="btn-desktop-lang-toggle"
               type="button"
               onClick={handleToggleLanguage}
-              className="w-8 h-8 xl:w-9 xl:h-9 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-white border border-slate-200/80 dark:border-slate-700 shadow-2xs transition-all flex items-center justify-center cursor-pointer shrink-0 active:scale-95 font-bold text-[11px] xl:text-xs tracking-wider"
+              className="hidden min-[1440px]:flex w-8 h-8 xl:w-9 xl:h-9 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-white border border-slate-200/80 dark:border-slate-700 shadow-2xs transition-all items-center justify-center cursor-pointer shrink-0 active:scale-95 font-bold text-[11px] xl:text-xs tracking-wider"
               title={isEn ? "Current: English (Click for Khmer)" : "បច្ចុប្បន្ន: ភាសាខ្មែរ (ចុចប្តូរទៅ English)"}
               aria-label={isEn ? "Current: English. Click to switch to Khmer" : "បច្ចុប្បន្ន: ភាសាខ្មែរ។ ចុចដើម្បីប្ដូរទៅ English"}
             >

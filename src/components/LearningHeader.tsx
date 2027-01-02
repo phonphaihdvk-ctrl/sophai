@@ -34,6 +34,61 @@ export const formatDigitalTimer = (sec: number): string => {
   return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 };
 
+const TENSE_COMPACT_CODE_MAP: Array<[string, string]> = [
+  ['present-perfect-continuous', 'PPC'],
+  ['present-continuous', 'PC'],
+  ['present-perfect', 'PP'],
+  ['present-simple', 'PS'],
+  ['past-perfect-continuous', 'PaPC'],
+  ['past-continuous', 'PaC'],
+  ['past-perfect', 'PaP'],
+  ['past-simple', 'PaS'],
+  ['future-perfect-continuous', 'FPC'],
+  ['future-continuous', 'FC'],
+  ['future-perfect', 'FP'],
+  ['future-simple', 'FS'],
+];
+
+export const formatCompactQuestionId = (rawId: string | number): string => {
+  const id = String(rawId || '').trim();
+  if (!id) return 'Q-01';
+
+  const lower = id.toLowerCase();
+
+  for (const [slug, code] of TENSE_COMPACT_CODE_MAP) {
+    if (lower.includes(slug)) {
+      const qaMatch = lower.match(/-qa-(\d+)$/);
+      if (qaMatch) return `${code}-QA-${qaMatch[1].padStart(2, '0')}`;
+      const curatedMatch = lower.match(/-curated-(\d+)$/);
+      if (curatedMatch) return `${code}-Q-${curatedMatch[1].padStart(2, '0')}`;
+      if (lower.endsWith('-formula-pos')) return `${code}-FM`;
+      if (lower.endsWith('-mistake')) return `${code}-MS`;
+      const tailNum = lower.match(/-(\d+)$/);
+      if (tailNum) return `${code}-${tailNum[1].padStart(2, '0')}`;
+      return code;
+    }
+  }
+
+  if (id.length <= 12) return id;
+
+  const stripped = lower.replace(
+    /^(quiz-|lesson-|question-|tense-cat-(present|past|future)-|tense-)/,
+    ''
+  );
+  const numMatch = stripped.match(/-(\d+)$/);
+  const suffix = numMatch ? numMatch[1].padStart(2, '0') : '';
+  const parts = stripped
+    .replace(/-(\d+)$/, '')
+    .split(/[-_]+/)
+    .filter(Boolean);
+  const prefix = parts
+    .slice(0, 4)
+    .map((p) => (p.length <= 2 ? p.toUpperCase() : p[0].toUpperCase()))
+    .join('');
+
+  return suffix ? `${prefix || 'Q'}-${suffix}` : (prefix || id.slice(0, 10)).toUpperCase();
+};
+
 export const LearningHeader: React.FC<LearningHeaderProps> = ({
   onClose,
   currentIndex,
@@ -56,6 +111,7 @@ export const LearningHeader: React.FC<LearningHeaderProps> = ({
   const tickHandlerRef = useRef(tickHandler);
 
   const effectiveQuestionId = String(questionId || (userIdentifier ? getDisplayUserId(userIdentifier) : '246635'));
+  const compactQuestionId = formatCompactQuestionId(effectiveQuestionId);
 
   useEffect(() => {
     tickHandlerRef.current = tickHandler;
@@ -156,7 +212,7 @@ export const LearningHeader: React.FC<LearningHeaderProps> = ({
           <div 
             id="exercise-live-timer-badge"
             data-timer-mode={timerMode}
-            className={`border shadow-sm rounded-xl px-2.5 sm:px-3 py-1 flex items-center gap-1.5 select-none shrink-0 transition-colors ${
+            className={`border shadow-2xs rounded-lg px-2 py-0.5 flex items-center gap-1 select-none shrink-0 transition-colors ${
               isUrgentCountdown
                 ? 'bg-rose-50 dark:bg-rose-950/80 border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-200'
                 : isWarningCountdown
@@ -170,7 +226,7 @@ export const LearningHeader: React.FC<LearningHeaderProps> = ({
             }
           >
             <Clock
-              className="w-3.5 h-3.5 shrink-0"
+              className="w-3 h-3 shrink-0"
               style={
                 isUrgentCountdown || isWarningCountdown
                   ? undefined
@@ -178,23 +234,32 @@ export const LearningHeader: React.FC<LearningHeaderProps> = ({
               }
             />
             {isCountdown && (
-              <span className="hidden sm:inline text-[10px] font-bold uppercase tracking-wider opacity-80">
+              <span className="hidden sm:inline text-[9px] font-bold uppercase tracking-wide opacity-80 leading-none">
                 {isEn ? 'Left' : 'សល់'}
               </span>
             )}
-            <span className="font-bold font-mono tabular-nums text-xs sm:text-sm tracking-wider">
+            <span
+              className="font-bold tabular-nums text-[11px] sm:text-xs tracking-wide leading-none"
+              style={{
+                fontVariantNumeric: 'tabular-nums',
+                fontFeatureSettings: '"tnum" 1, "zero" 0',
+                fontFamily:
+                  "'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif",
+              }}
+            >
               {formatDigitalTimer(displaySeconds)}
             </span>
           </div>
 
-          {/* Retained Question ID */}
+          {/* Retained Question ID (compact code shown cleanly; full debug ID on hover) */}
           <div 
             id="exercise-question-id-badge"
+            data-full-id={effectiveQuestionId}
             className="hidden sm:flex items-center gap-1 px-2.5 py-1 sm:py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-mono text-xs font-bold shadow-2xs shrink-0"
             title={isEn ? `Question ID: ${effectiveQuestionId}` : `លេខសម្គាល់សំណួរ៖ ${effectiveQuestionId}`}
           >
             <span className="text-slate-400 dark:text-slate-500 text-[10px] font-semibold">ID:</span>
-            <span className="text-slate-800 dark:text-slate-200">{effectiveQuestionId}</span>
+            <span className="text-slate-800 dark:text-slate-200">{compactQuestionId}</span>
           </div>
 
         </div>

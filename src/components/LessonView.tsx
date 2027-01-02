@@ -2653,6 +2653,11 @@ export const LessonView: React.FC<LessonViewProps> = ({
                     playFanfareSound();
                     onCompleteLesson(selectedLesson.id, selectedLesson.xpReward);
                   }}
+                  onStartTestQuiz={() => {
+                    const id = selectedLesson.id;
+                    setSelectedLesson(null);
+                    onStartQuizForLesson(id);
+                  }}
                 />
               )}
               {selectedLesson.id === 'lesson-what-is-a-pronoun' && (
@@ -2666,6 +2671,11 @@ export const LessonView: React.FC<LessonViewProps> = ({
                     setHasFinishedReading(true);
                     playFanfareSound();
                     onCompleteLesson(selectedLesson.id, selectedLesson.xpReward);
+                  }}
+                  onStartTestQuiz={() => {
+                    const id = selectedLesson.id;
+                    setSelectedLesson(null);
+                    onStartQuizForLesson(id);
                   }}
                 />
               )}
@@ -2691,6 +2701,11 @@ export const LessonView: React.FC<LessonViewProps> = ({
                     playFanfareSound();
                     onCompleteLesson(selectedLesson.id, selectedLesson.xpReward);
                   }}
+                  onStartTestQuiz={() => {
+                    const id = selectedLesson.id;
+                    setSelectedLesson(null);
+                    onStartQuizForLesson(id);
+                  }}
                 />
               )}
               {(selectedLesson.id === 'lesson-articles-plurals-part-1' ||
@@ -2714,6 +2729,11 @@ export const LessonView: React.FC<LessonViewProps> = ({
                     setHasFinishedReading(true);
                     playFanfareSound();
                     onCompleteLesson(selectedLesson.id, selectedLesson.xpReward);
+                  }}
+                  onStartTestQuiz={() => {
+                    const id = selectedLesson.id;
+                    setSelectedLesson(null);
+                    onStartQuizForLesson(id);
                   }}
                 />
               )}

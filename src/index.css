@@ -2241,3 +2241,81 @@ html[data-theme="warm"] header#main-top-navbar {
   }
 }
 
+/* =========================================================
+   COMPACT (<1440px) SYNONYMS CLEAN DEEP DARK SURFACE & CONTRAST
+   Eliminates dark-mode gray wash/glare while keeping >=1440px untouched.
+   ========================================================= */
+@media (max-width: 1439px) {
+  html.dark #vocab-dual-module-switcher.synonyms-mobile-switcher {
+    background-color: #070b14 !important;
+    border-color: #1e293b !important;
+  }
+
+  html.dark #vocab-dual-module-switcher.synonyms-mobile-switcher .synonyms-mobile-switcher-track {
+    background-color: #0b1120 !important;
+    border-color: #1e293b !important;
+  }
+
+  html.dark .synonyms-mobile-shell {
+    background-color: #070b14 !important;
+    border-color: #1e293b !important;
+    color: #f8fafc !important;
+  }
+
+  html.dark .synonyms-mobile-overlay {
+    background-color: #050811 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  html.dark .synonyms-mobile-bar,
+  html.dark .synonyms-mobile-dock {
+    background-color: #070b14 !important;
+    border-color: #1e293b !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  html.dark .synonyms-mobile-card {
+    background-color: #0b1120 !important;
+    border-color: #1e293b !important;
+    color: #f8fafc !important;
+  }
+
+  html.dark .synonyms-mobile-list {
+    background-color: #080d19 !important;
+    border-top-color: #1e293b !important;
+  }
+
+  html.dark .synonyms-mobile-subcard {
+    background-color: #0f172a !important;
+    border-top-color: #1e293b !important;
+    border-right-color: #1e293b !important;
+    border-bottom-color: #1e293b !important;
+    color: #f1f5f9 !important;
+  }
+
+  html.dark .synonyms-mobile-example-inset {
+    background-color: #090e1a !important;
+    border-color: #1e293b !important;
+  }
+
+  html.dark .synonyms-mobile-input {
+    background-color: #090e1a !important;
+    border-color: #26344d !important;
+    color: #f8fafc !important;
+  }
+
+  html.dark .synonyms-mobile-input::placeholder {
+    color: #94a3b8 !important;
+  }
+
+  html.dark .synonyms-mobile-toggle,
+  html.dark .synonyms-mobile-chip,
+  html.dark .synonyms-mobile-btn-prev {
+    background-color: #111827 !important;
+    border-color: #26344d !important;
+    color: #e2e8f0 !important;
+  }
+}
+

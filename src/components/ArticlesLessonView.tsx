@@ -22,6 +22,7 @@ import {
   ArrowUpRight,
   ChevronRight,
   Layers,
+  ClipboardCheck,
 } from 'lucide-react';
 import {
   ARTICLES_LESSONS_BY_ID,
@@ -42,6 +43,7 @@ interface ArticlesLessonViewProps {
   scrollContainerRef?: React.RefObject<HTMLDivElement | null>;
   onCompleteLesson?: () => void;
   onJumpToLessonId?: (lessonId: string) => void;
+  onStartTestQuiz?: () => void;
 }
 
 const TONE_STYLES: Record<
@@ -174,6 +176,7 @@ export const ArticlesLessonView: React.FC<ArticlesLessonViewProps> = ({
   scrollContainerRef,
   onCompleteLesson,
   onJumpToLessonId,
+  onStartTestQuiz,
 }) => {
   const data = ARTICLES_LESSONS_BY_ID[lessonId];
   const totalSections = data.sections.length;
@@ -479,8 +482,8 @@ export const ArticlesLessonView: React.FC<ArticlesLessonViewProps> = ({
             )}
             <span>
               {isKh
-                ? `លំហាត់ Quiz (${totalQuestions} សំណួរ)`
-                : `Interactive Quiz (${totalQuestions} Questions)`}
+                ? `លំហាត់មេរៀន (${totalQuestions} សំណួរ)`
+                : `Lesson Practice (${totalQuestions} Questions)`}
             </span>
           </button>
 
@@ -741,13 +744,13 @@ export const ArticlesLessonView: React.FC<ArticlesLessonViewProps> = ({
           {!allSectionsRevealed && (() => {
             const nextSection = data.sections[visibleSectionCount];
             return (
-              <div className="rounded-2xl border border-amber-200/90 border-l-[3px] border-l-amber-400 dark:border-amber-800/70 bg-gradient-to-r from-amber-50/90 via-white to-sky-50/70 dark:from-slate-900 dark:to-sky-950/30 p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+              <div className="rounded-2xl border border-amber-200/90 border-l-[3px] border-l-amber-400 dark:border-slate-700 dark:border-l-amber-400 bg-gradient-to-r from-amber-50/90 via-white to-sky-50/70 dark:bg-none dark:bg-slate-800/90 p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
                 <div className="flex items-center gap-2.5 text-xs sm:text-sm">
                   <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 font-bold text-xs tabular-nums">
                     {visibleSectionCount}/{totalSections}
                   </span>
                   <div>
-                    <div className="font-bold text-slate-900 dark:text-white font-khmer">
+                    <div className="font-bold text-slate-900 dark:text-slate-100 font-khmer">
                       {nextSection
                         ? isKh
                           ? `ផ្នែកបន្ទាប់៖ ${nextSection.number}. ${nextSection.titleKh}`
@@ -756,9 +759,9 @@ export const ArticlesLessonView: React.FC<ArticlesLessonViewProps> = ({
                         ? 'ផ្នែកបន្ទាប់'
                         : 'Next Section'}
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 font-khmer">
+                    <div className="text-[11px] text-slate-600 dark:text-slate-300 font-khmer">
                       {isKh
-                        ? 'ចុច «បន្ត» ដើម្បីបើកផ្នែកបន្ទាប់នៃមេរៀន'
+                        ? 'ចុច «បន្ទាប់» ដើម្បីបើកផ្នែកបន្ទាប់នៃមេរៀន'
                         : 'Click Continue to reveal the next section'}
                     </div>
                   </div>
@@ -769,7 +772,7 @@ export const ArticlesLessonView: React.FC<ArticlesLessonViewProps> = ({
                   onClick={handleRevealNextSection}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:from-amber-600 hover:to-rose-600 active:scale-[0.98] px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md shadow-amber-500/25 transition-all cursor-pointer font-khmer"
                 >
-                  <span>{isKh ? 'បន្ត (បន្ទាប់)' : 'Continue'}</span>
+                  <span>{isKh ? 'បន្ទាប់' : 'Continue'}</span>
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
@@ -837,12 +840,12 @@ export const ArticlesLessonView: React.FC<ArticlesLessonViewProps> = ({
                       ? 'បានបញ្ចប់មេរៀន ✓'
                       : 'Lesson Completed ✓'
                     : isKh
-                    ? 'បញ្ចប់មេរៀន (Complete Lesson)'
+                    ? 'បញ្ចប់មេរៀន'
                     : 'Complete Lesson'}
                 </span>
               </button>
 
-              {/* STEP 2 BUTTON (RIGHT): Start Quiz / ធ្វើលំហាត់ Quiz */}
+              {/* STEP 2 BUTTON (CENTER): Lesson Practice / លំហាត់មេរៀន */}
               <button
                 type="button"
                 id={`btn-articles-p${data.part}-go-to-quiz`}
@@ -861,8 +864,32 @@ export const ArticlesLessonView: React.FC<ArticlesLessonViewProps> = ({
                 ) : (
                   <Lock className="h-3.5 w-3.5" />
                 )}
-                <span>{isKh ? 'ធ្វើលំហាត់ Quiz' : 'Start Quiz'}</span>
+                <span>{isKh ? 'លំហាត់មេរៀន' : 'Lesson Practice'}</span>
               </button>
+
+              {onStartTestQuiz && (
+                <button
+                  type="button"
+                  id={`btn-articles-p${data.part}-start-test`}
+                  disabled={!isQuizUnlocked}
+                  onClick={() => {
+                    if (!isQuizUnlocked) return;
+                    onStartTestQuiz();
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition-all duration-500 ${
+                    !isQuizUnlocked
+                      ? 'opacity-55 bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed'
+                      : 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white shadow-md shadow-amber-500/25 active:scale-[0.98] cursor-pointer'
+                  }`}
+                >
+                  {isQuizUnlocked ? (
+                    <ClipboardCheck className="h-4 w-4" />
+                  ) : (
+                    <Lock className="h-3.5 w-3.5" />
+                  )}
+                  <span>{isKh ? 'ធ្វើតេស្ត' : 'Take Test'}</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -1110,15 +1137,28 @@ export const ArticlesLessonView: React.FC<ArticlesLessonViewProps> = ({
                   ? 'បញ្ចប់លំហាត់រួច ចុចប៊ូតុងនេះដើម្បីទទួល XP!'
                   : 'Finished practicing? Mark this lesson complete to earn XP!'}
               </div>
-              <button
-                type="button"
-                id={`btn-articles-p${data.part}-quiz-complete`}
-                onClick={onCompleteLesson}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-xs transition cursor-pointer"
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                <span>{isKh ? 'បញ្ចប់មេរៀន & ទទួល XP' : 'Complete Lesson & Claim XP'}</span>
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  id={`btn-articles-p${data.part}-quiz-complete`}
+                  onClick={onCompleteLesson}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-xs transition cursor-pointer"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>{isKh ? 'បញ្ចប់មេរៀន & ទទួល XP' : 'Complete Lesson & Claim XP'}</span>
+                </button>
+                {onStartTestQuiz && (
+                  <button
+                    type="button"
+                    id={`btn-articles-p${data.part}-quiz-footer-test`}
+                    onClick={onStartTestQuiz}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-xs transition cursor-pointer"
+                  >
+                    <ClipboardCheck className="h-4 w-4" />
+                    <span>{isKh ? 'ធ្វើតេស្ត' : 'Take Test'}</span>
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>

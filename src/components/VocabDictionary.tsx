@@ -7,8 +7,7 @@ import {
   BookOpen, 
   Globe, 
   Loader2, 
-  Sparkles, 
-  AlertCircle, 
+  AlertCircle,  
   X, 
   RotateCcw, 
   History, 
@@ -49,6 +48,7 @@ interface VocabDictionaryProps {
   progress: UserProgress;
   onToggleSaveVocab: (vocabId: string) => void;
   onToggleMasterVocab: (vocabId: string) => void;
+  onChangeLanguage?: (lang: 'kh' | 'en') => void;
   initialSubTab?: 'dictionary' | 'flashcards' | 'synonyms';
   onSubTabChange?: (tab: 'dictionary' | 'flashcards' | 'synonyms') => void;
 }
@@ -124,6 +124,7 @@ export const VocabDictionary: React.FC<VocabDictionaryProps> = ({
   progress,
   onToggleSaveVocab,
   onToggleMasterVocab,
+  onChangeLanguage,
   initialSubTab = 'dictionary',
   onSubTabChange,
 }) => {
@@ -548,9 +549,12 @@ export const VocabDictionary: React.FC<VocabDictionaryProps> = ({
       {/* VOCABULARY DUAL MODULE NAV SWITCHER */}
       <div 
         id="vocab-dual-module-switcher"
-        className="bg-slate-100 dark:bg-slate-850/80 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-3xl p-2 sm:p-2.5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+        data-synonyms-active={activeModuleTab === 'synonyms' ? 'true' : undefined}
+        className={`bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-3xl p-2 sm:p-2.5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+          activeModuleTab === 'synonyms' ? 'synonyms-mobile-switcher' : ''
+        }`}
       >
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 p-1 bg-white/80 dark:bg-slate-800/90 rounded-xl sm:rounded-2xl border border-slate-200/60 dark:border-slate-700/60 w-full sm:w-auto">
+        <div className="synonyms-mobile-switcher-track flex flex-wrap items-center gap-1.5 sm:gap-2 p-1 bg-white/80 dark:bg-slate-800/90 rounded-xl sm:rounded-2xl border border-slate-200/60 dark:border-slate-700/60 w-full sm:w-auto">
           {/* Tab 1: Dictionary & Search */}
           <button
             type="button"
@@ -601,7 +605,7 @@ export const VocabDictionary: React.FC<VocabDictionaryProps> = ({
         </div>
 
         <div className="hidden sm:flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 font-medium px-3">
-          <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+          <BookOpen className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
           <span>{isEn ? 'Vocabulary & Memory Hub' : 'មជ្ឈមណ្ឌលវាក្យសព្ទ និងប័ណ្ណពាក្យ'}</span>
         </div>
       </div>
@@ -616,6 +620,7 @@ export const VocabDictionary: React.FC<VocabDictionaryProps> = ({
             mode={activeModuleTab}
             onToggleMasterVocab={onToggleMasterVocab}
             onToggleSaveVocab={onToggleSaveVocab}
+            onChangeLanguage={onChangeLanguage}
           />
         </div>
       ) : (
@@ -638,7 +643,7 @@ export const VocabDictionary: React.FC<VocabDictionaryProps> = ({
                   {isEn ? 'English ↔ Khmer Dictionary' : 'វចនានុក្រមអង់គ្លេស-ខ្មែរ'}
                 </h2>
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-purple-100/90 dark:bg-purple-950/80 text-purple-800 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800 font-battambang">
-                  <Sparkles className="w-3 h-3 text-purple-600 dark:text-purple-400" />
+                  <ArrowLeftRight className="w-3 h-3 text-purple-600 dark:text-purple-400" />
                   <span>{isEn ? 'Bidirectional Search' : 'ការស្វែងរកទ្វេទិស (EN ↔ KH)'}</span>
                 </span>
               </div>
@@ -805,7 +810,7 @@ export const VocabDictionary: React.FC<VocabDictionaryProps> = ({
           {/* Dynamic Status / Found Notification */}
           {onlineMessage && !isSearchingOnline && (
             <div className="flex items-center gap-2 text-xs text-purple-900 bg-purple-50/90 border border-purple-200 px-3.5 py-2 rounded-xl animate-in fade-in duration-200 font-battambang">
-              <Sparkles className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+              <Check className="w-3.5 h-3.5 text-purple-600 shrink-0" />
               <span className="font-medium">{onlineMessage}</span>
             </div>
           )}
@@ -814,7 +819,7 @@ export const VocabDictionary: React.FC<VocabDictionaryProps> = ({
           {liveSuggestions.length > 0 && searchInput.trim().length >= 1 && (
             <div className="flex items-center gap-1.5 flex-wrap pt-1 animate-in fade-in duration-150">
               <span className="text-[11px] font-semibold text-slate-500 font-battambang flex items-center gap-1">
-                <Sparkles className="w-3 h-3 text-purple-600" />
+                <Search className="w-3 h-3 text-purple-600" />
                 <span>{isEn ? 'Live suggestions:' : 'ការណែនាំរហ័ស:'}</span>
               </span>
               {liveSuggestions.map((sug) => (
